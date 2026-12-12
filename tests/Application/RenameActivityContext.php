@@ -7,6 +7,7 @@ namespace App\Tests\Application;
 use App\Application\RenameActivity\Data\RenameCommand;
 use App\Application\RenameActivity\Error\ActivityNotFound;
 use App\Application\RenameActivity\RenameActivity;
+use App\Domain\Activity;
 use App\Domain\InvalidValue;
 use App\Infrastructure\InMemoryActivities;
 use Behat\Behat\Context\Context;
@@ -37,6 +38,17 @@ final class RenameActivityContext implements Context
     public function renamesWithDescription(string $garminId, string $name, string $description): void
     {
         $this->run($garminId, $name, $description);
+    }
+
+    #[Given('the owner renamed the activity named :old in the hub to :name')]
+    public function renamesByName(string $old, string $name): void
+    {
+        $found = array_values(array_filter(
+            $this->activities->all(),
+            static fn (Activity $a): bool => $a->name->asString() === $old,
+        ));
+        Assert::count($found, 1);
+        $this->lastResult->value = $this->rename->run(new RenameCommand($found[0]->id->asString(), $name, null));
     }
 
     #[Then('the rename is refused: :message')]

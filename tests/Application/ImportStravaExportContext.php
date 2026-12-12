@@ -51,6 +51,7 @@ final class ImportStravaExportContext implements Context
         );
     }
 
+    #[Given('the owner imported the Strava export :path')]
     #[When('the owner imports the Strava export :path')]
     public function imports(string $path): void
     {

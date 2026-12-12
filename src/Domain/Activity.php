@@ -83,14 +83,18 @@ final readonly class Activity
 
     /**
      * A name from the owner's Strava export. It is taken only while the activity still has the
-     * name it got from Garmin (or, for one that came from an export, any name): an export is old
-     * history and must not undo a rename made since.
+     * name it got from Garmin: an export is old history and must not undo a rename made since. An
+     * activity that came from an export got its name from it when it was added, so another import
+     * leaves it alone.
      *
      * @return array{self, bool}
      */
     public function namedByExport(ActivityName $name, Description $description): array
     {
-        $untouched = $this->garminName === null || $this->garminName === $this->name->asString();
+        // Only an activity from Garmin that still has Garmin's name takes the export's. One that came
+        // from an export (no Garmin name) got its name from it when it was added: importing again
+        // must not undo a rename made since.
+        $untouched = $this->garminName !== null && $this->garminName === $this->name->asString();
         if (!$untouched) {
             return [$this, false];
         }

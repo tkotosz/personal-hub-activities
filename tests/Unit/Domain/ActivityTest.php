@@ -56,7 +56,7 @@ final class ActivityTest extends TestCase
         self::assertSame('Hub name', $seen->garminName);
     }
 
-    public function testAnActivityFromAnExportTakesEveryExportName(): void
+    public function testAnActivityFromAnExportKeepsItsNameOnAnotherImport(): void
     {
         $activity = TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'Mine');
         $fromExport = new Activity(
@@ -75,7 +75,7 @@ final class ActivityTest extends TestCase
             $activity->filePath,
         );
         [$named, $changed] = $fromExport->namedByExport(ActivityName::fromTrusted('From Strava'), Description::empty());
-        self::assertTrue($changed);
-        self::assertSame('From Strava', $named->name->asString());
+        self::assertFalse($changed, 'it got its name from the export when it was added; a rename since stays');
+        self::assertSame('Mine', $named->name->asString());
     }
 }
