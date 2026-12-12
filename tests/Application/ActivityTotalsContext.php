@@ -32,7 +32,10 @@ final class ActivityTotalsContext implements Context
     #[When('the owner asks for the :sport totals from :from by :group')]
     public function sportTotalsFrom(string $sport, string $from, string $group): void
     {
-        $this->lastResult->value = $this->totals->run(new ActivityFilter(Times::of($from), null, $sport), TotalsGroup::from($group));
+        $this->lastResult->value = $this->totals->run(
+            new ActivityFilter(Times::of($from), null, $sport),
+            TotalsGroup::from($group),
+        );
     }
 
     #[Then('the totals are:')]

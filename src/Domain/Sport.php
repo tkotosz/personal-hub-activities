@@ -6,6 +6,8 @@ namespace App\Domain;
 
 use RuntimeException;
 
+use function Safe\preg_match;
+
 /** A sport, as Garmin names its activity types (`cycling`, `running`, `hiking`, …). */
 final readonly class Sport
 {

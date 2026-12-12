@@ -27,7 +27,11 @@ final readonly class EncryptedGarminKey implements GarminKey
         if ($appSecret === '') {
             throw new RuntimeException('APP_SECRET is empty: the Garmin key cannot be encrypted.');
         }
-        $this->secretKey = sodium_crypto_generichash('personal-hub-activities:garmin-key:' . $appSecret, '', SODIUM_CRYPTO_SECRETBOX_KEYBYTES);
+        $this->secretKey = sodium_crypto_generichash(
+            'personal-hub-activities:garmin-key:' . $appSecret,
+            '',
+            SODIUM_CRYPTO_SECRETBOX_KEYBYTES,
+        );
     }
 
     public function current(): ?string
@@ -36,12 +40,16 @@ final readonly class EncryptedGarminKey implements GarminKey
         if ($stored === null) {
             return null;
         }
-        $raw = base64_decode($stored, true);
+        // false means "not base64": an answer (a damaged value), reported below
+        $raw = base64_decode($stored, true); // @phpstan-ignore theCodingMachineSafe.function
         if ($raw === false || strlen($raw) <= SODIUM_CRYPTO_SECRETBOX_NONCEBYTES) {
             throw new RuntimeException('The stored Garmin key is damaged.');
         }
         $nonce = substr($raw, 0, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
-        $key = sodium_crypto_secretbox_open(substr($raw, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES), $nonce, $this->secretKey);
+        // false means "another key": an answer, reported below
+        $box = substr($raw, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+        // @phpstan-ignore theCodingMachineSafe.function
+        $key = sodium_crypto_secretbox_open($box, $nonce, $this->secretKey);
         if ($key === false) {
             throw new RuntimeException('The stored Garmin key cannot be decrypted (was APP_SECRET changed?).');
         }
@@ -52,7 +60,8 @@ final readonly class EncryptedGarminKey implements GarminKey
     public function set(#[SensitiveParameter] string $key, ?DateTimeImmutable $expiresAt): void
     {
         $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
-        $this->settings->set(self::KEY, base64_encode($nonce . sodium_crypto_secretbox($key, $nonce, $this->secretKey)));
+        $box = sodium_crypto_secretbox($key, $nonce, $this->secretKey);
+        $this->settings->set(self::KEY, base64_encode($nonce . $box));
         $this->settings->set(self::EXPIRES, $expiresAt?->format(DateTimeInterface::ATOM));
     }
 

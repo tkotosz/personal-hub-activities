@@ -90,7 +90,10 @@ final class TitlePushesContext implements Context
     #[Then('Ride with GPS has activity :garminId named :name')]
     public function rideWithGpsHas(string $garminId, string $name): void
     {
-        Assert::same($this->rideWithGps->names[Find::activity($this->activities, $garminId)->id->asString()] ?? null, $name);
+        Assert::same(
+            $this->rideWithGps->names[Find::activity($this->activities, $garminId)->id->asString()] ?? null,
+            $name,
+        );
     }
 
     /** @return list<string> the targets still owed the activity's name, sorted */

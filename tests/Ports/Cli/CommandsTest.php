@@ -18,7 +18,7 @@ final class CommandsTest extends TestCase
     public function testSyncSaysWhatCameInAndFailsWhenGarminCannotBeRead(): void
     {
         $kernel = TestContainer::kernel();
-        $garmin = $kernel->getContainer()->get('test.service_container')->get(FakeGarmin::class);
+        $garmin = TestContainer::of($kernel)->get(FakeGarmin::class);
         self::assertInstanceOf(FakeGarmin::class, $garmin);
         $garmin->has(TestActivity::listed('1', '2026-12-10T08:00:00Z', 'Ride'));
         $sync = new CommandTester(new Application($kernel)->find('activities:sync'));
@@ -37,7 +37,7 @@ final class CommandsTest extends TestCase
         $command = new CommandTester(new Application($kernel)->find('activities:set-garmin-key'));
         $command->setInputs(['the-key']);
         self::assertSame(0, $command->execute(['--expires-at' => '2027-12-12']));
-        $key = $kernel->getContainer()->get('test.service_container')->get(GarminKey::class);
+        $key = TestContainer::of($kernel)->get(GarminKey::class);
         self::assertInstanceOf(GarminKey::class, $key);
         self::assertSame('the-key', $key->current());
         self::assertStringNotContainsString('the-key', $command->getDisplay());

@@ -17,9 +17,15 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
+use Safe\Exceptions\FilesystemException;
+use Safe\Exceptions\JsonException;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use ZipArchive;
+
+use function Safe\file_put_contents;
+use function Safe\json_decode;
+use function Safe\tempnam;
 
 /**
  * Garmin Connect's Personal API (https://personal.connectapi.garmin.com): the key is exchanged
@@ -48,8 +54,11 @@ final class HttpGarmin implements Garmin
 
     public function activities(): iterable
     {
-        for ($start = 0; ; $start += self::PAGE) {
-            $items = $this->json('/activitylist-service/activities/search/activities', ['start' => $start, 'limit' => self::PAGE]);
+        for ($start = 0;; $start += self::PAGE) {
+            $items = $this->json(
+                '/activitylist-service/activities/search/activities',
+                ['start' => $start, 'limit' => self::PAGE],
+            );
             if (!is_array($items) || $items === []) {
                 return;
             }
@@ -90,10 +99,13 @@ final class HttpGarmin implements Garmin
         $start = is_string($item['startTimeGMT'] ?? null)
             ? DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $item['startTimeGMT'], new DateTimeZone('UTC'))
             : false;
-        $rawName = is_string($item['activityName'] ?? null) && trim($item['activityName']) !== '' ? $item['activityName'] : 'Activity';
+        $rawName = is_string($item['activityName'] ?? null) && trim($item['activityName']) !== ''
+            ? $item['activityName']
+            : 'Activity';
         $name = ActivityName::from(mb_substr($rawName, 0, ActivityName::MAX_LENGTH));
         $description = is_string($item['description'] ?? null) ? Description::from($item['description']) : null;
-        if ($id instanceof InvalidValue || $start === false || $name instanceof InvalidValue || $description instanceof InvalidValue) {
+        $invalid = $id instanceof InvalidValue || $name instanceof InvalidValue || $description instanceof InvalidValue;
+        if ($invalid || $start === false) {
             $this->logger->warning('Garmin listed an activity in an unexpected shape; skipped.', [
                 'garminId' => $item['activityId'] ?? null,
             ]);
@@ -118,8 +130,11 @@ final class HttpGarmin implements Garmin
     private function json(string $path, array $query): mixed
     {
         $body = $this->get($path, $query, 'application/json');
-
-        return $body === '' ? null : json_decode($body, true);
+        try {
+            return $body === '' ? null : json_decode($body, true);
+        } catch (JsonException $e) {
+            throw new GarminUnavailable(sprintf('Garmin answered %s with something that is not JSON.', $path), 0, $e);
+        }
     }
 
     /** @param array<string, int|string> $query */
@@ -173,7 +188,15 @@ final class HttpGarmin implements Garmin
     private static function expiryOf(string $token): ?int
     {
         $parts = explode('.', $token);
-        $claims = count($parts) === 3 ? json_decode((string) base64_decode(strtr($parts[1], '-_', '+/'), true), true) : null;
+        // base64_decode() gives false for text that is not base64: an answer here, not a failure
+        $payload = count($parts) === 3
+            ? base64_decode(strtr($parts[1], '-_', '+/'), true) // @phpstan-ignore theCodingMachineSafe.function
+            : false;
+        try {
+            $claims = is_string($payload) ? json_decode($payload, true) : null;
+        } catch (JsonException) {
+            return null;
+        }
 
         return is_array($claims) && is_int($claims['exp'] ?? null) ? $claims['exp'] : null;
     }
@@ -186,12 +209,13 @@ final class HttpGarmin implements Garmin
     /** The FIT file inside the ZIP Garmin sends. */
     public static function fitIn(string $zip, GarminActivityId $id): string
     {
-        $temporary = tempnam(sys_get_temp_dir(), 'garmin-');
-        if ($temporary === false) {
-            throw new GarminUnavailable('No temporary file for the download.');
+        try {
+            $temporary = tempnam(sys_get_temp_dir(), 'garmin-');
+            file_put_contents($temporary, $zip);
+        } catch (FilesystemException $e) {
+            throw new GarminUnavailable('No temporary file for the download: ' . $e->getMessage(), 0, $e);
         }
         try {
-            file_put_contents($temporary, $zip);
             $archive = new ZipArchive();
             if ($archive->open($temporary) !== true) {
                 throw new GarminUnavailable(sprintf('The download of activity %s is not a ZIP.', $id->asString()));
@@ -210,7 +234,8 @@ final class HttpGarmin implements Garmin
             }
             throw new GarminUnavailable(sprintf('The download of activity %s holds no FIT file.', $id->asString()));
         } finally {
-            @unlink($temporary);
+            // a temporary file left behind is harmless
+            @unlink($temporary); // @phpstan-ignore theCodingMachineSafe.function
         }
     }
 }

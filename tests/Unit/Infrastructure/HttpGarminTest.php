@@ -10,11 +10,14 @@ use App\Infrastructure\EncryptedGarminKey;
 use App\Infrastructure\HttpGarmin;
 use App\Infrastructure\InMemorySettings;
 use App\Tests\Fakes\FrozenClock;
-use Psr\Log\NullLogger;
+use App\Tests\TestZip;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
-use ZipArchive;
+
+use function Safe\json_encode;
+use function Safe\parse_url;
 
 /** The Personal API as Garmin's own client uses it (answers recorded in the spike, no real data). */
 final class HttpGarminTest extends TestCase
@@ -24,21 +27,24 @@ final class HttpGarminTest extends TestCase
     public function testExchangesTheKeyOnceAndReadsEveryPage(): void
     {
         $requests = [];
-        $page = static fn (int $from, int $count): string => (string) json_encode(array_map(
+        $page = static fn (int $from, int $count): string => json_encode(array_map(
             static fn (int $i): array => self::item(1000 + $i),
             range($from, $from + $count - 1),
         ));
-        $http = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests, $page): MockResponse {
-            $requests[] = $method . ' ' . parse_url($url, PHP_URL_PATH) . ' ' . (parse_url($url, PHP_URL_QUERY) ?? '');
+        $answer = static function (string $method, string $url, array $options) use (&$requests, $page): MockResponse {
+            $path = parse_url($url, PHP_URL_PATH);
+            $query = parse_url($url, PHP_URL_QUERY);
+            $requests[] = $method . ' ' . (is_string($path) ? $path : '') . ' ' . (is_string($query) ? $query : '');
             if (str_contains($url, '/token')) {
-                self::assertContains('Authorization: ApiKey the-key', $options['headers']);
+                self::assertContains('Authorization: ApiKey the-key', self::headers($options));
 
                 return new MockResponse(self::token(time() + 86400));
             }
-            self::assertContains('Authorization: Bearer ' . self::token(time() + 86400), $options['headers']);
+            self::assertContains('Authorization: Bearer ' . self::token(time() + 86400), self::headers($options));
 
             return new MockResponse(str_contains($url, 'start=0') ? $page(0, 100) : $page(100, 3));
-        });
+        };
+        $http = new MockHttpClient($answer);
 
         $listed = iterator_to_array($this->garmin($http)->activities(), false);
 
@@ -62,7 +68,10 @@ final class HttpGarminTest extends TestCase
     public function testSkipsAnActivityInAnUnexpectedShape(): void
     {
         $items = [self::item(1), ['activityId' => 'x'], self::item(3)];
-        $http = new MockHttpClient([new MockResponse(self::token(time() + 86400)), new MockResponse((string) json_encode($items))]);
+        $http = new MockHttpClient([
+            new MockResponse(self::token(time() + 86400)),
+            new MockResponse(json_encode($items)),
+        ]);
 
         $ids = array_map(
             static fn ($a): string => $a->id->asString(),
@@ -74,29 +83,44 @@ final class HttpGarminTest extends TestCase
 
     public function testWithoutAKeyGarminIsUnavailable(): void
     {
-        $garmin = new HttpGarmin(new MockHttpClient(), new EncryptedGarminKey(new InMemorySettings(), 'secret'), new FrozenClock(), new NullLogger(), self::BASE);
+        $garmin = new HttpGarmin(
+            new MockHttpClient(),
+            new EncryptedGarminKey(new InMemorySettings(), 'secret'),
+            new FrozenClock(),
+            new NullLogger(),
+            self::BASE,
+        );
         $this->expectException(GarminUnavailable::class);
         iterator_to_array($garmin->activities());
     }
 
     public function testARefusedKeyIsSaidPlainly(): void
     {
-        $this->expectExceptionMessage('Garmin refused the Personal API key (401)');
-        iterator_to_array($this->garmin(new MockHttpClient(new MockResponse('', ['http_code' => 401])))->activities());
+        try {
+            $refusing = new MockHttpClient(new MockResponse('', ['http_code' => 401]));
+            iterator_to_array($this->garmin($refusing)->activities());
+            self::fail('Expected Garmin to be unavailable.');
+        } catch (GarminUnavailable $e) {
+            self::assertStringContainsString('Garmin refused the Personal API key (401)', $e->getMessage());
+        }
     }
 
     public function testTheOriginalFileIsTheFitInsideTheZip(): void
     {
-        $zip = self::zip(['123_ACTIVITY.fit' => 'FIT BYTES']);
-        $http = new MockHttpClient(static function (string $method, string $url, array $options) use ($zip): MockResponse {
+        $zip = TestZip::of(['123_ACTIVITY.fit' => 'FIT BYTES']);
+        $answer = static function (string $method, string $url, array $options) use ($zip): MockResponse {
             if (str_contains($url, '/token')) {
                 return new MockResponse(self::token(time() + 86400));
             }
             self::assertStringContainsString('/download-service/files/activity/123', $url);
-            self::assertContains('Accept: application/zip, application/x-zip-compressed, application/octet-stream', $options['headers']);
+            self::assertContains(
+                'Accept: application/zip, application/x-zip-compressed, application/octet-stream',
+                self::headers($options),
+            );
 
             return new MockResponse($zip);
-        });
+        };
+        $http = new MockHttpClient($answer);
 
         self::assertSame('FIT BYTES', $this->garmin($http)->originalFile(GarminActivityId::fromTrusted('123')));
     }
@@ -124,26 +148,22 @@ final class HttpGarminTest extends TestCase
         ];
     }
 
-    private static function token(int $expires): string
+    /**
+     * @param array<mixed> $options a request's options, as MockHttpClient gives them
+     * @return list<string> its headers, as "Name: value" lines
+     */
+    private static function headers(array $options): array
     {
-        $part = static fn (array $data): string => rtrim(strtr(base64_encode((string) json_encode($data)), '+/', '-_'), '=');
+        $headers = $options['headers'] ?? [];
+        self::assertIsArray($headers);
 
-        return $part(['alg' => 'none']) . '.' . $part(['exp' => $expires, 'iat' => $expires - 86400]) . '.signature';
+        return array_values(array_filter($headers, is_string(...)));
     }
 
-    /** @param array<string, string> $files */
-    private static function zip(array $files): string
+    private static function token(int $expires): string
     {
-        $path = (string) tempnam(sys_get_temp_dir(), 'zip');
-        $zip = new ZipArchive();
-        $zip->open($path, ZipArchive::OVERWRITE);
-        foreach ($files as $name => $contents) {
-            $zip->addFromString($name, $contents);
-        }
-        $zip->close();
-        $bytes = (string) file_get_contents($path);
-        unlink($path);
+        $part = static fn (array $data): string => rtrim(strtr(base64_encode(json_encode($data)), '+/', '-_'), '=');
 
-        return $bytes;
+        return $part(['alg' => 'none']) . '.' . $part(['exp' => $expires, 'iat' => $expires - 86400]) . '.signature';
     }
 }

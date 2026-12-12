@@ -20,7 +20,11 @@ final readonly class Description
         $text = trim($text);
 
         return mb_strlen($text) > self::MAX_LENGTH
-            ? new InvalidValue('description', 'TOO_LONG', sprintf('The description is longer than %d characters.', self::MAX_LENGTH))
+            ? new InvalidValue(
+                'description',
+                'TOO_LONG',
+                sprintf('The description is longer than %d characters.', self::MAX_LENGTH),
+            )
             : new self($text);
     }
 

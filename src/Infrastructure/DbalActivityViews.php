@@ -10,6 +10,8 @@ use App\Application\ListActivities\ReadModel\ActivityView;
 use App\Application\ListActivities\ReadModel\ActivityViews;
 use Doctrine\DBAL\Connection;
 
+use function Safe\preg_match;
+
 final readonly class DbalActivityViews implements ActivityViews
 {
     public function __construct(private Connection $db)

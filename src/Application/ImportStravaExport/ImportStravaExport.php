@@ -21,6 +21,9 @@ use App\Domain\Transaction;
 use App\Domain\UnreadableFile;
 use DateTimeZone;
 
+use function Safe\preg_match;
+use function Safe\preg_replace;
+
 /**
  * Takes the names and descriptions from the owner's Strava export (their own data, not Strava's
  * API) for the activities the hub already has, matched by start time, and adds the ones it does

@@ -36,7 +36,15 @@ final class TrackTest extends TestCase
         $start = new DateTimeImmutable('2026-12-01T08:00:00Z');
 
         return new Track(array_map(
-            static fn (int $i): TrackPoint => new TrackPoint($start->modify("+$i seconds"), null, null, null, null, null, null),
+            static fn (int $i): TrackPoint => new TrackPoint(
+                $start->modify("+$i seconds"),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+            ),
             range(0, $points - 1),
         ));
     }

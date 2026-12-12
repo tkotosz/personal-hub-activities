@@ -22,8 +22,18 @@ final class TestContainer
 
     public static function create(): ContainerInterface
     {
-        return self::kernel()->getContainer()->get('test.service_container')
-            ?? throw new RuntimeException('No test container: framework.test must be on.');
+        return self::of(self::kernel());
+    }
+
+    /** The test container of a booted kernel. */
+    public static function of(Kernel $kernel): ContainerInterface
+    {
+        $container = $kernel->getContainer()->get('test.service_container');
+        if (!$container instanceof ContainerInterface) {
+            throw new RuntimeException('No test container: framework.test must be on.');
+        }
+
+        return $container;
     }
 
     public static function kernel(): Kernel

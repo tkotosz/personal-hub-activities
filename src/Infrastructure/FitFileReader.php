@@ -12,6 +12,10 @@ use App\Domain\TrackPoint;
 use App\Domain\UnreadableFile;
 use DateTimeImmutable;
 use DateTimeZone;
+use Safe\Exceptions\ZlibException;
+
+use function Safe\gzdecode;
+use function Safe\unpack;
 
 /**
  * Reads a FIT file (Garmin's Flexible and Interoperable Data Transfer format): the `session`
@@ -23,6 +27,8 @@ use DateTimeZone;
  * header byte: a definition message tells the layout (fields, sizes, byte order) of a local
  * message type; a data message carries values in that layout; a compressed-timestamp header
  * carries a data message whose time is an offset from the last full timestamp.
+ *
+ * @phpstan-type Definition array{global: int, bigEndian: bool, fields: list<array{int, int, int}>, devSize: int}
  */
 final class FitFileReader implements ActivityFileReader
 {
@@ -67,7 +73,7 @@ final class FitFileReader implements ActivityFileReader
         $dataSize = self::u32le($contents, 4);
         $end = min($length, $headerSize + $dataSize);
 
-        /** @var array<int, array{global: int, bigEndian: bool, fields: list<array{int, int, int}>, devSize: int}> $definitions */
+        /** @var array<int, Definition> $definitions */
         $definitions = [];
         $lastTimestamp = null;
         $points = [];
@@ -117,7 +123,7 @@ final class FitFileReader implements ActivityFileReader
     }
 
     /**
-     * @return array{array{global: int, bigEndian: bool, fields: list<array{int, int, int}>, devSize: int}, int}
+     * @return array{Definition, int}
      */
     private static function definition(string $bytes, int $offset, bool $hasDeveloperFields): array
     {
@@ -147,7 +153,7 @@ final class FitFileReader implements ActivityFileReader
     }
 
     /**
-     * @param ?array{global: int, bigEndian: bool, fields: list<array{int, int, int}>, devSize: int} $definition
+     * @param ?Definition $definition
      * @return array{array<int, int|null>, int} the field values by field number (null when invalid), and the new offset
      */
     private static function data(string $bytes, int $offset, ?array $definition): array
@@ -165,7 +171,7 @@ final class FitFileReader implements ActivityFileReader
                     $raw = strrev($raw);
                 }
                 $unpacked = unpack($type[1], $raw);
-                $value = is_array($unpacked) && is_int($unpacked[1] ?? null) ? $unpacked[1] : null;
+                $value = is_int($unpacked[1] ?? null) ? $unpacked[1] : null;
                 if ($value !== null && $type[1] === 'V' && $value < 0) {
                     $value += 2 ** 32;
                 }
@@ -208,12 +214,11 @@ final class FitFileReader implements ActivityFileReader
         if (!str_starts_with($contents, "\x1f\x8b")) {
             return $contents;
         }
-        $unpacked = @gzdecode($contents);
-        if ($unpacked === false) {
-            throw new UnreadableFile('A damaged .gz file.');
+        try {
+            return gzdecode($contents);
+        } catch (ZlibException $e) {
+            throw new UnreadableFile('A damaged .gz file.', 0, $e);
         }
-
-        return $unpacked;
     }
 
     private static function need(string $bytes, int $offset, int $count): void

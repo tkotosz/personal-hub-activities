@@ -6,6 +6,8 @@ namespace App\Domain;
 
 use RuntimeException;
 
+use function Safe\preg_match;
+
 /**
  * An activity's own id: a UUIDv7 made from the activity's start time (Activities::nextId()), so
  * ids sort as the activities happened.

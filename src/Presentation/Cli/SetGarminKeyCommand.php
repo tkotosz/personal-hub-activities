@@ -14,6 +14,8 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\StreamableInputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
+use function Safe\stream_get_contents;
+
 /** The key is read from standard input, so it never shows in the process list or a history. */
 #[AsCommand('activities:set-garmin-key', 'Keeps the Garmin Personal API key read from standard input.')]
 final readonly class SetGarminKeyCommand
@@ -28,7 +30,7 @@ final readonly class SetGarminKeyCommand
         #[Option('When the key expires (ISO 8601 date).')] ?string $expiresAt = null,
     ): int {
         $stream = $input instanceof StreamableInputInterface ? $input->getStream() : null;
-        $key = (string) stream_get_contents($stream ?? STDIN);
+        $key = stream_get_contents($stream ?? STDIN);
         try {
             $expires = $expiresAt === null ? null : new DateTimeImmutable($expiresAt);
         } catch (Exception) {

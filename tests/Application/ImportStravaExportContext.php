@@ -17,6 +17,8 @@ use Behat\Step\Then;
 use Behat\Step\When;
 use Webmozart\Assert\Assert;
 
+use function Safe\gzencode;
+
 /** The ImportStravaExport use case (features/import_strava_export.feature). */
 final class ImportStravaExportContext implements Context
 {
@@ -40,7 +42,13 @@ final class ImportStravaExportContext implements Context
     public function exportHasWithFile(string $path, string $name, string $start, string $file): void
     {
         $startedAt = Times::of($start)->format('c');
-        $this->add($path, $name, $start, $file, (string) gzencode(TestFit::of(2, $startedAt, 7200, 52000.0, 640, [['time' => $startedAt]])));
+        $this->add(
+            $path,
+            $name,
+            $start,
+            $file,
+            gzencode(TestFit::of(2, $startedAt, 7200, 52000.0, 640, [['time' => $startedAt]])),
+        );
     }
 
     #[When('the owner imports the Strava export :path')]

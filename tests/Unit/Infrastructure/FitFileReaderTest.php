@@ -9,6 +9,8 @@ use App\Infrastructure\FitFileReader;
 use App\Tests\TestFit;
 use PHPUnit\Framework\TestCase;
 
+use function Safe\gzencode;
+
 final class FitFileReaderTest extends TestCase
 {
     public function testReadsTheSessionAndTheTrack(): void
@@ -61,7 +63,7 @@ final class FitFileReaderTest extends TestCase
     {
         $fit = TestFit::of(11, '2026-11-20T06:42:00Z', 60, 100.0, 0, [['time' => '2026-11-20T06:42:00Z']]);
 
-        self::assertSame('walking', new FitFileReader()->read((string) gzencode($fit))->sport?->asString());
+        self::assertSame('walking', new FitFileReader()->read(gzencode($fit))->sport?->asString());
     }
 
     public function testRefusesWhatIsNotAFitFile(): void

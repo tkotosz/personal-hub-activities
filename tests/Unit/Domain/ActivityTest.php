@@ -35,7 +35,13 @@ final class ActivityTest extends TestCase
 
     public function testANewDescriptionOnGarminReplacesTheHubsOne(): void
     {
-        $activity = TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'Ride', description: 'Old', garminDescription: 'Old');
+        $activity = TestActivity::fromGarmin(
+            '1',
+            '2026-12-01T08:00:00Z',
+            'Ride',
+            description: 'Old',
+            garminDescription: 'Old',
+        );
         [$seen, $changed] = $activity->seenOnGarmin(ActivityName::fromTrusted('Ride'), Description::fromTrusted('New'));
         self::assertTrue($changed);
         self::assertSame('New', $seen->description->asString());

@@ -8,6 +8,8 @@ use App\Domain\GarminKey;
 use App\Domain\InvalidValue;
 use DateTimeImmutable;
 
+use function Safe\preg_match;
+
 /** The owner enters the Garmin Personal API key (and when it expires) in the admin app. */
 final readonly class SetGarminKey
 {

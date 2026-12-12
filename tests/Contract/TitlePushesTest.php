@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Tests\Contract;
 
+use App\Domain\Activities;
+use App\Domain\PendingPush;
 use App\Domain\TitlePushes;
 use App\Infrastructure\DbalActivities;
 use App\Infrastructure\DbalTitlePushes;
 use App\Infrastructure\InMemoryActivities;
 use App\Infrastructure\InMemoryTitlePushes;
-use App\Domain\Activities;
-use App\Domain\PendingPush;
 use App\Tests\TestActivity;
 use App\Tests\TestDatabase;
 use Closure;
@@ -45,13 +45,20 @@ final class TitlePushesTest extends TestCase
         $pushes->owe($a->id, 'strava');
         $pushes->owe($b->id, 'strava');
         $pushes->owe($a->id, 'ridewithgps');
-        self::assertSame([[$a->id->asString(), 'strava'], [$b->id->asString(), 'strava'], [$a->id->asString(), 'ridewithgps']], self::keys($pushes->due($now, 10)));
+        self::assertSame(
+            [[$a->id->asString(), 'strava'], [$b->id->asString(), 'strava'], [$a->id->asString(), 'ridewithgps']],
+            self::keys($pushes->due($now, 10)),
+        );
         self::assertCount(1, $pushes->due($now, 1));
 
         $pushes->retryAfter($a->id, 'strava', $now->modify('+15 minutes'), 'not-there-yet');
         $pushes->done($b->id, 'strava');
         self::assertSame([[$a->id->asString(), 'ridewithgps']], self::keys($pushes->due($now, 10)));
-        self::assertSame([[$a->id->asString(), 'strava'], [$a->id->asString(), 'ridewithgps']], self::keys($pushes->due($now->modify('+15 minutes'), 10)), 'oldest owed first');
+        self::assertSame(
+            [[$a->id->asString(), 'strava'], [$a->id->asString(), 'ridewithgps']],
+            self::keys($pushes->due($now->modify('+15 minutes'), 10)),
+            'oldest owed first',
+        );
 
         $pending = $pushes->pendingFor($a->id);
         usort($pending, static fn (PendingPush $x, PendingPush $y): int => strcmp($x->target, $y->target));

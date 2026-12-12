@@ -9,6 +9,7 @@ use App\Domain\SyncStatus;
 use Artprima\PrometheusMetricsBundle\Metrics\Renderer;
 use Doctrine\DBAL\Connection;
 use Prometheus\CollectorRegistry;
+use Prometheus\Gauge;
 use Psr\Clock\ClockInterface;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -16,6 +17,8 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\Routing\Attribute\Route;
 use Throwable;
+
+use function Safe\fclose;
 
 /** Contract endpoints for operations: health and Prometheus metrics. */
 #[AsController]
@@ -38,6 +41,8 @@ final readonly class OperationsController
         $checks = [
             'database' => $this->check(fn (): mixed => $this->db->fetchOne('SELECT 1')),
             'message-broker' => $this->check(function (): void {
+                // false means the broker does not answer: what this check is for
+                // @phpstan-ignore theCodingMachineSafe.function
                 $socket = @fsockopen($this->messageBrokerHost, 5672, $errno, $error, 1.0);
                 if ($socket === false) {
                     throw new RuntimeException($error);
@@ -59,28 +64,42 @@ final readonly class OperationsController
     public function metrics(): Response
     {
         $now = $this->clock->now();
-        $this->metrics->getOrRegisterGauge('activities', 'activities', 'Activities kept.')
-            ->set((int) $this->db->fetchOne('SELECT count(*) FROM activities'));
-        $this->metrics->getOrRegisterGauge('activities', 'title_pushes_pending', 'Name changes not yet sent to Strava or Ride with GPS.')
-            ->set((int) $this->db->fetchOne('SELECT count(*) FROM title_pushes'));
+        $this->gauge('activities', 'Activities kept.')
+            ->set($this->count('SELECT count(*) FROM activities'));
+        $this->gauge('title_pushes_pending', 'Name changes not yet sent to Strava or Ride with GPS.')
+            ->set($this->count('SELECT count(*) FROM title_pushes'));
         $expires = $this->garminKey->expiresAt();
         if ($expires !== null) {
-            $this->metrics->getOrRegisterGauge('activities', 'garmin_key_days_left', 'Days until the Garmin Personal API key expires.')
+            $this->gauge('garmin_key_days_left', 'Days until the Garmin Personal API key expires.')
                 ->set(round(($expires->getTimestamp() - $now->getTimestamp()) / 86400, 1));
         }
         $last = $this->syncStatus->last();
         if ($last !== null) {
-            $this->metrics->getOrRegisterGauge('activities', 'last_sync_age_hours', 'Hours since the last Garmin sync.')
+            $this->gauge('last_sync_age_hours', 'Hours since the last Garmin sync.')
                 ->set(round(($now->getTimestamp() - $last['at']->getTimestamp()) / 3600, 2));
-            $this->metrics->getOrRegisterGauge('activities', 'last_sync_failed', '1 when the last Garmin sync stopped with an error.')
+            $this->gauge('last_sync_failed', '1 when the last Garmin sync stopped with an error.')
                 ->set($last['error'] === null ? 0 : 1);
         }
-        $this->metrics->getOrRegisterGauge('activities', 'outbox_pending', 'Events not yet sent to the message broker.')
-            ->set((int) $this->db->fetchOne("SELECT count(*) FROM messenger_messages WHERE queue_name = 'outbox' AND delivered_at IS NULL"));
-        $this->metrics->getOrRegisterGauge('activities', 'failed_messages', 'Messages that failed and wait for a retry by hand.')
-            ->set((int) $this->db->fetchOne("SELECT count(*) FROM messenger_messages WHERE queue_name = 'failed'"));
+        $this->gauge('outbox_pending', 'Events not yet sent to the message broker.')
+            ->set($this->count(
+                "SELECT count(*) FROM messenger_messages WHERE queue_name = 'outbox' AND delivered_at IS NULL",
+            ));
+        $this->gauge('failed_messages', 'Messages that failed and wait for a retry by hand.')
+            ->set($this->count("SELECT count(*) FROM messenger_messages WHERE queue_name = 'failed'"));
 
         return $this->renderer->renderResponse();
+    }
+
+    private function gauge(string $name, string $help): Gauge
+    {
+        return $this->metrics->getOrRegisterGauge('activities', $name, $help);
+    }
+
+    private function count(string $sql): int
+    {
+        $count = $this->db->fetchOne($sql);
+
+        return is_int($count) || is_string($count) ? (int) $count : 0;
     }
 
     private function check(callable $probe): string

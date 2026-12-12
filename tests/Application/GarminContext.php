@@ -27,7 +27,13 @@ final class GarminContext implements Context
     #[Given('Garmin has a manual activity :garminId :name started :start')]
     public function garminHasManual(string $garminId, string $name, string $start): void
     {
-        $this->garmin->has(TestActivity::listed($garminId, Times::of($start)->format('c'), $name, 'training', manual: true));
+        $this->garmin->has(TestActivity::listed(
+            $garminId,
+            Times::of($start)->format('c'),
+            $name,
+            'training',
+            manual: true,
+        ));
     }
 
     #[Given('the owner renamed activity :garminId in Garmin Connect to :name')]

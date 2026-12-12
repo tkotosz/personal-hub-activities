@@ -33,7 +33,14 @@ final class ActivitiesTest extends TestCase
     public function testKeepsAndGivesBackAnActivityAsItWas(Closure $store): void
     {
         $activities = $store();
-        $activity = TestActivity::fromGarmin('101', '2026-12-10T08:00:00+01:00', 'Ride', description: 'Windy', garminDescription: 'Windy', climb: null);
+        $activity = TestActivity::fromGarmin(
+            '101',
+            '2026-12-10T08:00:00+01:00',
+            'Ride',
+            description: 'Windy',
+            garminDescription: 'Windy',
+            climb: null,
+        );
         $activities->add($activity);
 
         $back = $activities->get($activity->id);
@@ -45,7 +52,10 @@ final class ActivitiesTest extends TestCase
         self::assertSame('Windy', $back->garminDescription);
         self::assertNull($back->elevationGainMeters);
         self::assertSame($activity->filePath, $back->filePath);
-        self::assertSame($activity->id->asString(), $activities->byGarminId(GarminActivityId::fromTrusted('101'))?->id->asString());
+        self::assertSame(
+            $activity->id->asString(),
+            $activities->byGarminId(GarminActivityId::fromTrusted('101'))?->id->asString(),
+        );
     }
 
     /** @param Closure(): Activities $store */
@@ -65,7 +75,10 @@ final class ActivitiesTest extends TestCase
         $activities = $store();
         $activity = TestActivity::fromGarmin('101', '2026-12-10T08:00:00Z', 'Ride');
         $activities->add($activity);
-        [$renamed] = $activity->renamed(ActivityName::fromTrusted('Coffee ride'), Description::fromTrusted('Flat white'));
+        [$renamed] = $activity->renamed(
+            ActivityName::fromTrusted('Coffee ride'),
+            Description::fromTrusted('Flat white'),
+        );
         $activities->update($renamed);
 
         $back = $activities->get($activity->id);
@@ -82,8 +95,14 @@ final class ActivitiesTest extends TestCase
         $activities->add(TestActivity::fromGarmin('1', '2026-12-10T08:00:00Z', 'Early'));
         $activities->add(TestActivity::fromGarmin('2', '2026-12-10T08:03:00Z', 'Late'));
 
-        self::assertSame('Late', $activities->startedNear(new DateTimeImmutable('2026-12-10T08:02:00Z'), 120)?->name->asString());
-        self::assertSame('Early', $activities->startedNear(new DateTimeImmutable('2026-12-10T07:59:00Z'), 120)?->name->asString());
+        self::assertSame(
+            'Late',
+            $activities->startedNear(new DateTimeImmutable('2026-12-10T08:02:00Z'), 120)?->name->asString(),
+        );
+        self::assertSame(
+            'Early',
+            $activities->startedNear(new DateTimeImmutable('2026-12-10T07:59:00Z'), 120)?->name->asString(),
+        );
         self::assertNull($activities->startedNear(new DateTimeImmutable('2026-12-10T08:10:00Z'), 120));
     }
 

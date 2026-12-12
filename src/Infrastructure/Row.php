@@ -9,6 +9,8 @@ use DateTimeZone;
 use Exception;
 use RuntimeException;
 
+use function Safe\preg_match;
+
 /** Reads typed values out of a database row, refusing what the table should never hold. */
 final class Row
 {

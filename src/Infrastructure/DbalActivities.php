@@ -93,7 +93,10 @@ final readonly class DbalActivities implements Activities
     /** @param list<mixed> $params */
     private function one(string $where, array $params): ?Activity
     {
-        $row = $this->db->fetchAssociative('SELECT ' . self::COLUMNS . ' FROM activities WHERE ' . $where . ' LIMIT 1', $params);
+        $row = $this->db->fetchAssociative(
+            'SELECT ' . self::COLUMNS . ' FROM activities WHERE ' . $where . ' LIMIT 1',
+            $params,
+        );
 
         return $row === false ? null : self::activity($row);
     }

@@ -10,7 +10,10 @@ use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Output\OutputInterface;
 
-#[AsCommand('activities:import-strava-export', 'Takes names (and missing activities) from a Strava export in the hub\'s files.')]
+#[AsCommand(
+    'activities:import-strava-export',
+    'Takes names (and missing activities) from a Strava export in the hub\'s files.',
+)]
 final readonly class ImportStravaExportCommand
 {
     public function __construct(private ImportStravaExport $import)

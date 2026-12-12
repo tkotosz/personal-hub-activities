@@ -21,14 +21,21 @@ final class TestFit
     /**
      * @param list<array{time: string, lat?: float, lon?: float, alt?: float, hr?: int}> $points
      */
-    public static function of(int $sport, string $start, int $seconds, float $meters, int $ascent, array $points, bool $compressTimes = false): string
-    {
+    public static function of(
+        int $sport,
+        string $start,
+        int $seconds,
+        float $meters,
+        int $ascent,
+        array $points,
+        bool $compressTimes = false,
+    ): string {
         $records = '';
         // definition, local 0: session (18): start_time(2) uint32, sport(5) enum, total_elapsed_time(7) uint32,
         // total_distance(9) uint32, total_ascent(22) uint16
         $records .= "\x40" . "\x00\x00" . pack('v', 18) . "\x05"
             . "\x02\x04\x86" . "\x05\x01\x00" . "\x07\x04\x86" . "\x09\x04\x86" . "\x16\x02\x84";
-        $records .= "\x00" . pack('V', self::fit($start)) . chr($sport) . pack('V', $seconds * 1000)
+        $records .= "\x00" . pack('V', self::fit($start)) . pack('C', $sport) . pack('V', $seconds * 1000)
             . pack('V', (int) round($meters * 100)) . pack('v', $ascent);
         // definition, local 1: record (20): timestamp(253) uint32, position_lat(0) sint32, position_long(1) sint32,
         // enhanced_altitude(78) uint32, heart_rate(3) uint8
@@ -38,15 +45,18 @@ final class TestFit
         $records .= "\x42" . "\x00\x00" . pack('v', 20) . "\x02" . "\x00\x04\x85" . "\x01\x04\x85";
         foreach ($points as $i => $point) {
             if ($compressTimes && $i > 0) {
-                $records .= chr(0x80 | (2 << 5) | (self::fit($point['time']) & 0x1F))
-                    . pack('V', self::semicircles($point['lat'] ?? null)) . pack('V', self::semicircles($point['lon'] ?? null));
+                $records .= pack('C', 0x80 | (2 << 5) | (self::fit($point['time']) & 0x1F))
+                    . pack('V', self::semicircles($point['lat'] ?? null)) . pack(
+                        'V',
+                        self::semicircles($point['lon'] ?? null),
+                    );
                 continue;
             }
             $records .= "\x01" . pack('V', self::fit($point['time']))
                 . pack('V', self::semicircles($point['lat'] ?? null))
                 . pack('V', self::semicircles($point['lon'] ?? null))
                 . pack('V', isset($point['alt']) ? (int) round(($point['alt'] + 500) * 5) : 0xFFFFFFFF)
-                . chr($point['hr'] ?? 0xFF);
+                . pack('C', $point['hr'] ?? 0xFF);
         }
 
         return "\x0E\x10" . pack('v', 2190) . pack('V', strlen($records)) . '.FIT' . "\x00\x00" . $records . "\x00\x00";

@@ -19,7 +19,8 @@ final readonly class InMemoryTotals implements Totals
 
     public function totals(ActivityFilter $filter, TotalsGroup $group): array
     {
-        /** @var array<string, array{int, float, int, float}> $sums */
+        // keyed by group; PHP makes a key like "2026" an int, so keys are cast back below
+        /** @var array<array-key, array{int, float, int, float}> $sums */
         $sums = [];
         foreach ($this->activities->all() as $activity) {
             if (!InMemoryFilter::matches($activity, $filter)) {

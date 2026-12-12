@@ -14,6 +14,8 @@ use DateTimeImmutable;
 use DateTimeZone;
 use ZipArchive;
 
+use function Safe\fclose;
+
 /**
  * One opened export. `activities.csv` has a header line; the columns are found by name (the
  * export repeats some names: the first one counts). Its "Activity Date" is UTC, written like
@@ -34,14 +36,16 @@ final readonly class ZipStravaExport implements StravaExport
             throw new UnreadableFile('The export has no activities.csv.');
         }
         try {
-            $header = fgetcsv($csv, null, ',', '"', '');
+            // fgetcsv() gives false at the end of the file: an answer, not a failure
+            $header = fgetcsv($csv, null, ',', '"', ''); // @phpstan-ignore theCodingMachineSafe.function
             if (!is_array($header)) {
                 return;
             }
             $columns = [];
             foreach ($header as $index => $name) {
-                $columns[(string) $name] ??= $index;
+                $columns[$name ?? ''] ??= $index;
             }
+            // @phpstan-ignore theCodingMachineSafe.function
             while (($line = fgetcsv($csv, null, ',', '"', '')) !== false) {
                 $row = self::row($line, $columns);
                 if ($row !== null) {
@@ -63,7 +67,8 @@ final readonly class ZipStravaExport implements StravaExport
     public function close(): void
     {
         $this->archive->close();
-        @unlink($this->temporaryFile);
+        // a temporary file left behind is harmless; failing the import for it is not
+        @unlink($this->temporaryFile); // @phpstan-ignore theCodingMachineSafe.function
     }
 
     /**
@@ -72,16 +77,24 @@ final readonly class ZipStravaExport implements StravaExport
      */
     private static function row(array $line, array $columns): ?StravaExportRow
     {
-        $cell = static fn (string $column): string => (string) ($line[$columns[$column] ?? -1] ?? '');
+        $cell = static fn (string $column): string => $line[$columns[$column] ?? -1] ?? '';
         $startedAt = self::date($cell('Activity Date'));
         $name = ActivityName::from(mb_substr($cell('Activity Name'), 0, ActivityName::MAX_LENGTH));
         $description = Description::from($cell('Activity Description'));
-        if ($cell('Activity ID') === '' || $startedAt === null || $name instanceof InvalidValue || $description instanceof InvalidValue) {
+        $invalid = $name instanceof InvalidValue || $description instanceof InvalidValue;
+        if ($cell('Activity ID') === '' || $startedAt === null || $invalid) {
             return null;
         }
         $file = $cell('Filename');
 
-        return new StravaExportRow($cell('Activity ID'), $startedAt, $name, $description, $cell('Activity Type'), $file === '' ? null : $file);
+        return new StravaExportRow(
+            $cell('Activity ID'),
+            $startedAt,
+            $name,
+            $description,
+            $cell('Activity Type'),
+            $file === '' ? null : $file,
+        );
     }
 
     private static function date(string $value): ?DateTimeImmutable

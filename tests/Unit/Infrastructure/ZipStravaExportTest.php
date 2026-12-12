@@ -6,22 +6,23 @@ namespace App\Tests\Unit\Infrastructure;
 
 use App\Domain\UnreadableFile;
 use App\Infrastructure\ZipStravaExports;
+use App\Tests\TestZip;
 use League\Flysystem\Filesystem;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use PHPUnit\Framework\TestCase;
-use ZipArchive;
 
 /** A made-up export laid out as Strava's are (duplicate column names included). */
 final class ZipStravaExportTest extends TestCase
 {
     public function testReadsTheRowsAndTheFilesTheyName(): void
     {
-        $csv = "Activity ID,Activity Date,Activity Name,Activity Type,Activity Description,Elapsed Time,Filename,Elapsed Time\n"
+        $csv = 'Activity ID,Activity Date,Activity Name,Activity Type,Activity Description,'
+            . "Elapsed Time,Filename,Elapsed Time\n"
             . "111,\"Nov 20, 2023, 6:42:13 AM\",Morning loop,Ride,\"Windy, cold\",3600,activities/111.fit.gz,3601\n"
             . "222,\"Dec 1, 2023, 5:05:00 PM\",Evening run,Run,,1800,,1800\n"
             . "333,not a date,Broken,Ride,,1,,1\n";
         $files = new Filesystem(new InMemoryFilesystemAdapter());
-        $files->write('uploads/export.zip', self::zip(['activities.csv' => $csv, 'activities/111.fit.gz' => 'GZ']));
+        $files->write('uploads/export.zip', TestZip::of(['activities.csv' => $csv, 'activities/111.fit.gz' => 'GZ']));
 
         $export = new ZipStravaExports($files)->open('uploads/export.zip');
         $rows = iterator_to_array($export->rows(), false);
@@ -42,7 +43,7 @@ final class ZipStravaExportTest extends TestCase
     public function testAZipWithoutActivitiesCsvIsNotAnExport(): void
     {
         $files = new Filesystem(new InMemoryFilesystemAdapter());
-        $files->write('x.zip', self::zip(['other.txt' => 'x']));
+        $files->write('x.zip', TestZip::of(['other.txt' => 'x']));
         $this->expectException(UnreadableFile::class);
         new ZipStravaExports($files)->open('x.zip');
     }
@@ -51,21 +52,5 @@ final class ZipStravaExportTest extends TestCase
     {
         $this->expectException(UnreadableFile::class);
         new ZipStravaExports(new Filesystem(new InMemoryFilesystemAdapter()))->open('nowhere.zip');
-    }
-
-    /** @param array<string, string> $files */
-    private static function zip(array $files): string
-    {
-        $path = (string) tempnam(sys_get_temp_dir(), 'zip');
-        $zip = new ZipArchive();
-        $zip->open($path, ZipArchive::OVERWRITE);
-        foreach ($files as $name => $contents) {
-            $zip->addFromString($name, $contents);
-        }
-        $zip->close();
-        $bytes = (string) file_get_contents($path);
-        unlink($path);
-
-        return $bytes;
     }
 }

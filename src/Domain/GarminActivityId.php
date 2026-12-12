@@ -6,6 +6,8 @@ namespace App\Domain;
 
 use RuntimeException;
 
+use function Safe\preg_match;
+
 /** Garmin Connect's id of an activity: a positive whole number, kept as digits. */
 final readonly class GarminActivityId
 {

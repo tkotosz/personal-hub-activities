@@ -34,6 +34,8 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Tkotosz\GraphQLFederation\Subgraph;
 
+use function Safe\file_get_contents;
+
 /**
  * The admin subgraph: schema/admin.graphql and its resolvers. Each resolver reads its arguments
  * into a use case's command and turns the result into the schema's shape (payloads with
@@ -59,41 +61,76 @@ final readonly class ActivitiesSchema
 
     public function admin(): Subgraph
     {
-        $sdl = (string) file_get_contents($this->schemaDir . '/admin.graphql');
-
-        return new Subgraph($sdl, [
-            'Query.activities' => fn (mixed $root, array $args): array => $this->activities($args),
-            'Query.activity' => fn (mixed $root, array $args): ?array => self::activityOrNull(
-                $this->list->one(self::string($args, 'id')),
-            ),
-            'Query.activityTotals' => fn (mixed $root, array $args): array => array_map(
-                static fn (TotalsRow $row): array => (array) $row,
-                $this->totals->run(self::filter($args), TotalsGroup::from(strtolower(self::string($args, 'groupBy')))),
-            ),
-            'Query.garminConnection' => fn (): array => $this->garminConnection(),
-            'Activity.track' => fn (array $activity, array $args): ?array => $this->trackOf($activity, $args),
-            'Activity.pendingTitlePushes' => fn (array $activity): array => $this->pendingOf($activity),
-            'Mutation.renameActivity' => fn (mixed $root, array $args): array => $this->renameActivity($args),
+        return new Subgraph(file_get_contents($this->schemaDir . '/admin.graphql'), [
+            'Query.activities' => $this->activities(...),
+            'Query.activity' => $this->activity(...),
+            'Query.activityTotals' => $this->activityTotals(...),
+            'Query.garminConnection' => $this->garminConnection(...),
+            'Activity.track' => $this->trackOf(...),
+            'Activity.pendingTitlePushes' => $this->pendingOf(...),
+            'Mutation.renameActivity' => $this->renameActivity(...),
             'Mutation.syncActivities' => fn (): array => $this->start(new SyncRequested()),
-            'Mutation.importStravaExport' => fn (mixed $root, array $args): array => $this->start(
-                new ImportRequested(self::string($args, 'path')),
-            ),
-            'Mutation.setGarminKey' => fn (mixed $root, array $args): array => $this->setGarminKey($args),
+            'Mutation.importStravaExport' => $this->importStravaExport(...),
+            'Mutation.setGarminKey' => $this->setGarminKey(...),
         ], [
-            'Activity' => fn (array $key): ?array => self::activityOrNull($this->list->one((string) ($key['id'] ?? ''))),
+            'Activity' => $this->reference(...),
         ], $this->logger);
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return ?array<string, mixed>
+     */
+    private function activity(mixed $root, array $args): ?array
+    {
+        return self::activityOrNull($this->list->one(self::string($args, 'id')));
+    }
+
+    /**
+     * @param array<string, mixed> $key
+     * @return ?array<string, mixed>
+     */
+    private function reference(array $key): ?array
+    {
+        return self::activityOrNull($this->list->one(self::string($key, 'id')));
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return list<array<string, mixed>>
+     */
+    private function activityTotals(mixed $root, array $args): array
+    {
+        $group = TotalsGroup::tryFrom(strtolower(self::string($args, 'groupBy'))) ?? TotalsGroup::All;
+
+        return array_map(static fn (TotalsRow $row): array => [
+            'key' => $row->key,
+            'count' => $row->count,
+            'distanceMeters' => $row->distanceMeters,
+            'durationSeconds' => $row->durationSeconds,
+            'elevationGainMeters' => $row->elevationGainMeters,
+        ], $this->totals->run(self::filter($args), $group));
     }
 
     /**
      * @param array<string, mixed> $args
      * @return array<string, mixed>
      */
-    private function activities(array $args): array
+    private function importStravaExport(mixed $root, array $args): array
+    {
+        return $this->start(new ImportRequested(self::string($args, 'path')));
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function activities(mixed $root, array $args): array
     {
         $first = is_int($args['first'] ?? null) ? $args['first'] : null;
         $after = Connection::decodeCursor(is_string($args['after'] ?? null) ? $args['after'] : null);
         $page = $this->list->page(self::filter($args), $first, $after);
-        $nodes = array_map(self::activity(...), $page->nodes);
+        $nodes = array_map(self::shape(...), $page->nodes);
         $last = $page->nodes === [] ? null : $page->nodes[array_key_last($page->nodes)]->id;
 
         return [
@@ -107,13 +144,13 @@ final readonly class ActivitiesSchema
     }
 
     /**
-     * @param array<string, mixed> $activity
      * @param array<string, mixed> $args
      * @return ?array{points: list<array<string, mixed>>}
      */
-    private function trackOf(array $activity, array $args): ?array
+    private function trackOf(mixed $activity, array $args): ?array
     {
-        $track = $this->track->run((string) ($activity['id'] ?? ''), is_int($args['maxPoints'] ?? null) ? $args['maxPoints'] : 2000);
+        $id = is_array($activity) && is_string($activity['id'] ?? null) ? $activity['id'] : '';
+        $track = $this->track->run($id, is_int($args['maxPoints'] ?? null) ? $args['maxPoints'] : 2000);
         if ($track instanceof NoTrack) {
             return null;
         }
@@ -129,13 +166,10 @@ final readonly class ActivitiesSchema
         ], $track->points)];
     }
 
-    /**
-     * @param array<string, mixed> $activity
-     * @return list<array<string, mixed>>
-     */
-    private function pendingOf(array $activity): array
+    /** @return list<array<string, mixed>> */
+    private function pendingOf(mixed $activity): array
     {
-        $id = ActivityId::from((string) ($activity['id'] ?? ''));
+        $id = ActivityId::from(is_array($activity) && is_string($activity['id'] ?? null) ? $activity['id'] : '');
 
         return $id instanceof InvalidValue ? [] : array_map(static fn (PendingPush $p): array => [
             'target' => $p->target,
@@ -149,9 +183,9 @@ final readonly class ActivitiesSchema
      * @param array<string, mixed> $args
      * @return array<string, mixed>
      */
-    private function renameActivity(array $args): array
+    private function renameActivity(mixed $root, array $args): array
     {
-        $input = is_array($args['input'] ?? null) ? $args['input'] : [];
+        $input = self::input($args);
         $result = $this->rename->run(new RenameCommand(
             self::string($input, 'id'),
             self::string($input, 'name'),
@@ -165,7 +199,9 @@ final readonly class ActivitiesSchema
             ],
             $result instanceof ActivityNotFound => [
                 'activity' => null,
-                'userErrors' => [['path' => ['input', 'id'], 'code' => 'NOT_FOUND', 'message' => 'No activity with this id.']],
+                'userErrors' => [
+                    ['path' => ['input', 'id'], 'code' => 'NOT_FOUND', 'message' => 'No activity with this id.'],
+                ],
             ],
             default => [
                 'activity' => null,
@@ -182,9 +218,9 @@ final readonly class ActivitiesSchema
      * @param array<string, mixed> $args
      * @return array<string, mixed>
      */
-    private function setGarminKey(array $args): array
+    private function setGarminKey(mixed $root, array $args): array
     {
-        $input = is_array($args['input'] ?? null) ? $args['input'] : [];
+        $input = self::input($args);
         $expiresAt = is_string($input['expiresAt'] ?? null) ? self::parseTime($input['expiresAt']) : null;
         if (is_string($input['expiresAt'] ?? null) && $expiresAt === null) {
             return ['garminConnection' => null, 'userErrors' => [
@@ -227,11 +263,11 @@ final readonly class ActivitiesSchema
     /** @return ?array<string, mixed> */
     private static function activityOrNull(?ActivityView $view): ?array
     {
-        return $view === null ? null : self::activity($view);
+        return $view === null ? null : self::shape($view);
     }
 
     /** @return array<string, mixed> */
-    private static function activity(ActivityView $v): array
+    private static function shape(ActivityView $v): array
     {
         return [
             'id' => $v->id,
@@ -256,6 +292,17 @@ final readonly class ActivitiesSchema
             is_string($args['to'] ?? null) ? self::parseTime($args['to']) : null,
             is_string($args['sport'] ?? null) ? $args['sport'] : null,
         );
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private static function input(array $args): array
+    {
+        $input = is_array($args['input'] ?? null) ? $args['input'] : [];
+
+        return array_filter($input, is_string(...), ARRAY_FILTER_USE_KEY);
     }
 
     /** @param array<string, mixed> $args */

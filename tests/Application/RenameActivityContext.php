@@ -42,8 +42,10 @@ final class RenameActivityContext implements Context
     #[Then('the rename is refused: :message')]
     public function refused(string $message): void
     {
-        Assert::isList($this->lastResult->value);
-        Assert::same(array_map(static fn (InvalidValue $e): string => $e->message, $this->lastResult->value), [$message]);
+        $refused = $this->lastResult->value;
+        Assert::isList($refused);
+        Assert::allIsInstanceOf($refused, InvalidValue::class);
+        Assert::same(array_map(static fn (InvalidValue $e): string => $e->message, $refused), [$message]);
     }
 
     #[Then('the rename is refused: there is no such activity')]
@@ -54,7 +56,10 @@ final class RenameActivityContext implements Context
 
     private function run(string $garminId, string $name, ?string $description): void
     {
-        $id = $garminId === '999' ? '01a26975-4fbd-754c-92e2-b9c344f9c8bd' : Find::activity($this->activities, $garminId)->id->asString();
+        // 999 is the features' activity that does not exist: an id no activity has
+        $id = $garminId === '999'
+            ? '01a26975-4fbd-754c-92e2-b9c344f9c8bd'
+            : Find::activity($this->activities, $garminId)->id->asString();
         $this->lastResult->value = $this->rename->run(new RenameCommand($id, $name, $description));
     }
 }

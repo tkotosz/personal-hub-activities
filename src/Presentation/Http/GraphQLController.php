@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Presentation\Http;
 
+use Safe\Exceptions\JsonException;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\Routing\Attribute\Route;
+
+use function Safe\json_decode;
 
 /**
  * The admin GraphQL endpoint (a federation subgraph). No login check here: the service is only
@@ -23,14 +26,19 @@ final readonly class GraphQLController
     #[Route('/graphql/admin', methods: ['POST'])]
     public function admin(Request $request): JsonResponse
     {
-        $body = json_decode($request->getContent(), true);
+        try {
+            $body = json_decode($request->getContent(), true);
+        } catch (JsonException) {
+            $body = null;
+        }
         if (!is_array($body) || !is_string($body['query'] ?? null)) {
             return new JsonResponse(['errors' => [['message' => 'Expected a JSON body with a "query" string.']]], 400);
         }
+        $variables = is_array($body['variables'] ?? null) ? $body['variables'] : [];
 
         return new JsonResponse($this->schema->admin()->execute(
             $body['query'],
-            is_array($body['variables'] ?? null) ? $body['variables'] : null,
+            array_filter($variables, is_string(...), ARRAY_FILTER_USE_KEY),
             is_string($body['operationName'] ?? null) ? $body['operationName'] : null,
         ));
     }

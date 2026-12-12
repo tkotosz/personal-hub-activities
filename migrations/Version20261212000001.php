@@ -65,7 +65,9 @@ final class Version20261212000001 extends AbstractMigration
                 delivered_at timestamp(0) NULL
             )
             SQL);
-        $this->addSql('CREATE INDEX messenger_messages_queue ON messenger_messages (queue_name, available_at, delivered_at, id)');
+        $this->addSql(
+            'CREATE INDEX messenger_messages_queue ON messenger_messages (queue_name, available_at, delivered_at, id)',
+        );
     }
 
     public function down(Schema $schema): void

@@ -1,0 +1,35 @@
+includes:
+    - vendor/phpstan/phpstan-deprecation-rules/rules.neon
+    - vendor/phpstan/phpstan-phpunit/extension.neon
+    - vendor/phpstan/phpstan-phpunit/rules.neon
+    - vendor/phpstan/phpstan-strict-rules/rules.neon
+    - vendor/phpstan/phpstan-webmozart-assert/extension.neon
+    - vendor/thecodingmachine/phpstan-safe-rule/phpstan-safe-rule.neon
+    - vendor/phpat/phpat/extension.neon
+
+parameters:
+    level: max
+    paths:
+        - src
+        - tests
+        - config
+        - migrations
+        - behat.php
+        - public
+    tmpDir: var/phpstan
+    strictRules:
+        disallowedShortTernary: false
+    excludePaths:
+        # Symfony's own preload file, as the recipe wrote it
+        - config/preload.php
+    ignoreErrors:
+        # Safe's DateTimeImmutable is for PHP before 8.3: since then the constructor and modify()
+        # throw by themselves (createFromFormat() still returns false, and is checked where used).
+        - message: '#^Class DateTimeImmutable is unsafe to use#'
+
+# Architecture rules (phpat): the layers keep to themselves
+services:
+    -
+        class: App\Tests\Architecture\Layers
+        tags:
+            - phpat.test
