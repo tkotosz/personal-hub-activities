@@ -1,0 +1,24 @@
+# activities' tasks. `test`, `lint` and `check` need nothing but Docker: their own PostgreSQL in
+# their own Compose project (compose.test.yaml), apart from the platform.
+export HOST_UID := $(shell id -u)
+export HOST_GID := $(shell id -g)
+TEST := docker compose -f compose.test.yaml
+DEV := $(TEST) run --rm --no-TTY activities-dev
+
+.PHONY: install test behat phpunit lint phpcs phpstan check down
+
+install: ## Composer dependencies into vendor/ (from composer.lock)
+	$(TEST) build -q activities-dev
+	$(DEV) composer install -q --no-progress
+
+test: install ## Every test: PHPUnit (unit, ports, contract, end to end) and Behat (application)
+	$(DEV) sh -c 'bin/console doctrine:migrations:migrate -n -q && vendor/bin/phpunit && vendor/bin/behat --strict --no-interaction' < /dev/null
+
+lint: install ## PHPStan (level max, phpat layers) and PHP_CodeSniffer (PSR-12)
+	$(DEV) sh -c 'vendor/bin/phpstan analyse --no-progress --memory-limit=1G && vendor/bin/phpcs' < /dev/null
+
+check: test lint ## Everything CI runs, plus composer validate and audit
+	$(DEV) sh -c 'composer validate --strict && composer audit --locked' < /dev/null
+
+down: ## Stop and remove the test database
+	$(TEST) down -v

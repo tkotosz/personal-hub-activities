@@ -10,6 +10,8 @@ use Exception;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Attribute\Option;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\StreamableInputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /** The key is read from standard input, so it never shows in the process list or a history. */
@@ -21,10 +23,12 @@ final readonly class SetGarminKeyCommand
     }
 
     public function __invoke(
+        InputInterface $input,
         OutputInterface $output,
         #[Option('When the key expires (ISO 8601 date).')] ?string $expiresAt = null,
     ): int {
-        $key = (string) stream_get_contents(STDIN);
+        $stream = $input instanceof StreamableInputInterface ? $input->getStream() : null;
+        $key = (string) stream_get_contents($stream ?? STDIN);
         try {
             $expires = $expiresAt === null ? null : new DateTimeImmutable($expiresAt);
         } catch (Exception) {
