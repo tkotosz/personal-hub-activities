@@ -1,0 +1,80 @@
+# activities' containers on the platform's network (personal-hub must be running), where the
+# gateways reach `activities:8080` and the collector reads its logs and metrics.
+name: personal-hub-activities
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: "3" }
+
+x-environment: &environment
+  APP_SECRET: ${APP_SECRET}
+  # From the platform's bin/add-service (written into .env).
+  DATABASE_URL: ${DATABASE_URL}
+  MESSAGE_BROKER_DSN: ${MESSAGE_BROKER_URL}/events
+  MESSAGE_BROKER_HOST: message-broker
+  # The original files: a local folder until the hub's files service and its Flysystem adapter
+  # exist (config/services.yaml, "the seam"); then the shared `activities/` folder there.
+  FILES_LOCAL_DIR: /data/files
+  ACTIVITIES_CACHE_DIR: /cache
+  OTEL_PHP_AUTOLOAD_ENABLED: "true"
+  OTEL_SERVICE_NAME: activities
+  OTEL_TRACES_EXPORTER: otlp
+  OTEL_METRICS_EXPORTER: none
+  OTEL_LOGS_EXPORTER: none
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/json
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://telemetry-collector:4318
+  OTEL_PROPAGATORS: tracecontext
+
+x-volumes: &volumes
+  - activities-files:/data/files
+  - activities-cache:/cache
+
+services:
+  # Runs the migrations and declares the events exchange, then exits.
+  activities-migrate:
+    build: { context: ., target: prod }
+    image: ${IMAGE_NAME_PREFIX:-personal-hub/}activities:${IMAGE_TAG:-latest}
+    command: sh -c 'bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration && bin/console messenger:setup-transports events'
+    environment: *environment
+    healthcheck: { disable: true }
+    logging: *logging
+
+  activities:
+    restart: unless-stopped
+    image: ${IMAGE_NAME_PREFIX:-personal-hub/}activities:${IMAGE_TAG:-latest}
+    environment: *environment
+    volumes: *volumes
+    tmpfs: [/tmp]
+    labels:
+      personal-hub.subgraph: activities
+      personal-hub.subgraph.admin: http://activities:8080/graphql/admin
+      personal-hub.metrics: "8080"
+      # The hub's files (file-platform-plan.md): writes the shared activities folder.
+      personal-hub.files.write: activities
+    depends_on:
+      activities-migrate: { condition: service_completed_successfully }
+    logging: *logging
+
+  # Sends outbox events, runs the jobs (sync, import) and the schedule (hourly sync, title pushes).
+  activities-worker:
+    restart: unless-stopped
+    image: ${IMAGE_NAME_PREFIX:-personal-hub/}activities:${IMAGE_TAG:-latest}
+    command: bin/console messenger:consume outbox jobs scheduler_activities --no-interaction
+    environment:
+      <<: *environment
+      OTEL_PHP_TRACES_PROCESSOR: simple
+    volumes: *volumes
+    tmpfs: [/tmp]
+    healthcheck: { disable: true }
+    depends_on:
+      activities-migrate: { condition: service_completed_successfully }
+    logging: *logging
+
+volumes:
+  activities-files:
+  activities-cache:
+
+networks:
+  default:
+    name: personal-hub_default
+    external: true

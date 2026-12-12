@@ -1,0 +1,52 @@
+# Draft: the activities tools for Claude, to go into personal-hub as
+# platform/gateways/mcp/tools/activities.graphql in the change that adds this service's admin
+# screens (personal-hub's rule: screens and tools come together). One named operation per tool;
+# gateway-mcp marks queries read-only, mutations writing.
+
+query ActivitiesList($first: Int = 20, $after: String, $from: DateTime, $to: DateTime, $sport: String)
+@mcpTool(name: "activities_list", description: "Lists the owner's activities, newest first. Filter by start time (from inclusive, to exclusive, ISO 8601) and sport (Garmin's keys: cycling, running, walking, hiking, …). Page with after = the previous page's endCursor.") {
+  activities(first: $first, after: $after, from: $from, to: $to, sport: $sport) {
+    nodes { id sport startedAt durationSeconds distanceMeters elevationGainMeters name description source }
+    pageInfo { hasNextPage endCursor }
+    totalCount
+  }
+}
+
+query ActivitiesGet($id: ID!)
+@mcpTool(name: "activities_get", description: "One activity with its names still owed to Strava or Ride with GPS.") {
+  activity(id: $id) {
+    id sport startedAt durationSeconds distanceMeters elevationGainMeters name description source garminId filePath
+    pendingTitlePushes { target attempts nextAttemptAt lastError }
+  }
+}
+
+query ActivitiesTrack($id: ID!, $maxPoints: Int = 500)
+@mcpTool(name: "activities_track", description: "An activity's recorded points (time, position, elevation, heart rate, power, cadence), at most maxPoints evenly spread.") {
+  activity(id: $id) {
+    name startedAt
+    track(maxPoints: $maxPoints) { points { time latitude longitude elevationMeters heartRate power cadence } }
+  }
+}
+
+query ActivitiesTotals($groupBy: TotalsGroup!, $from: DateTime, $to: DateTime, $sport: String)
+@mcpTool(name: "activities_totals", description: "Count, distance (meters), time (seconds) and climbing (meters) by YEAR, MONTH, WEEK, SPORT or ALL: for questions like how many kilometers were ridden this year.") {
+  activityTotals(groupBy: $groupBy, from: $from, to: $to, sport: $sport) { key count distanceMeters durationSeconds elevationGainMeters }
+}
+
+mutation ActivitiesRename($id: ID!, $name: String!, $description: String)
+@mcpTool(name: "activities_rename", description: "Names (and describes) an activity. The name also goes to Strava and Ride with GPS. Leaving description out keeps it.") {
+  renameActivity(input: { id: $id, name: $name, description: $description }) {
+    activity { id name description pendingTitlePushes { target } }
+    userErrors { path code message }
+  }
+}
+
+mutation ActivitiesSync
+@mcpTool(name: "activities_sync", description: "Starts a sync with Garmin now (it also runs every hour). The result shows in activities_garmin_status a minute later.") {
+  syncActivities { started userErrors { code message } }
+}
+
+query ActivitiesGarminStatus
+@mcpTool(name: "activities_garmin_status", description: "Whether the Garmin key is set, when it expires, and how the last sync went.") {
+  garminConnection { keySet keyExpiresAt lastSyncAt lastSyncAdded lastSyncRenamed lastSyncError }
+}

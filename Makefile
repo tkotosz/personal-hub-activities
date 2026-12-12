@@ -5,7 +5,8 @@ export HOST_GID := $(shell id -g)
 TEST := docker compose -f compose.test.yaml
 DEV := $(TEST) run --rm --no-TTY activities-dev
 
-.PHONY: install test behat phpunit lint phpcs phpstan check down
+.PHONY: install test lint check down setup up stop
+PLATFORM_DIR ?= ../personal-hub
 
 install: ## Composer dependencies into vendor/ (from composer.lock)
 	$(TEST) build -q activities-dev
@@ -22,3 +23,13 @@ check: test lint ## Everything CI runs, plus composer validate and audit
 
 down: ## Stop and remove the test database
 	$(TEST) down -v
+
+setup: ## Create .env, the database and broker user (in the running platform)
+	PLATFORM_DIR=$(PLATFORM_DIR) bin/setup
+
+up: setup ## Build and start activities next to the platform, then compose the gateways' schemas
+	docker compose up -d --build --wait activities activities-migrate activities-worker
+	$(MAKE) -C $(PLATFORM_DIR) compose-schema
+
+stop: ## Stop activities on the platform (its data stays)
+	docker compose down
