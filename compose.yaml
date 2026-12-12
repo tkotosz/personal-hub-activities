@@ -12,9 +12,16 @@ x-environment: &environment
   DATABASE_URL: ${DATABASE_URL}
   MESSAGE_BROKER_DSN: ${MESSAGE_BROKER_URL}/events
   MESSAGE_BROKER_HOST: message-broker
-  # The original files: a local folder until the hub's files service and its Flysystem adapter
-  # exist (config/services.yaml, "the seam"); then the shared `activities/` folder there.
+  # The original files: the hub's files service (shared folder activities/, this service's
+  # SERVICE_TOKEN); with FILES_URL empty, a local folder (FILES_LOCAL_DIR) instead.
+  FILES_URL: ${FILES_URL:-http://files:8080}
+  SERVICE_TOKEN: ${SERVICE_TOKEN}
   FILES_LOCAL_DIR: /data/files
+  # Renames on Strava and Ride with GPS (empty: the names owed wait).
+  STRAVA_CLIENT_ID: ${STRAVA_CLIENT_ID:-}
+  STRAVA_CLIENT_SECRET: ${STRAVA_CLIENT_SECRET:-}
+  RIDEWITHGPS_CLIENT_ID: ${RIDEWITHGPS_CLIENT_ID:-}
+  RIDEWITHGPS_CLIENT_SECRET: ${RIDEWITHGPS_CLIENT_SECRET:-}
   ACTIVITIES_CACHE_DIR: /cache
   OTEL_PHP_AUTOLOAD_ENABLED: "true"
   OTEL_SERVICE_NAME: activities

@@ -25,8 +25,11 @@ project (`compose.test.yaml`: a PostgreSQL of their own, port 58432) apart from 
   (the store, Garmin, the files, the title targets, events, a transaction).
 - `src/Application/<UseCase>/`: SyncActivities, RenameActivity, PushTitles, ImportStravaExport,
   SetGarminKey, ListActivities, ActivityTotals, GetTrack; `Jobs/` the messages the worker runs.
-- `src/Infrastructure/`: PostgreSQL (DBAL) and in-memory adapters, Flysystem files with a cache,
-  Garmin's Personal API (`HttpGarmin`), the FIT reader, Strava export ZIPs, the encrypted key.
+- `src/Infrastructure/`: PostgreSQL (DBAL) and in-memory adapters, Flysystem files with a cache
+  (`FilesChoice`: the hub's files service, or a local folder), Garmin's Personal API
+  (`HttpGarmin`), Strava and Ride with GPS for renames (`StravaApi`, `RideWithGpsApi`, each a
+  title target and the owner's OAuth connection), the FIT reader, Strava export ZIPs, encrypted
+  secrets (`SecretBox`: the Garmin key, the tokens).
 - `src/Presentation/`: `Http/` (GraphQL, health, metrics), `Cli/` (console), `Worker/` (jobs,
   hourly schedule). They do not use each other.
 - `schema/admin.graphql`: the subgraph. `features/`: the business rules (Behat).
@@ -40,9 +43,13 @@ project (`compose.test.yaml`: a PostgreSQL of their own, port 58432) apart from 
 - Read-only towards Garmin. Never read data from Strava's API into the hub (its terms forbid
   exposing it through AI tools): the only Strava call is the rename, after finding the activity
   by start time, keeping nothing read there.
-- The original files go through `ActivityFiles` (Flysystem): the storage behind it is the
-  container's choice (`config/services.yaml`, "the seam"), a local folder until the hub's files
-  service exists.
+- The original files go through `ActivityFiles` (Flysystem): the hub's files service when
+  `FILES_URL` is set (`tkotosz/personal-hub-flysystem`, this service's `SERVICE_TOKEN`; whole
+  paths `activities/…`), otherwise a local folder. `tkotosz/personal-hub-flysystem` comes from
+  `../personal-hub-flysystem` until it is on Packagist (README, "Temporary").
+- Towards Strava and Ride with GPS only the rename: find the copy by start time, set name and
+  description (the description only when the hub's is not empty), keep nothing read there. The
+  adapters are tested against made-up answers only, never the owner's accounts.
 - Every change others may care about is an event recorded in the change's transaction.
 - Real activity data never goes into git; test data is made up (tests/TestFit.php builds FIT
   files).
