@@ -6,7 +6,7 @@ monolog:
             path: 'php://stderr'
             level: '%env(default:default_log_level:LOG_LEVEL)%'
             formatter: monolog.formatter.json
-            channels: ['!event', '!doctrine', '!messenger']
+            channels: ['!event', '!doctrine', '!messenger', '!http_client']
 
 parameters:
     default_log_level: info
