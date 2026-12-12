@@ -9,6 +9,7 @@ use App\Application\Jobs\SyncRequested;
 use App\Domain\ActivityFiles;
 use App\Infrastructure\InMemoryActivities;
 use App\Kernel;
+use App\Tests\Fakes\StravaTarget;
 use App\Tests\TestActivity;
 use App\Tests\TestContainer;
 use App\Tests\TestFit;
@@ -189,6 +190,78 @@ final class GraphQLTest extends TestCase
             ['r' => [['__typename' => 'Activity', 'id' => $activity->id->asString()]]],
         );
         self::assertSame([['name' => 'Ride']], self::at($answer, 'data', '_entities'));
+    }
+
+    public function testTitleTargetsCanBeConnectedAndDisconnected(): void
+    {
+        $strava = $this->container->get(StravaTarget::class);
+        self::assertInstanceOf(StravaTarget::class, $strava);
+        $strava->connected = false;
+
+        self::assertSame(
+            [
+                ['name' => 'strava', 'configured' => true, 'connected' => false],
+                ['name' => 'ridewithgps', 'configured' => true, 'connected' => true],
+            ],
+            self::at($this->query('{ titleTargets { name configured connected } }'), 'data', 'titleTargets'),
+        );
+        self::assertSame(
+            'https://strava.test/authorize?redirect_uri=https%3A%2F%2Fadmin.test%2Fcb&state=s1',
+            self::at($this->query(
+                '{ titleTargetAuthorizeUrl(target: "strava", redirectUri: "https://admin.test/cb", state: "s1") }',
+            ), 'data', 'titleTargetAuthorizeUrl'),
+        );
+
+        $connected = $this->query(
+            'mutation { connectTitleTarget(input: {target: "strava", code: "c1", redirectUri: "https://admin.test/cb"})'
+            . ' '
+            . '{ titleTarget { name connected } userErrors { path code } } }',
+        );
+        self::assertSame(
+            ['titleTarget' => ['name' => 'strava', 'connected' => true], 'userErrors' => []],
+            self::at($connected, 'data', 'connectTitleTarget'),
+        );
+        self::assertSame(['c1'], $strava->codes);
+
+        $disconnected = $this->query(
+            'mutation { disconnectTitleTarget(target: "strava") { titleTarget { connected } userErrors { code } } }',
+        );
+        self::assertSame(
+            ['titleTarget' => ['connected' => false], 'userErrors' => []],
+            self::at($disconnected, 'data', 'disconnectTitleTarget'),
+        );
+    }
+
+    public function testARefusedOrUnknownConnectionIsAUserError(): void
+    {
+        $refused = $this->query(
+            'mutation { connectTitleTarget(input: {target: "ridewithgps", code: "refused", redirectUri: "x"}) '
+            . '{ titleTarget { name } userErrors { path code message } } }',
+        );
+        self::assertSame(['titleTarget' => null, 'userErrors' => [[
+            'path' => ['input', 'code'],
+            'code' => 'CONNECT_FAILED',
+            'message' => 'The target refused the code.',
+        ]]], self::at($refused, 'data', 'connectTitleTarget'));
+
+        $unknown = $this->query('mutation { disconnectTitleTarget(target: "garmin") { userErrors { path code } } }');
+        self::assertSame(
+            [['path' => ['target'], 'code' => 'UNKNOWN_TARGET']],
+            self::at($unknown, 'data', 'disconnectTitleTarget', 'userErrors'),
+        );
+    }
+
+    public function testAnActivityKeptOnALocalFolderHasNoFilesFile(): void
+    {
+        $activity = TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'Ride');
+        $this->activities()->add($activity);
+
+        self::assertNull(self::at(
+            $this->query('query ($id: ID!) { activity(id: $id) { file { id } } }', ['id' => $activity->id->asString()]),
+            'data',
+            'activity',
+            'file',
+        ));
     }
 
     public function testRefusesABodyWithoutAQuery(): void

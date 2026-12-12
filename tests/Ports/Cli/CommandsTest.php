@@ -54,4 +54,19 @@ final class CommandsTest extends TestCase
         self::assertSame(1, $import->execute(['path' => 'uploads/holiday.jpg']));
         self::assertStringContainsString('uploads/holiday.jpg is not a Strava export.', $import->getDisplay());
     }
+
+    public function testConnectingStravaPrintsWhereToApproveAndRefusesAnotherRequestsAnswer(): void
+    {
+        $connect = new CommandTester(new Application(TestContainer::kernel())->find('activities:connect-strava'));
+        $connect->setInputs([
+            'http://localhost/strava-callback?state=not-this-one&code=c&scope=read,activity:write,activity:read_all',
+        ]);
+
+        self::assertSame(1, $connect->execute([]));
+        self::assertStringContainsString(
+            'https://strava.test/authorize?redirect_uri=http%3A%2F%2Flocalhost%2Fstrava-callback',
+            $connect->getDisplay(),
+        );
+        self::assertStringContainsString('That address is not the answer to this request', $connect->getDisplay());
+    }
 }

@@ -56,6 +56,18 @@ final class TitlePushesContext implements Context
         $this->strava->answer = PushOutcome::NotThereYet;
     }
 
+    #[Given('the owner has not connected Strava')]
+    public function stravaIsNotConnected(): void
+    {
+        $this->strava->answer = PushOutcome::NotConnected;
+    }
+
+    #[Given('the owner connected Strava')]
+    public function stravaIsConnected(): void
+    {
+        $this->strava->answer = PushOutcome::Pushed;
+    }
+
     #[Given('Strava has the activity now')]
     public function stravaHasIt(): void
     {

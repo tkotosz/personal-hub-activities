@@ -31,3 +31,12 @@ Feature: Push names to Strava and Ride with GPS
     When the names owed are sent
     Then Strava has activity 101 named "Coffee and cake ride"
     And activity 101's name is owed nowhere
+
+  Scenario: Not connected to Strava yet: the name waits, and goes once Strava is connected
+    Given the owner has not connected Strava
+    When the names owed are sent
+    Then Ride with GPS has activity 101 named "Coffee ride"
+    And activity 101's name is still owed to Strava
+    Given the owner connected Strava
+    When it is 15 minutes later and the names owed are sent
+    Then Strava has activity 101 named "Coffee ride"
