@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "51bdba46b776cdaadca075ff18322710",
+    "content-hash": "990eaa8e9bdf1142f154fab2f24c23d5",
     "packages": [
         {
             "name": "artprima/prometheus-metrics-bundle",
@@ -6556,6 +6556,58 @@
             },
             "time": "2026-12-11T17:45:31+00:00",
             "published-time": "2026-12-11T17:47:06+00:00"
+        },
+        {
+            "name": "tkotosz/personal-hub-flysystem",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "/packages/personal-hub-flysystem",
+                "reference": "9b4f20e1f6ca36aec94ddc0533800cb5e582c927"
+            },
+            "require": {
+                "league/flysystem": "^3.36",
+                "league/mime-type-detection": "^1.16",
+                "php": ">=8.4",
+                "symfony/http-client": "^7.4 || ^8.0",
+                "symfony/http-client-contracts": "^3.6",
+                "thecodingmachine/safe": "^3.5"
+            },
+            "require-dev": {
+                "league/flysystem-adapter-test-utilities": "^3.30",
+                "phpstan/phpstan": "^2.4",
+                "phpstan/phpstan-deprecation-rules": "^2.0",
+                "phpstan/phpstan-phpunit": "^2.1",
+                "phpstan/phpstan-strict-rules": "^2.1",
+                "phpunit/phpunit": "^13.5",
+                "slevomat/coding-standard": "^8.32",
+                "squizlabs/php_codesniffer": "^4.0",
+                "thecodingmachine/phpstan-safe-rule": "^1.5"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Tkotosz\\PersonalHubFlysystem\\": "src/"
+                }
+            },
+            "autoload-dev": {
+                "psr-4": {
+                    "Tkotosz\\PersonalHubFlysystem\\Tests\\": "tests/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "A Flysystem adapter for personal-hub's files service: a service's files through Flysystem, streamed both ways",
+            "keywords": [
+                "filesystem",
+                "flysystem",
+                "personal-hub"
+            ],
+            "transport-options": {
+                "symlink": false,
+                "relative": false
+            }
         },
         {
             "name": "tkotosz/personal-hub-sdk",

@@ -7,6 +7,8 @@ namespace App\Presentation\Http;
 use App\Application\ActivityTotals\ActivityTotals;
 use App\Application\ActivityTotals\ReadModel\TotalsGroup;
 use App\Application\ActivityTotals\ReadModel\TotalsRow;
+use App\Application\ConnectTitleTarget\ConnectTitleTarget;
+use App\Application\DisconnectTitleTarget\DisconnectTitleTarget;
 use App\Application\GetTrack\Error\NoTrack;
 use App\Application\GetTrack\GetTrack;
 use App\Application\Jobs\ImportRequested;
@@ -18,13 +20,16 @@ use App\Application\RenameActivity\Data\RenameCommand;
 use App\Application\RenameActivity\Error\ActivityNotFound;
 use App\Application\RenameActivity\RenameActivity;
 use App\Application\SetGarminKey\SetGarminKey;
+use App\Application\TitleTargetAccounts;
 use App\Domain\Activity;
 use App\Domain\ActivityId;
+use App\Domain\FileReferences;
 use App\Domain\GarminKey;
 use App\Domain\InvalidValue;
 use App\Domain\PendingPush;
 use App\Domain\SyncStatus;
 use App\Domain\TitlePushes;
+use App\Domain\TitleTargetAccount;
 use App\Domain\TrackPoint;
 use DateTimeImmutable;
 use DateTimeInterface;
@@ -53,6 +58,10 @@ final readonly class ActivitiesSchema
         private TitlePushes $pushes,
         private GarminKey $garminKey,
         private SyncStatus $syncStatus,
+        private TitleTargetAccounts $accounts,
+        private ConnectTitleTarget $connect,
+        private DisconnectTitleTarget $disconnect,
+        private FileReferences $fileReferences,
         private MessageBusInterface $bus,
         private LoggerInterface $logger,
         private string $schemaDir,
@@ -66,12 +75,17 @@ final readonly class ActivitiesSchema
             'Query.activity' => $this->activity(...),
             'Query.activityTotals' => $this->activityTotals(...),
             'Query.garminConnection' => $this->garminConnection(...),
+            'Query.titleTargets' => fn (): array => array_map(self::target(...), $this->accounts->all()),
+            'Query.titleTargetAuthorizeUrl' => $this->authorizeUrl(...),
+            'Activity.file' => $this->fileOf(...),
             'Activity.track' => $this->trackOf(...),
             'Activity.pendingTitlePushes' => $this->pendingOf(...),
             'Mutation.renameActivity' => $this->renameActivity(...),
             'Mutation.syncActivities' => fn (): array => $this->start(new SyncRequested()),
             'Mutation.importStravaExport' => $this->importStravaExport(...),
             'Mutation.setGarminKey' => $this->setGarminKey(...),
+            'Mutation.connectTitleTarget' => $this->connectTitleTarget(...),
+            'Mutation.disconnectTitleTarget' => $this->disconnectTitleTarget(...),
         ], [
             'Activity' => $this->reference(...),
         ], $this->logger);
@@ -234,6 +248,71 @@ final readonly class ActivitiesSchema
             : ['garminConnection' => null, 'userErrors' => [
                 ['path' => ['input', $error->field], 'code' => $error->code, 'message' => $error->message],
             ]];
+    }
+
+    /** @param array<string, mixed> $args */
+    private function authorizeUrl(mixed $root, array $args): ?string
+    {
+        return $this->accounts->find(self::string($args, 'target'))
+            ?->authorizeUrl(self::string($args, 'redirectUri'), self::string($args, 'state'));
+    }
+
+    /** @return ?array{id: string} */
+    private function fileOf(mixed $activity): ?array
+    {
+        $path = is_array($activity) && is_string($activity['filePath'] ?? null) ? $activity['filePath'] : null;
+        $id = $path === null ? null : $this->fileReferences->idOf($path);
+
+        return $id === null ? null : ['id' => $id];
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function connectTitleTarget(mixed $root, array $args): array
+    {
+        $input = self::input($args);
+        $target = self::string($input, 'target');
+        $error = $this->connect->run($target, self::string($input, 'code'), self::string($input, 'redirectUri'));
+
+        return $this->targetPayload($target, $error);
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function disconnectTitleTarget(mixed $root, array $args): array
+    {
+        $target = self::string($args, 'target');
+
+        return $this->targetPayload($target, $this->disconnect->run($target), path: []);
+    }
+
+    /**
+     * @param list<string> $path
+     * @return array<string, mixed>
+     */
+    private function targetPayload(string $target, ?InvalidValue $error, array $path = ['input']): array
+    {
+        $account = $this->accounts->find($target);
+
+        return $error === null
+            ? ['titleTarget' => $account === null ? null : self::target($account), 'userErrors' => []]
+            : ['titleTarget' => null, 'userErrors' => [
+                ['path' => [...$path, $error->field], 'code' => $error->code, 'message' => $error->message],
+            ]];
+    }
+
+    /** @return array<string, mixed> */
+    private static function target(TitleTargetAccount $account): array
+    {
+        return [
+            'name' => $account->name(),
+            'configured' => $account->configured(),
+            'connected' => $account->connected(),
+        ];
     }
 
     /** @return array<string, mixed> */

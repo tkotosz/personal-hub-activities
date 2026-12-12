@@ -13,4 +13,7 @@ enum PushOutcome: string
     case NotThereYet = 'not-there-yet';
     /** The target failed (down, refused): tried again later. */
     case Failed = 'failed';
+    /** The owner has not connected the target (or it is not set up here): tried again later, so
+     * changes made before connecting still go out once it is connected. */
+    case NotConnected = 'not-connected';
 }

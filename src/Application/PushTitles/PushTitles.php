@@ -42,7 +42,7 @@ final readonly class PushTitles
             $outcome = $target->push($activity);
             match ($outcome) {
                 PushOutcome::Pushed => $this->pushes->done($due->activity, $due->target),
-                PushOutcome::NotThereYet, PushOutcome::Failed => $this->pushes->retryAfter(
+                PushOutcome::NotThereYet, PushOutcome::Failed, PushOutcome::NotConnected => $this->pushes->retryAfter(
                     $due->activity,
                     $due->target,
                     $now->add(self::wait($due->attempts + 1)),
@@ -51,7 +51,7 @@ final readonly class PushTitles
             };
             $pushed += $outcome === PushOutcome::Pushed ? 1 : 0;
             $notThereYet += $outcome === PushOutcome::NotThereYet ? 1 : 0;
-            $failed += $outcome === PushOutcome::Failed ? 1 : 0;
+            $failed += in_array($outcome, [PushOutcome::Failed, PushOutcome::NotConnected], true) ? 1 : 0;
         }
 
         return new PushReport($pushed, $notThereYet, $failed);

@@ -32,7 +32,12 @@ x-volumes: &volumes
 services:
   # Runs the migrations and declares the events exchange, then exits.
   activities-migrate:
-    build: { context: ., target: prod }
+    build:
+      context: .
+      target: prod
+      # Temporary: tkotosz/personal-hub-flysystem until it is on Packagist (composer.json).
+      additional_contexts:
+        flysystem: ../personal-hub-flysystem
     image: ${IMAGE_NAME_PREFIX:-personal-hub/}activities:${IMAGE_TAG:-latest}
     command: sh -c 'bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration && bin/console messenger:setup-transports events'
     environment: *environment

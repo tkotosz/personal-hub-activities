@@ -1,6 +1,9 @@
 # Services are autowired; each domain interface is bound to its adapter here, explicitly.
 parameters:
     garmin_base_url: 'https://personal.connectapi.garmin.com'
+    strava_base_url: 'https://www.strava.com'
+    ridewithgps_base_url: 'https://ridewithgps.com'
+    empty: ''
     files_local_dir: '%kernel.project_dir%/var/files'
     cache_dir: '%kernel.project_dir%/var/cache-files'
 
@@ -48,18 +51,19 @@ services:
         arguments:
             $garminBaseUrl: '%env(default:garmin_base_url:GARMIN_API_BASE_URL)%'
 
-    # --- Files. THE SEAM: `activities.files` is where the original files are kept. Until the
-    # hub's Flysystem adapter (tkotosz/personal-hub-flysystem) exists, a local folder; then:
-    #   activities.files:
-    #       class: League\Flysystem\Filesystem
-    #       arguments: ['@PersonalHub\Flysystem\HubFilesAdapter']   # with SERVICE_TOKEN, folder "activities"
-    # Nothing else changes: the service only sees League\Flysystem\FilesystemOperator.
-    activities.files_adapter:
-        class: League\Flysystem\Local\LocalFilesystemAdapter
-        arguments: ['%env(default:files_local_dir:FILES_LOCAL_DIR)%']
+    # --- Files: the hub's files service when FILES_URL is set (tkotosz/personal-hub-flysystem,
+    # with SERVICE_TOKEN; the shared folder activities/), otherwise a local folder (FILES_LOCAL_DIR).
+    # The service only sees League\Flysystem\FilesystemOperator and App\Domain\FileReferences.
+    App\Infrastructure\FilesChoice:
+        arguments:
+            $filesUrl: '%env(default:empty:FILES_URL)%'
+            $serviceToken: '%env(default:empty:SERVICE_TOKEN)%'
+            $localDir: '%env(default:files_local_dir:FILES_LOCAL_DIR)%'
     activities.files:
-        class: League\Flysystem\Filesystem
-        arguments: ['@activities.files_adapter']
+        class: League\Flysystem\FilesystemOperator
+        factory: ['@App\Infrastructure\FilesChoice', 'filesystem']
+    App\Domain\FileReferences:
+        factory: ['@App\Infrastructure\FilesChoice', 'references']
     # The cache volume (activities-cache): copies of files read or written; may be emptied.
     activities.cache_adapter:
         class: League\Flysystem\Local\LocalFilesystemAdapter
@@ -76,10 +80,37 @@ services:
     App\Infrastructure\ZipStravaExports:
         arguments: ['@activities.files']
 
-    # --- Title targets (Strava, Ride with GPS): services tagged activities.title_target. None yet:
-    # their adapters come later; until then changes are not owed anywhere.
+    # --- Title targets (Strava, Ride with GPS): names and descriptions are kept the same there.
+    # Each is a target (pushes) and an account (the owner's OAuth connection). Without its API
+    # client's id and secret a target is listed but not configured: pushes owed to it wait.
     App\Application\TitleTargets:
         arguments: [!tagged_iterator activities.title_target]
+    App\Application\TitleTargetAccounts:
+        arguments: [!tagged_iterator activities.title_target_account]
+    activities.strava_tokens:
+        class: App\Infrastructure\EncryptedTokens
+        arguments:
+            $appSecret: '%env(APP_SECRET)%'
+            $target: 'strava'
+    activities.ridewithgps_tokens:
+        class: App\Infrastructure\EncryptedTokens
+        arguments:
+            $appSecret: '%env(APP_SECRET)%'
+            $target: 'ridewithgps'
+    App\Infrastructure\StravaApi:
+        arguments:
+            $tokens: '@activities.strava_tokens'
+            $clientId: '%env(default:empty:STRAVA_CLIENT_ID)%'
+            $clientSecret: '%env(default:empty:STRAVA_CLIENT_SECRET)%'
+            $baseUrl: '%env(default:strava_base_url:STRAVA_BASE_URL)%'
+        tags: [activities.title_target, activities.title_target_account]
+    App\Infrastructure\RideWithGpsApi:
+        arguments:
+            $tokens: '@activities.ridewithgps_tokens'
+            $clientId: '%env(default:empty:RIDEWITHGPS_CLIENT_ID)%'
+            $clientSecret: '%env(default:empty:RIDEWITHGPS_CLIENT_SECRET)%'
+            $baseUrl: '%env(default:ridewithgps_base_url:RIDEWITHGPS_BASE_URL)%'
+        tags: [activities.title_target, activities.title_target_account]
 
     App\Application\SyncActivities\SyncActivities:
         arguments:
@@ -132,9 +163,14 @@ when@memory:
         App\Tests\Fakes\FrozenClock: ~
         App\Tests\Fakes\FakeStravaExports: ~
         App\Tests\Fakes\StravaTarget:
-            tags: [activities.title_target]
+            tags: [activities.title_target, activities.title_target_account]
         App\Tests\Fakes\RideWithGpsTarget:
-            tags: [activities.title_target]
+            tags: [activities.title_target, activities.title_target_account]
+        App\Application\TitleTargets:
+            arguments: [['@App\Tests\Fakes\StravaTarget', '@App\Tests\Fakes\RideWithGpsTarget']]
+        App\Application\TitleTargetAccounts:
+            arguments: [['@App\Tests\Fakes\StravaTarget', '@App\Tests\Fakes\RideWithGpsTarget']]
+        App\Domain\FileReferences: '@App\Infrastructure\NoFileReferences'
         App\Tests\Application\LastResult: ~
         activities.memory_files:
             class: League\Flysystem\Filesystem

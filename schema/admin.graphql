@@ -24,10 +24,27 @@ type Activity @key(fields: "id") {
   description: String!
   "The original file in the hub's files (shared folder activities/); null for a manual entry."
   filePath: String
+  "The original file as a file of the hub's files (the gateways fill in its fields); null for a manual entry, or while the files are kept on a local folder."
+  file: File
   "The recorded points, read from the original file; at most maxPoints, evenly spread. Null when there is no file."
   track(maxPoints: Int = 2000): Track
   "Name and description changes still to be sent to Strava or Ride with GPS."
   pendingTitlePushes: [PendingTitlePush!]!
+}
+
+"A file of the files service; the gateways fill in its fields from there."
+type File @key(fields: "id", resolvable: false) {
+  id: ID!
+}
+
+"A place where the names and descriptions are kept the same as the hub's."
+type TitleTarget {
+  "strava or ridewithgps."
+  name: String!
+  "Whether this hub has the target's API client (its id and secret are set)."
+  configured: Boolean!
+  "Whether the owner has connected it; changes owed while it is not wait and go out once it is."
+  connected: Boolean!
 }
 
 enum ActivitySource {
@@ -114,6 +131,9 @@ type Query {
   "Count, distance, time and climbing by year, month, week, sport or all."
   activityTotals(groupBy: TotalsGroup!, from: DateTime, to: DateTime, sport: String): [ActivityTotals!]!
   garminConnection: GarminConnection!
+  titleTargets: [TitleTarget!]!
+  "Where the owner approves connecting a title target, to come back to redirectUri with a code and state; null when the target is not configured. Ride with GPS is connected from the admin app; Strava with the console command (its app accepts only localhost besides its own domain)."
+  titleTargetAuthorizeUrl(target: String!, redirectUri: String!, state: String!): String
 }
 
 type Mutation {
@@ -125,6 +145,21 @@ type Mutation {
   importStravaExport(path: String!): JobPayload!
   "Keeps the owner's Garmin Personal API key (encrypted)."
   setGarminKey(input: SetGarminKeyInput!): GarminKeyPayload!
+  "The code the title target sent back (with the same redirectUri as in the authorization) is exchanged for its tokens."
+  connectTitleTarget(input: ConnectTitleTargetInput!): TitleTargetPayload!
+  "Revokes the tokens at the title target and forgets them."
+  disconnectTitleTarget(target: String!): TitleTargetPayload!
+}
+
+input ConnectTitleTargetInput {
+  target: String!
+  code: String!
+  redirectUri: String!
+}
+
+type TitleTargetPayload {
+  titleTarget: TitleTarget
+  userErrors: [UserError!]!
 }
 
 input RenameActivityInput {

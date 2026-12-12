@@ -61,6 +61,8 @@ final class Layers
                 Selector::classname('/^App\\\\Application\\\\\w+\\\\ReadModel\\\\/', true),
                 Selector::inNamespace('Doctrine\DBAL'),
                 Selector::inNamespace('League\Flysystem'),
+                // the hub's files, through Flysystem (tkotosz/personal-hub-flysystem)
+                Selector::inNamespace('Tkotosz\PersonalHubFlysystem'),
                 Selector::inNamespace('Symfony\Contracts\HttpClient'),
                 Selector::classname('Symfony\Component\Uid\UuidV7'),
                 Selector::classname('Psr\Clock\ClockInterface'),

@@ -28,5 +28,7 @@ services:
       COMPOSER_HOME: /tmp/composer
     volumes:
       - .:/app
+      # Temporary: tkotosz/personal-hub-flysystem until it is on Packagist (composer.json).
+      - ../personal-hub-flysystem:/packages/personal-hub-flysystem:ro
     depends_on:
       database: { condition: service_healthy }
