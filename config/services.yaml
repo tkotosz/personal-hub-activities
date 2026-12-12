@@ -135,6 +135,7 @@ when@memory:
             tags: [activities.title_target]
         App\Tests\Fakes\RideWithGpsTarget:
             tags: [activities.title_target]
+        App\Tests\Application\LastResult: ~
         activities.memory_files:
             class: League\Flysystem\Filesystem
             arguments: ['@activities.memory_files_adapter']

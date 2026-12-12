@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Fakes;
 
+use App\Domain\ActivityName;
 use App\Domain\Garmin;
 use App\Domain\GarminActivity;
 use App\Domain\GarminActivityId;
@@ -23,6 +24,23 @@ final class FakeGarmin implements Garmin
     {
         $this->activities[$activity->id->asString()] = $activity;
         $this->files[$activity->id->asString()] = $file;
+    }
+
+    /** The owner renamed it in Garmin Connect. */
+    public function rename(string $garminId, string $name): void
+    {
+        $listed = $this->activities[$garminId];
+        $this->activities[$garminId] = new GarminActivity(
+            $listed->id,
+            $listed->sport,
+            $listed->startedAt,
+            $listed->durationSeconds,
+            $listed->distanceMeters,
+            $listed->elevationGainMeters,
+            ActivityName::fromTrusted($name),
+            $listed->description,
+            $listed->manual,
+        );
     }
 
     public function failsWith(string $reason): void

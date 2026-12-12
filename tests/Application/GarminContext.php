@@ -1,0 +1,51 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Application;
+
+use App\Tests\Fakes\FakeGarmin;
+use App\Tests\TestActivity;
+use Behat\Behat\Context\Context;
+use Behat\Step\Given;
+use Behat\Step\Then;
+use Webmozart\Assert\Assert;
+
+/** The owner's Garmin Connect account, as the scenarios set it up. */
+final class GarminContext implements Context
+{
+    public function __construct(private readonly FakeGarmin $garmin)
+    {
+    }
+
+    #[Given('Garmin has activity :garminId :name started :start')]
+    public function garminHas(string $garminId, string $name, string $start): void
+    {
+        $this->garmin->has(TestActivity::listed($garminId, Times::of($start)->format('c'), $name));
+    }
+
+    #[Given('Garmin has a manual activity :garminId :name started :start')]
+    public function garminHasManual(string $garminId, string $name, string $start): void
+    {
+        $this->garmin->has(TestActivity::listed($garminId, Times::of($start)->format('c'), $name, 'training', manual: true));
+    }
+
+    #[Given('the owner renamed activity :garminId in Garmin Connect to :name')]
+    public function renamedInGarmin(string $garminId, string $name): void
+    {
+        $this->garmin->rename($garminId, $name);
+    }
+
+    #[Given('Garmin cannot be read: :reason')]
+    public function cannotBeRead(string $reason): void
+    {
+        $this->garmin->failsWith($reason);
+    }
+
+    #[Then('Garmin was asked for :count file')]
+    #[Then('Garmin was asked for :count files')]
+    public function askedForFiles(int $count): void
+    {
+        Assert::same($this->garmin->downloads, $count);
+    }
+}
