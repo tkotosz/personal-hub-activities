@@ -3,10 +3,15 @@ artprima_prometheus_metrics:
     namespace: activities
     storage:
         type: apcu
-    ignored_routes: ['app_http_operations_metrics', 'app_http_operations_health']
+    ignored_routes: ['app_presentation_http_operations_metrics', 'app_presentation_http_operations_health']
     disable_default_promphp_metrics: true
 
 when@test:
+    artprima_prometheus_metrics:
+        storage:
+            type: in_memory
+
+when@memory:
     artprima_prometheus_metrics:
         storage:
             type: in_memory

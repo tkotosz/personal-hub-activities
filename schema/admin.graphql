@@ -1,0 +1,156 @@
+extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key", "@shareable"])
+
+"Point in time, UTC, ISO 8601."
+scalar DateTime
+
+"One of the owner's activities."
+type Activity @key(fields: "id") {
+  id: ID!
+  "Where it came from: GARMIN (the sync) or STRAVA_EXPORT (an activity Garmin did not have)."
+  source: ActivitySource!
+  "Garmin Connect's id, for an activity from Garmin."
+  garminId: String
+  "Garmin's activity type key: cycling, running, walking, hiking, …"
+  sport: String!
+  startedAt: DateTime!
+  "Elapsed time, seconds."
+  durationSeconds: Int!
+  "Meters."
+  distanceMeters: Float!
+  "Meters climbed, when recorded."
+  elevationGainMeters: Float
+  "Set in Garmin Connect, the admin app or through Claude: the latest change wins, and it is kept the same on Strava and Ride with GPS."
+  name: String!
+  description: String!
+  "The original file in the hub's files (shared folder activities/); null for a manual entry."
+  filePath: String
+  "The recorded points, read from the original file; at most maxPoints, evenly spread. Null when there is no file."
+  track(maxPoints: Int = 2000): Track
+  "Name and description changes still to be sent to Strava or Ride with GPS."
+  pendingTitlePushes: [PendingTitlePush!]!
+}
+
+enum ActivitySource {
+  GARMIN
+  STRAVA_EXPORT
+}
+
+type Track {
+  points: [TrackPoint!]!
+}
+
+type TrackPoint {
+  time: DateTime!
+  latitude: Float
+  longitude: Float
+  "Meters above sea level."
+  elevationMeters: Float
+  "Beats per minute."
+  heartRate: Int
+  "Watts."
+  power: Int
+  "Revolutions or steps per minute."
+  cadence: Int
+}
+
+type PendingTitlePush {
+  "strava or ridewithgps."
+  target: String!
+  attempts: Int!
+  nextAttemptAt: DateTime
+  lastError: String
+}
+
+type ActivityConnection {
+  nodes: [Activity!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type PageInfo @shareable {
+  hasNextPage: Boolean!
+  endCursor: String
+}
+
+type UserError @shareable {
+  path: [String!]
+  code: String!
+  message: String!
+}
+
+"Totals of one group: key is a year (2026), a month (2026-11), an ISO week (2026-W47), a sport, or all."
+type ActivityTotals {
+  key: String!
+  count: Int!
+  distanceMeters: Float!
+  durationSeconds: Int!
+  elevationGainMeters: Float!
+}
+
+enum TotalsGroup {
+  YEAR
+  MONTH
+  WEEK
+  SPORT
+  ALL
+}
+
+"The Garmin connection: the Personal API key and the last sync."
+type GarminConnection {
+  keySet: Boolean!
+  "When the key expires, as entered with it: renew it in Garmin Connect before then."
+  keyExpiresAt: DateTime
+  lastSyncAt: DateTime
+  lastSyncAdded: Int
+  lastSyncRenamed: Int
+  "Why the last sync stopped; null when it ran through."
+  lastSyncError: String
+}
+
+type Query {
+  "Newest first. from is inclusive, to exclusive."
+  activities(first: Int = 20, after: String, from: DateTime, to: DateTime, sport: String): ActivityConnection!
+  activity(id: ID!): Activity
+  "Count, distance, time and climbing by year, month, week, sport or all."
+  activityTotals(groupBy: TotalsGroup!, from: DateTime, to: DateTime, sport: String): [ActivityTotals!]!
+  garminConnection: GarminConnection!
+}
+
+type Mutation {
+  "Names (and describes) an activity; the change goes to Strava and Ride with GPS too."
+  renameActivity(input: RenameActivityInput!): ActivityPayload!
+  "Starts a sync with Garmin now (it also runs every hour); the result shows in garminConnection."
+  syncActivities: JobPayload!
+  "Starts importing a Strava export ZIP the owner uploaded to the hub's files (its path there): names for the activities the hub has, the ones it lacks from their FIT files."
+  importStravaExport(path: String!): JobPayload!
+  "Keeps the owner's Garmin Personal API key (encrypted)."
+  setGarminKey(input: SetGarminKeyInput!): GarminKeyPayload!
+}
+
+input RenameActivityInput {
+  id: ID!
+  name: String!
+  "Left out: the description stays as it is."
+  description: String
+}
+
+input SetGarminKeyInput {
+  key: String!
+  "When the key expires (as chosen in Garmin Connect)."
+  expiresAt: DateTime
+}
+
+type ActivityPayload {
+  activity: Activity
+  userErrors: [UserError!]!
+}
+
+type JobPayload {
+  started: Boolean!
+  userErrors: [UserError!]!
+}
+
+type GarminKeyPayload {
+  garminConnection: GarminConnection
+  userErrors: [UserError!]!
+}

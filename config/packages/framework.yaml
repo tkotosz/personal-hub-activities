@@ -8,3 +8,7 @@ framework:
 when@test:
     framework:
         test: true
+
+when@memory:
+    framework:
+        test: true

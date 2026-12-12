@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application;
+
+use App\Domain\ActivityId;
+use App\Domain\TitlePushes;
+use App\Domain\TitleTarget;
+
+/** The title targets configured for this hub (none until their adapters exist). */
+final readonly class TitleTargets
+{
+    /** @param iterable<TitleTarget> $targets */
+    public function __construct(private iterable $targets)
+    {
+    }
+
+    public function find(string $name): ?TitleTarget
+    {
+        foreach ($this->targets as $target) {
+            if ($target->name() === $name) {
+                return $target;
+            }
+        }
+
+        return null;
+    }
+
+    /** The activity's name or description changed: every target is owed a push. */
+    public function oweAll(TitlePushes $pushes, ActivityId $activity): void
+    {
+        foreach ($this->targets as $target) {
+            $pushes->owe($activity, $target->name());
+        }
+    }
+}

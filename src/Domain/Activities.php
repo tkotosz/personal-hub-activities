@@ -1,0 +1,34 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain;
+
+use DateTimeImmutable;
+use RuntimeException;
+
+/** The store of activities (the write side). */
+interface Activities
+{
+    /** A new id, made from the activity's start time so ids sort as activities happened. */
+    public function nextId(DateTimeImmutable $startedAt): ActivityId;
+
+    /**
+     * Keeps a new activity. One already kept under the same Garmin id is a conflict, never a
+     * replace.
+     *
+     * @throws ActivityAlreadyExists
+     * @throws RuntimeException when the store cannot be reached
+     */
+    public function add(Activity $activity): void;
+
+    /** Writes the changes of a kept activity (its name and description, what was seen on Garmin). */
+    public function update(Activity $activity): void;
+
+    public function get(ActivityId $id): ?Activity;
+
+    public function byGarminId(GarminActivityId $id): ?Activity;
+
+    /** An activity that started within the given seconds of the given time, the closest first. */
+    public function startedNear(DateTimeImmutable $time, int $withinSeconds): ?Activity;
+}

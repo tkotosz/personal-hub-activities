@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App;
 
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
@@ -10,10 +12,12 @@ class Kernel extends BaseKernel
     use MicroKernelTrait;
 
     /**
-     * @return list<string> An array of allowed values for APP_ENV
+     * `memory`: the application tests' environment (in-memory adapters and fakes).
+     *
+     * @return list<string>
      */
     private function getAllowedEnvs(): array
     {
-        return ['prod', 'dev', 'test'];
+        return ['prod', 'dev', 'test', 'memory'];
     }
 }

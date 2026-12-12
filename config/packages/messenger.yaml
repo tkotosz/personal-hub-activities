@@ -1,0 +1,47 @@
+# Events: recorded in the outbox (Doctrine, same connection, so in the change's transaction),
+# then sent by the worker to the `events` topic exchange as plain CloudEvents JSON.
+# Jobs (a sync, an import asked for through GraphQL) wait in the `jobs` queue for the worker.
+framework:
+    messenger:
+        failure_transport: failed
+        transports:
+            outbox:
+                dsn: 'doctrine://default?queue_name=outbox&table_name=messenger_messages&auto_setup=false'
+                serializer: Tkotosz\CloudEventsOutbox\Messenger\CloudEventSerializer
+                retry_strategy: { max_retries: 5, delay: 1000, multiplier: 3 }
+            jobs:
+                dsn: 'doctrine://default?queue_name=jobs&table_name=messenger_messages&auto_setup=false'
+                retry_strategy: { max_retries: 2, delay: 60000 }
+            events:
+                dsn: '%env(MESSAGE_BROKER_DSN)%'
+                serializer: Tkotosz\CloudEventsOutbox\Messenger\CloudEventSerializer
+                options:
+                    exchange: { name: events, type: topic }
+                    queues: []
+                    # The broker user may use only `events` and names starting with `activities.`
+                    # (the platform's bin/add-service).
+                    delay:
+                        exchange_name: activities.delays
+                        queue_name_pattern: 'activities.delay_%%exchange_name%%_%%routing_key%%_%%delay%%'
+            failed:
+                dsn: 'doctrine://default?queue_name=failed&table_name=messenger_messages&auto_setup=false'
+        routing:
+            Tkotosz\CloudEventsOutbox\Messenger\CloudEventMessage: outbox
+            App\Application\Jobs\SyncRequested: jobs
+            App\Application\Jobs\ImportRequested: jobs
+
+when@memory:
+    framework:
+        messenger:
+            transports:
+                outbox: 'in-memory://'
+                jobs: 'in-memory://'
+                events: 'in-memory://'
+                failed: 'in-memory://'
+
+when@test:
+    framework:
+        messenger:
+            transports:
+                jobs: 'in-memory://'
+                events: 'in-memory://'

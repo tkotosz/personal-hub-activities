@@ -1,0 +1,155 @@
+# Services are autowired; each domain interface is bound to its adapter here, explicitly.
+parameters:
+    garmin_base_url: 'https://personal.connectapi.garmin.com'
+    files_local_dir: '%kernel.project_dir%/var/files'
+    cache_dir: '%kernel.project_dir%/var/cache-files'
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+        bind:
+            string $messageBrokerHost: '%env(MESSAGE_BROKER_HOST)%'
+            string $schemaDir: '%kernel.project_dir%/schema'
+
+    App\:
+        resource: '../src/'
+        exclude:
+            - '../src/Kernel.php'
+            - '../src/Domain/'
+            - '../src/Application/Jobs/'
+            - '../src/Application/*/Data/'
+            - '../src/Application/*/Error/'
+            - '../src/Application/*/ReadModel/'
+
+    Prometheus\CollectorRegistry: '@prometheus_metrics_bundle.collector_registry'
+    Psr\Clock\ClockInterface:
+        class: Tkotosz\CloudEventsOutbox\SystemClock
+
+    # --- The domain's interfaces and their adapters
+    App\Domain\Activities: '@App\Infrastructure\DbalActivities'
+    App\Domain\TitlePushes: '@App\Infrastructure\DbalTitlePushes'
+    App\Domain\Events: '@App\Infrastructure\OutboxEvents'
+    App\Domain\Transaction: '@App\Infrastructure\DbalTransaction'
+    App\Domain\SyncStatus: '@App\Infrastructure\SettingsSyncStatus'
+    App\Domain\GarminKey: '@App\Infrastructure\EncryptedGarminKey'
+    App\Domain\Garmin: '@App\Infrastructure\HttpGarmin'
+    App\Domain\ActivityFileReader: '@App\Infrastructure\FitFileReader'
+    App\Domain\StravaExports: '@App\Infrastructure\ZipStravaExports'
+    App\Domain\ActivityFiles: '@App\Infrastructure\CachedActivityFiles'
+    App\Application\ListActivities\ReadModel\ActivityViews: '@App\Infrastructure\DbalActivityViews'
+    App\Application\ActivityTotals\ReadModel\Totals: '@App\Infrastructure\DbalTotals'
+    App\Infrastructure\Settings: '@App\Infrastructure\DbalSettings'
+
+    App\Infrastructure\EncryptedGarminKey:
+        arguments:
+            $appSecret: '%env(APP_SECRET)%'
+    App\Infrastructure\HttpGarmin:
+        arguments:
+            $garminBaseUrl: '%env(default:garmin_base_url:GARMIN_API_BASE_URL)%'
+
+    # --- Files. THE SEAM: `activities.files` is where the original files are kept. Until the
+    # hub's Flysystem adapter (tkotosz/personal-hub-flysystem) exists, a local folder; then:
+    #   activities.files:
+    #       class: League\Flysystem\Filesystem
+    #       arguments: ['@PersonalHub\Flysystem\HubFilesAdapter']   # with SERVICE_TOKEN, folder "activities"
+    # Nothing else changes: the service only sees League\Flysystem\FilesystemOperator.
+    activities.files_adapter:
+        class: League\Flysystem\Local\LocalFilesystemAdapter
+        arguments: ['%env(default:files_local_dir:FILES_LOCAL_DIR)%']
+    activities.files:
+        class: League\Flysystem\Filesystem
+        arguments: ['@activities.files_adapter']
+    # The cache volume (activities-cache): copies of files read or written; may be emptied.
+    activities.cache_adapter:
+        class: League\Flysystem\Local\LocalFilesystemAdapter
+        arguments: ['%env(default:cache_dir:ACTIVITIES_CACHE_DIR)%']
+    activities.cache:
+        class: League\Flysystem\Filesystem
+        arguments: ['@activities.cache_adapter']
+    App\Infrastructure\FlysystemActivityFiles:
+        arguments: ['@activities.files']
+    App\Infrastructure\CachedActivityFiles:
+        arguments:
+            $files: '@App\Infrastructure\FlysystemActivityFiles'
+            $cache: '@activities.cache'
+    App\Infrastructure\ZipStravaExports:
+        arguments: ['@activities.files']
+
+    # --- Title targets (Strava, Ride with GPS): services tagged activities.title_target. None yet:
+    # their adapters come later; until then changes are not owed anywhere.
+    App\Application\TitleTargets:
+        arguments: [!tagged_iterator activities.title_target]
+
+    App\Application\SyncActivities\SyncActivities:
+        arguments:
+            $downloadLimit: 50
+
+    # --- Events (tkotosz/cloudevents-outbox), as in hello
+    Tkotosz\CloudEventsOutbox\EventRecorder:
+        arguments:
+            $outbox: '@Tkotosz\CloudEventsOutbox\Messenger\MessengerOutbox'
+            $source: 'activities'
+            $extensionProviders:
+                - '@Tkotosz\CloudEventsOutbox\TraceContext'
+                - '@App\Infrastructure\CorrelationIdExtension'
+    Tkotosz\CloudEventsOutbox\TraceContext: ~
+    Tkotosz\CloudEventsOutbox\Messenger\MessengerOutbox:
+        arguments: ['@messenger.default_bus', '@doctrine.dbal.default_connection']
+    Tkotosz\CloudEventsOutbox\Messenger\CloudEventSerializer: ~
+    Tkotosz\CloudEventsOutbox\Messenger\ForwardToBroker:
+        arguments: ['@messenger.default_bus', 'events', '@logger']
+        tags: [{ name: messenger.message_handler, from_transport: outbox }]
+
+    # --- Platform conventions (tkotosz/personal-hub-sdk)
+    PersonalHub\Sdk\Correlation\CorrelationId: ~
+    PersonalHub\Sdk\Symfony\CorrelationIdListener:
+        tags:
+            - { name: kernel.event_listener, event: kernel.request, method: onRequest, priority: 1000 }
+            - { name: kernel.event_listener, event: kernel.response, method: onResponse }
+            - { name: kernel.event_listener, event: kernel.terminate, method: onTerminate }
+    PersonalHub\Sdk\Logging\LogContext:
+        arguments:
+            $serviceName: 'activities'
+        tags: [monolog.processor]
+
+# The application tests (Behat) run on this same container with the in-memory adapters and the
+# fakes of tests/Fakes in place of PostgreSQL, Garmin and the title targets (environment
+# `memory`, booted anew for each scenario by tests/TestContainer.php).
+when@memory:
+    services:
+        _defaults:
+            autowire: true
+            public: true
+        App\Infrastructure\InMemoryActivities: ~
+        App\Infrastructure\InMemoryTitlePushes: ~
+        App\Infrastructure\InMemoryEvents: ~
+        App\Infrastructure\InMemorySettings: ~
+        App\Infrastructure\ImmediateTransaction: ~
+        App\Infrastructure\InMemoryActivityViews: ~
+        App\Infrastructure\InMemoryTotals: ~
+        App\Tests\Fakes\FakeGarmin: ~
+        App\Tests\Fakes\FrozenClock: ~
+        App\Tests\Fakes\FakeStravaExports: ~
+        App\Tests\Fakes\StravaTarget:
+            tags: [activities.title_target]
+        App\Tests\Fakes\RideWithGpsTarget:
+            tags: [activities.title_target]
+        activities.memory_files:
+            class: League\Flysystem\Filesystem
+            arguments: ['@activities.memory_files_adapter']
+        activities.memory_files_adapter:
+            class: League\Flysystem\InMemory\InMemoryFilesystemAdapter
+        App\Infrastructure\FlysystemActivityFiles:
+            arguments: ['@activities.memory_files']
+        App\Domain\Activities: '@App\Infrastructure\InMemoryActivities'
+        App\Domain\TitlePushes: '@App\Infrastructure\InMemoryTitlePushes'
+        App\Domain\Events: '@App\Infrastructure\InMemoryEvents'
+        App\Domain\Transaction: '@App\Infrastructure\ImmediateTransaction'
+        App\Domain\Garmin: '@App\Tests\Fakes\FakeGarmin'
+        App\Domain\ActivityFiles: '@App\Infrastructure\FlysystemActivityFiles'
+        App\Domain\StravaExports: '@App\Tests\Fakes\FakeStravaExports'
+        App\Infrastructure\Settings: '@App\Infrastructure\InMemorySettings'
+        App\Application\ListActivities\ReadModel\ActivityViews: '@App\Infrastructure\InMemoryActivityViews'
+        App\Application\ActivityTotals\ReadModel\Totals: '@App\Infrastructure\InMemoryTotals'
+        Psr\Clock\ClockInterface: '@App\Tests\Fakes\FrozenClock'

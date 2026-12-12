@@ -1,0 +1,67 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\PushTitles;
+
+use App\Application\PushTitles\Data\PushReport;
+use App\Application\TitleTargets;
+use App\Domain\Activities;
+use App\Domain\PushOutcome;
+use App\Domain\TitlePushes;
+use DateInterval;
+use DateTimeImmutable;
+
+/**
+ * Sends the names and descriptions owed to the title targets. A push that could not go out (the
+ * target's copy is not there yet, or the target failed) is tried again later, waiting longer each
+ * time: 15 minutes, then doubling, at most 6 hours apart.
+ */
+final readonly class PushTitles
+{
+    public const int BATCH = 50;
+
+    public function __construct(
+        private TitlePushes $pushes,
+        private Activities $activities,
+        private TitleTargets $targets,
+    ) {
+    }
+
+    public function run(DateTimeImmutable $now): PushReport
+    {
+        $pushed = $notThereYet = $failed = 0;
+        foreach ($this->pushes->due($now, self::BATCH) as $due) {
+            $activity = $this->activities->get($due->activity);
+            $target = $this->targets->find($due->target);
+            if ($activity === null || $target === null) {
+                // The activity is gone, or the target is no longer configured: nothing to send.
+                $this->pushes->done($due->activity, $due->target);
+                continue;
+            }
+            $outcome = $target->push($activity);
+            match ($outcome) {
+                PushOutcome::Pushed => $this->pushes->done($due->activity, $due->target),
+                PushOutcome::NotThereYet, PushOutcome::Failed => $this->pushes->retryAfter(
+                    $due->activity,
+                    $due->target,
+                    $now->add(self::wait($due->attempts + 1)),
+                    $outcome->value,
+                ),
+            };
+            $pushed += $outcome === PushOutcome::Pushed ? 1 : 0;
+            $notThereYet += $outcome === PushOutcome::NotThereYet ? 1 : 0;
+            $failed += $outcome === PushOutcome::Failed ? 1 : 0;
+        }
+
+        return new PushReport($pushed, $notThereYet, $failed);
+    }
+
+    /** How long to wait before the given attempt: 15 minutes, doubling, at most 6 hours. */
+    public static function wait(int $attempt): DateInterval
+    {
+        $minutes = min(15 * 2 ** max(0, $attempt - 1), 360);
+
+        return new DateInterval('PT' . $minutes . 'M');
+    }
+}
