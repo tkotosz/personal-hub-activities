@@ -107,8 +107,13 @@ services:
             $clientSecret: '%env(default:empty:STRAVA_CLIENT_SECRET)%'
             $baseUrl: '%env(default:strava_base_url:STRAVA_BASE_URL)%'
         tags: [activities.title_target, activities.title_target_account]
+    activities.ridewithgps_pacer:
+        class: App\Infrastructure\RequestPacer
+        arguments: [1000]
+
     App\Infrastructure\RideWithGpsApi:
         arguments:
+            $pacer: '@activities.ridewithgps_pacer'
             $tokens: '@activities.ridewithgps_tokens'
             $clientId: '%env(default:empty:RIDEWITHGPS_CLIENT_ID)%'
             $clientSecret: '%env(default:empty:RIDEWITHGPS_CLIENT_SECRET)%'

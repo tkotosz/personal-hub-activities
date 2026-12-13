@@ -37,6 +37,38 @@ Feature: Import a Strava export
     And the activity named "Tour of the lakes" came from the Strava export, with its file kept as plain FIT
     And the import skipped 1 line
 
+  Scenario: Strava's date minutes off the recording, and another name for the sport: still the same activity
+    Given the hub has the "resort_skiing" activity 101 "Resort Skiing" started "2026-01-04 10:02"
+    And the Strava export "uploads/export.zip" has the "alpine skiing" "Ski day" dated "2026-01-04 10:11" whose FIT file "activities/5.fit.gz" started "2026-01-04 10:02"
+    When the owner imports the Strava export "uploads/export.zip"
+    Then the hub has 1 activity
+    And activity 101 is named "Ski day"
+
+  Scenario: A long ride Strava dates a few minutes late is the Garmin ride
+    Given the hub has the "gravel_cycling" activity 102 "Budapest Gravel" started "2026-07-16 06:39"
+    And the Strava export "uploads/export.zip" has the "cycling" "Lake tour" dated "2026-07-16 06:42" whose FIT file "activities/6.fit.gz" started "2026-07-16 06:39"
+    When the owner imports the Strava export "uploads/export.zip"
+    Then the hub has 1 activity
+    And activity 102 is named "Lake tour"
+
+  Scenario: A name from Strava's export is owed to Ride with GPS, not to Strava, which has it
+    Given the hub has activity 101 "Budapest Cycling" started "2023-11-20 06:42"
+    And the Strava export "uploads/export.zip" has "Morning loop" started "2023-11-20 06:42"
+    When the owner imports the Strava export "uploads/export.zip"
+    Then activity 101's name is owed to Ride with GPS only
+
+  Scenario: Strava pushes owed for the export's names are dropped; a rename since keeps its push
+    Given the hub has activity 101 "Morning loop" started "2023-11-20 06:42"
+    And the hub has activity 102 "Coffee ride" started "2023-11-21 07:00"
+    And activity 101's name was owed to Strava and Ride with GPS
+    And activity 102's name was owed to Strava and Ride with GPS
+    And the Strava export "uploads/export.zip" has "Morning loop" started "2023-11-20 06:42"
+    And the Strava export "uploads/export.zip" has "Hill repeats" started "2023-11-21 07:00"
+    When the Strava pushes for the names in "uploads/export.zip" are dropped
+    Then 1 Strava push was dropped
+    And activity 101's name is owed to Ride with GPS only
+    And activity 102's name is owed to Strava and Ride with GPS
+
   Scenario: A line without a FIT file is left out
     Given the Strava export "uploads/export.zip" has "Treadmill" started "2022-05-02 09:00"
     When the owner imports the Strava export "uploads/export.zip"

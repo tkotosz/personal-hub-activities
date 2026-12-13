@@ -8,6 +8,7 @@ use App\Domain\Activity;
 use App\Domain\PushOutcome;
 use App\Infrastructure\EncryptedTokens;
 use App\Infrastructure\InMemorySettings;
+use App\Infrastructure\RequestPacer;
 use App\Infrastructure\RideWithGpsApi;
 use App\Tests\TestActivity;
 use PHPUnit\Framework\TestCase;
@@ -168,6 +169,7 @@ final class RideWithGpsApiTest extends TestCase
             'client',
             'secret',
             self::BASE,
+            new RequestPacer(0),
         );
     }
 

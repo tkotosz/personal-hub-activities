@@ -8,6 +8,7 @@ use App\Domain\Activities;
 use App\Domain\Activity;
 use App\Domain\ActivityAlreadyExists;
 use App\Domain\ActivityId;
+use App\Domain\ActivitySource;
 use App\Domain\GarminActivityId;
 use DateTimeImmutable;
 use RuntimeException;
@@ -58,9 +59,35 @@ final class InMemoryActivities implements Activities
 
     public function startedNear(DateTimeImmutable $time, int $withinSeconds): ?Activity
     {
+        return $this->closest($time, $withinSeconds, false);
+    }
+
+    public function garminStartedNear(DateTimeImmutable $time, int $withinSeconds): ?Activity
+    {
+        return $this->closest($time, $withinSeconds, true);
+    }
+
+    public function fromStravaExport(): array
+    {
+        return array_values(array_reverse(array_filter(
+            $this->all(),
+            static fn (Activity $a): bool => $a->source === ActivitySource::StravaExport,
+        )));
+    }
+
+    public function remove(ActivityId $id): void
+    {
+        unset($this->activities[$id->asString()]);
+    }
+
+    private function closest(DateTimeImmutable $time, int $withinSeconds, bool $garminOnly): ?Activity
+    {
         $best = null;
         $bestDistance = PHP_INT_MAX;
         foreach ($this->activities as $activity) {
+            if ($garminOnly && $activity->garminId === null) {
+                continue;
+            }
             $distance = abs($activity->startedAt->getTimestamp() - $time->getTimestamp());
             if ($distance <= $withinSeconds && $distance < $bestDistance) {
                 $best = $activity;

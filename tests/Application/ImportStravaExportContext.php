@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Application;
 
+use App\Application\ForgetExportPushes\Data\ForgetReport;
+use App\Application\ForgetExportPushes\ForgetExportPushes;
 use App\Application\ImportStravaExport\Data\ImportReport;
 use App\Application\ImportStravaExport\ImportStravaExport;
 use App\Domain\ActivityName;
@@ -15,6 +17,7 @@ use Behat\Behat\Context\Context;
 use Behat\Step\Given;
 use Behat\Step\Then;
 use Behat\Step\When;
+use InvalidArgumentException;
 use Webmozart\Assert\Assert;
 
 use function Safe\gzencode;
@@ -27,6 +30,7 @@ final class ImportStravaExportContext implements Context
 
     public function __construct(
         private readonly ImportStravaExport $import,
+        private readonly ForgetExportPushes $forget,
         private readonly FakeStravaExports $stravaExports,
         private readonly LastResult $lastResult,
     ) {
@@ -51,11 +55,46 @@ final class ImportStravaExportContext implements Context
         );
     }
 
+    /** Strava's "Activity Date" can be minutes off the recording's start; the FIT file says the truth. */
+    #[Given('the Strava export :path has the :sport :name dated :date whose FIT file :file started :start')]
+    public function exportHasOffDate(
+        string $path,
+        string $sport,
+        string $name,
+        string $date,
+        string $file,
+        string $start,
+    ): void {
+        $startedAt = Times::of($start)->format('c');
+        $fitSport = ['cycling' => 2, 'alpine skiing' => 13][$sport] ?? throw new InvalidArgumentException($sport);
+        $this->add(
+            $path,
+            $name,
+            $date,
+            $file,
+            gzencode(TestFit::of($fitSport, $startedAt, 7200, 52000.0, 640, [['time' => $startedAt]])),
+        );
+    }
+
     #[Given('the owner imported the Strava export :path')]
     #[When('the owner imports the Strava export :path')]
     public function imports(string $path): void
     {
         $this->lastResult->value = $this->import->run($path);
+    }
+
+    #[When('the Strava pushes for the names in :path are dropped')]
+    public function forget(string $path): void
+    {
+        $this->lastResult->value = $this->forget->run($path);
+    }
+
+    #[Then(':count Strava push was dropped')]
+    #[Then(':count Strava pushes were dropped')]
+    public function forgotten(int $count): void
+    {
+        Assert::isInstanceOf($this->lastResult->value, ForgetReport::class);
+        Assert::same($this->lastResult->value->forgotten, $count);
     }
 
     #[Then('the import named :count activity')]

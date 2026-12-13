@@ -38,6 +38,20 @@ final class TitlePushesContext implements Context
         Assert::same($this->owed($garminId), ['ridewithgps', 'strava']);
     }
 
+    #[Then('activity :garminId\'s name is owed to Ride with GPS only')]
+    public function owedToRideWithGpsOnly(string $garminId): void
+    {
+        Assert::same($this->owed($garminId), ['ridewithgps']);
+    }
+
+    #[Given('activity :garminId\'s name was owed to Strava and Ride with GPS')]
+    public function wasOwedToBoth(string $garminId): void
+    {
+        $id = Find::activity($this->activities, $garminId)->id;
+        $this->pushes->owe($id, 'strava');
+        $this->pushes->owe($id, 'ridewithgps');
+    }
+
     #[Then('activity :garminId\'s name is still owed to Strava')]
     public function stillOwedToStrava(string $garminId): void
     {
