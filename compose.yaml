@@ -60,6 +60,8 @@ services:
     labels:
       personal-hub.subgraph: activities
       personal-hub.subgraph.admin: http://activities:8080/graphql/admin
+      # Its MCP tool files (GET /mcp-tools/<variant>.graphql), collected by the platform.
+      personal-hub.mcp-tools: admin
       personal-hub.metrics: "8080"
       # The hub's files (file-platform-plan.md): writes the shared activities folder.
       personal-hub.files.write: activities
