@@ -16,4 +16,8 @@ interface TitleTarget
 
     /** @param ?string $knownId the target's id of the activity, when the hub has it */
     public function push(Activity $activity, ?string $knownId = null): PushResult;
+
+    /** Looks for the target's copy of the activity by its start time, the same way a push does,
+     * without changing anything there: for a link. */
+    public function locate(Activity $activity): LocateResult;
 }

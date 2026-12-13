@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Infrastructure;
 
 use App\Domain\Activity;
+use App\Domain\LocateOutcome;
+use App\Domain\LocateResult;
 use App\Domain\PushOutcome;
 use App\Domain\PushResult;
 use App\Domain\TitleTarget;
@@ -27,6 +29,8 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  *   id is given back and kept by the hub as a reference (a link to the owner's activity; the
  *   owner's decision, 2026-12-13), so the next rename needs no search; a known id that Strava no
  *   longer has (404) is searched for again. Nothing else from Strava is kept or read into the hub.
+ * - **Links:** the same search without a rename (locate), for activities whose copy the hub does
+ *   not know yet (FindLinks, a few an hour, well under Strava's read limits).
  * - **Renaming:** `PUT /api/v3/activities/{id}` with `name`, and `description` when the hub's is
  *   not empty (an empty one in the hub leaves Strava's alone).
  * - **Tokens:** OAuth (https://developers.strava.com/docs/authentication/): access tokens last six
@@ -157,6 +161,28 @@ final readonly class StravaApi implements TitleTarget, TitleTargetAccount
             $this->logger->warning('Strava did not answer: {error}', ['error' => $e->getMessage()]);
 
             return new PushResult(PushOutcome::Failed);
+        }
+    }
+
+    public function locate(Activity $activity): LocateResult
+    {
+        if (!$this->configured() || !$this->connected()) {
+            return new LocateResult(LocateOutcome::NotConnected);
+        }
+        try {
+            $token = $this->accessToken();
+            if ($token === null) {
+                return new LocateResult(LocateOutcome::NotConnected);
+            }
+            $id = $this->find($token, $activity->startedAt);
+
+            return $id === null
+                ? new LocateResult(LocateOutcome::NotFound)
+                : new LocateResult(LocateOutcome::Found, $id);
+        } catch (ExceptionInterface $e) {
+            $this->logger->warning('Strava did not answer: {error}', ['error' => $e->getMessage()]);
+
+            return new LocateResult(LocateOutcome::Failed);
         }
     }
 

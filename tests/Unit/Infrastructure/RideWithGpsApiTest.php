@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Infrastructure;
 
 use App\Domain\Activity;
+use App\Domain\LocateOutcome;
 use App\Domain\PushOutcome;
 use App\Infrastructure\EncryptedTokens;
 use App\Infrastructure\InMemorySettings;
@@ -35,6 +36,35 @@ final class RideWithGpsApiTest extends TestCase
     protected function setUp(): void
     {
         $this->settings = new InMemorySettings();
+    }
+
+    public function testLocateFindsTheTripWithoutRenamingIt(): void
+    {
+        $this->connected();
+        $api = $this->api(static fn (string $method): MockResponse => $method === 'GET'
+            ? new MockResponse(json_encode(['trips' => [
+                self::trip(31, '2026-12-01T10:00:00+01:00'),
+                self::trip(32, '2026-12-01T09:00:20+01:00'),
+            ]]))
+            : self::fail('nothing is renamed'));
+
+        $result = $api->locate(TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'Lake loop'));
+
+        self::assertSame(LocateOutcome::Found, $result->outcome);
+        self::assertSame('32', $result->externalId);
+    }
+
+    public function testLocateWithoutATripFindsNothing(): void
+    {
+        $this->connected();
+        $api = $this->api(static fn (string $method): MockResponse => $method === 'GET'
+            ? new MockResponse(json_encode(['trips' => [self::trip(31, '2026-12-01T10:00:00+01:00')]]))
+            : self::fail('nothing is renamed'));
+
+        self::assertSame(
+            LocateOutcome::NotFound,
+            $api->locate(TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'Lake loop'))->outcome,
+        );
     }
 
     public function testRenamesTheTripThatDepartedAtTheSameTime(): void

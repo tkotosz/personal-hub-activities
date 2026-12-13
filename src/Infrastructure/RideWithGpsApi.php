@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Infrastructure;
 
 use App\Domain\Activity;
+use App\Domain\LocateOutcome;
+use App\Domain\LocateResult;
 use App\Domain\PushOutcome;
 use App\Domain\PushResult;
 use App\Domain\TitleTarget;
@@ -152,6 +154,25 @@ final readonly class RideWithGpsApi implements TitleTarget, TitleTargetAccount
             $this->logger->warning('Ride with GPS did not answer: {error}', ['error' => $e->getMessage()]);
 
             return new PushResult(PushOutcome::Failed);
+        }
+    }
+
+    public function locate(Activity $activity): LocateResult
+    {
+        $token = $this->token();
+        if (!$this->configured() || $token === null) {
+            return new LocateResult(LocateOutcome::NotConnected);
+        }
+        try {
+            $id = $this->find($token, $activity->startedAt);
+
+            return $id === null
+                ? new LocateResult(LocateOutcome::NotFound)
+                : new LocateResult(LocateOutcome::Found, $id);
+        } catch (ExceptionInterface $e) {
+            $this->logger->warning('Ride with GPS did not answer: {error}', ['error' => $e->getMessage()]);
+
+            return new LocateResult(LocateOutcome::Failed);
         }
     }
 
