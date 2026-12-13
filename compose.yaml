@@ -43,7 +43,7 @@ services:
       context: .
       target: prod
     image: ${IMAGE_NAME_PREFIX:-personal-hub/}activities:${IMAGE_TAG:-latest}
-    command: sh -c 'bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration && bin/console messenger:setup-transports events'
+    command: sh -c 'bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration && bin/console messenger:setup-transports events && bin/console messenger:setup-transports search'
     environment: *environment
     healthcheck: { disable: true }
     logging: *logging
@@ -60,6 +60,10 @@ services:
       # Its MCP tool files (GET /mcp-tools/<variant>.graphql), collected by the platform.
       personal-hub.mcp-tools: admin
       personal-hub.metrics: "8080"
+      # The events it publishes and the patterns its queue is bound to (personal-hub
+      # contract/labels.md): its search documents and reindex answers (contract/search.md).
+      personal-hub.events.publishes: "activities.activity.*,activities.searchDocument.*,activities.searchReindex.completed"
+      personal-hub.events.consumes: search.reindex.requested
       # The hub's files (file-platform-plan.md): writes the shared activities folder.
       personal-hub.files.write: activities
       # A writable volume that is not its cache (contract-verify): the FIT files when no files
@@ -73,7 +77,7 @@ services:
   activities-worker:
     restart: unless-stopped
     image: ${IMAGE_NAME_PREFIX:-personal-hub/}activities:${IMAGE_TAG:-latest}
-    command: bin/console messenger:consume outbox jobs scheduler_activities --no-interaction
+    command: bin/console messenger:consume outbox jobs search scheduler_activities --no-interaction
     environment:
       <<: *environment
       OTEL_PHP_TRACES_PROCESSOR: simple

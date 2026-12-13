@@ -11,6 +11,7 @@ use App\Tests\Application\ImportGarminExportContext;
 use App\Tests\Application\ImportStravaExportContext;
 use App\Tests\Application\MergeDuplicatesContext;
 use App\Tests\Application\RenameActivityContext;
+use App\Tests\Application\ResendSearchDocumentsContext;
 use App\Tests\Application\SyncActivitiesContext;
 use App\Tests\Application\TitlePushesContext;
 use App\Tests\TestContainer;
@@ -39,6 +40,7 @@ return new Config()->withProfile(
             MergeDuplicatesContext::class,
             ActivityTotalsContext::class,
             ActivityLinksContext::class,
+            ResendSearchDocumentsContext::class,
         ),
     ),
 );

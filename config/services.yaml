@@ -30,7 +30,11 @@ services:
         class: Tkotosz\CloudEventsOutbox\SystemClock
 
     # --- The domain's interfaces and their adapters
-    App\Domain\Activities: '@App\Infrastructure\DbalActivities'
+    # The store announces every change to the search service (its search documents).
+    App\Domain\Activities: '@App\Infrastructure\SearchedActivities'
+    App\Infrastructure\SearchedActivities:
+        arguments:
+            $inner: '@App\Infrastructure\DbalActivities'
     App\Domain\TitlePushes: '@App\Infrastructure\DbalTitlePushes'
     App\Domain\ExternalIds: '@App\Infrastructure\DbalExternalIds'
     App\Domain\LinkLookups: '@App\Infrastructure\DbalLinkLookups'

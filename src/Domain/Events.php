@@ -12,4 +12,11 @@ interface Events
 {
     /** @param array<string, scalar|null> $data thin: ids and key fields only */
     public function record(string $type, ActivityId $subject, array $data): void;
+
+    /**
+     * An event about something other than one activity (a reindex answered: its id as the subject).
+     *
+     * @param array<string, scalar|null> $data
+     */
+    public function recordAbout(string $type, string $subject, array $data): void;
 }

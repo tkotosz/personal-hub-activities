@@ -109,6 +109,17 @@ Strava's read limits of 100 requests in 15 minutes and 1,000 a day). A lookup th
 is tried again after an hour for an activity from the last three days (Garmin uploads with a
 delay), after a week for an older one (`link_lookups`).
 
+## Search
+
+Every activity is findable through the platform's search service (personal-hub
+`contract/search.md`): each change to an activity sends its search document
+(`activities.searchDocument.updated`: the name as the title, the description and sport as the
+text, the start as the date, `/activities/<id>` as the link; `SearchedActivities` wraps the store),
+a merged-away duplicate sends `activities.searchDocument.deleted`. When search asks
+(`search.reindex.requested`, taken from the `activities` queue by the worker's `search` transport),
+every activity's document is sent again, at most 200 a second, then
+`activities.searchReindex.completed`.
+
 ## Connecting Strava (renames)
 
 Strava allows one API app per account, and the owner's account has one: the Wornways app. Its
