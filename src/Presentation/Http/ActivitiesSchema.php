@@ -74,7 +74,7 @@ final readonly class ActivitiesSchema
             'Query.activities' => $this->activities(...),
             'Query.activity' => $this->activity(...),
             'Query.activityTotals' => $this->activityTotals(...),
-            'Query.garminConnection' => $this->garminConnection(...),
+            'Query.garminStatus' => $this->garminStatus(...),
             'Query.titleTargets' => fn (): array => array_map(self::target(...), $this->accounts->all()),
             'Query.titleTargetAuthorizeUrl' => $this->authorizeUrl(...),
             'Activity.file' => $this->fileOf(...),
@@ -237,15 +237,15 @@ final readonly class ActivitiesSchema
         $input = self::input($args);
         $expiresAt = is_string($input['expiresAt'] ?? null) ? self::parseTime($input['expiresAt']) : null;
         if (is_string($input['expiresAt'] ?? null) && $expiresAt === null) {
-            return ['garminConnection' => null, 'userErrors' => [
+            return ['garminStatus' => null, 'userErrors' => [
                 ['path' => ['input', 'expiresAt'], 'code' => 'INVALID_TIME', 'message' => 'Not a time (ISO 8601).'],
             ]];
         }
         $error = $this->setGarminKey->run(self::string($input, 'key'), $expiresAt);
 
         return $error === null
-            ? ['garminConnection' => $this->garminConnection(), 'userErrors' => []]
-            : ['garminConnection' => null, 'userErrors' => [
+            ? ['garminStatus' => $this->garminStatus(), 'userErrors' => []]
+            : ['garminStatus' => null, 'userErrors' => [
                 ['path' => ['input', $error->field], 'code' => $error->code, 'message' => $error->message],
             ]];
     }
@@ -324,7 +324,7 @@ final readonly class ActivitiesSchema
     }
 
     /** @return array<string, mixed> */
-    private function garminConnection(): array
+    private function garminStatus(): array
     {
         $last = $this->syncStatus->last();
         $expires = $this->garminKey->expiresAt();

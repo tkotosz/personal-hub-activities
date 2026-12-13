@@ -113,7 +113,7 @@ enum TotalsGroup {
 }
 
 "The Garmin connection: the Personal API key and the last sync."
-type GarminConnection {
+type GarminStatus {
   keySet: Boolean!
   "When the key expires, as entered with it: renew it in Garmin Connect before then."
   keyExpiresAt: DateTime
@@ -130,7 +130,7 @@ type Query {
   activity(id: ID!): Activity
   "Count, distance, time and climbing by year, month, week, sport or all."
   activityTotals(groupBy: TotalsGroup!, from: DateTime, to: DateTime, sport: String): [ActivityTotals!]!
-  garminConnection: GarminConnection!
+  garminStatus: GarminStatus!
   titleTargets: [TitleTarget!]!
   "Where the owner approves connecting a title target, to come back to redirectUri with a code and state; null when the target is not configured. Ride with GPS is connected from the admin app; Strava with the console command (its app accepts only localhost besides its own domain)."
   titleTargetAuthorizeUrl(target: String!, redirectUri: String!, state: String!): String
@@ -139,7 +139,7 @@ type Query {
 type Mutation {
   "Names (and describes) an activity; the change goes to Strava and Ride with GPS too."
   renameActivity(input: RenameActivityInput!): ActivityPayload!
-  "Starts a sync with Garmin now (it also runs every hour); the result shows in garminConnection."
+  "Starts a sync with Garmin now (it also runs every hour); the result shows in garminStatus."
   syncActivities: JobPayload!
   "Starts importing a Strava export ZIP the owner uploaded to the hub's files (its path there): names for the activities the hub has, the ones it lacks from their FIT files."
   importStravaExport(path: String!): JobPayload!
@@ -186,6 +186,6 @@ type JobPayload {
 }
 
 type GarminKeyPayload {
-  garminConnection: GarminConnection
+  garminStatus: GarminStatus
   userErrors: [UserError!]!
 }

@@ -32,7 +32,7 @@ final class ServiceTest extends TestCase
                 3600, 20000, 150, 'Ride', '', 'Ride', NULL, NULL, now(), now())
             SQL);
         $kernel = new Kernel('test', false);
-        $query = '{ activities { totalCount nodes { name track { points { time } } } } garminConnection { keySet } }';
+        $query = '{ activities { totalCount nodes { name track { points { time } } } } garminStatus { keySet } }';
         $response = $kernel->handle(Request::create(
             '/graphql/admin',
             'POST',
@@ -44,7 +44,7 @@ final class ServiceTest extends TestCase
         self::assertSame(
             ['data' => [
                 'activities' => ['totalCount' => 1, 'nodes' => [['name' => 'Ride', 'track' => null]]],
-                'garminConnection' => ['keySet' => false],
+                'garminStatus' => ['keySet' => false],
             ]],
             json_decode((string) $response->getContent(), true),
         );

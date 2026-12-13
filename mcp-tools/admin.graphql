@@ -48,7 +48,7 @@ mutation ActivitiesSync
 
 query ActivitiesStatus
 @mcpTool(name: "activities_status", description: "Whether the Garmin key is set and when it expires, how the last sync went, and whether Strava and Ride with GPS are connected for renames. The owner sets the key and connects Ride with GPS at {ADMIN_URL}/activities; Strava is connected on the server (activities' README).") {
-  garminConnection { keySet keyExpiresAt lastSyncAt lastSyncAdded lastSyncRenamed lastSyncError }
+  garminStatus { keySet keyExpiresAt lastSyncAt lastSyncAdded lastSyncRenamed lastSyncError }
   titleTargets { name configured connected }
 }
 

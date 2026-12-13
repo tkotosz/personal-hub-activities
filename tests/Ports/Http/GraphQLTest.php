@@ -158,11 +158,11 @@ final class GraphQLTest extends TestCase
     {
         $answer = $this->query(
             'mutation { setGarminKey(input: { key: "the-key", expiresAt: "2027-12-12T00:00:00Z" }) {'
-            . ' garminConnection { keySet keyExpiresAt lastSyncAt } userErrors { code } } }',
+            . ' garminStatus { keySet keyExpiresAt lastSyncAt } userErrors { code } } }',
         );
         self::assertSame(
             ['keySet' => true, 'keyExpiresAt' => '2027-12-12T00:00:00.000+00:00', 'lastSyncAt' => null],
-            self::at($answer, 'data', 'setGarminKey', 'garminConnection'),
+            self::at($answer, 'data', 'setGarminKey', 'garminStatus'),
         );
         $refused = $this->query('mutation { setGarminKey(input: { key: "has spaces" }) { userErrors { path code } } }');
         self::assertSame(
