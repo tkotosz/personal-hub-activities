@@ -13,7 +13,10 @@ use App\Domain\Description;
 use App\Domain\StravaExportRow;
 use App\Tests\Fakes\FakeStravaExports;
 use App\Tests\TestFit;
+use App\Tests\TestGpx;
+use App\Tests\TestTcx;
 use Behat\Behat\Context\Context;
+use Behat\Gherkin\Node\TableNode;
 use Behat\Step\Given;
 use Behat\Step\Then;
 use Behat\Step\When;
@@ -76,6 +79,39 @@ final class ImportStravaExportContext implements Context
         );
     }
 
+    /**
+     * Lines with a GPX or TCX file (by the file's extension; `.gz` compressed): the file has the
+     * given number of points, a second apart from the start, and nothing else.
+     */
+    #[Given('the Strava export :path has these lines:')]
+    public function exportHasLines(string $path, TableNode $lines): void
+    {
+        foreach ($lines->getColumnsHash() as $line) {
+            $started = Times::of($line['started']);
+            $start = $started->format('Y-m-d\TH:i:s\Z');
+            $times = [];
+            for ($i = 0; $i < (int) $line['points']; $i++) {
+                $times[] = $started->modify("+{$i} seconds")->format('Y-m-d\TH:i:s\Z');
+            }
+            $file = $line['file'];
+            $contents = str_contains($file, '.tcx')
+                ? TestTcx::of($start, array_map(static fn (string $t): array => ['time' => $t], $times))
+                : TestGpx::of(
+                    array_map(static fn (string $t): array => ['time' => $t, 'lat' => 46.4, 'lon' => 20.3], $times),
+                    $start,
+                );
+            $this->add(
+                $path,
+                $line['name'],
+                $line['started'],
+                $file,
+                str_ends_with($file, '.gz') ? gzencode($contents) : $contents,
+                $line['type'],
+                [(int) $line['elapsed seconds'], (float) $line['distance meters'], (float) $line['climbing meters']],
+            );
+        }
+    }
+
     #[Given('the owner imported the Strava export :path')]
     #[When('the owner imports the Strava export :path')]
     public function imports(string $path): void
@@ -115,16 +151,27 @@ final class ImportStravaExportContext implements Context
         Assert::same($this->report()->error, $message);
     }
 
-    private function add(string $path, string $name, string $start, ?string $file, string $contents = ''): void
-    {
+    /** @param array{int, float, float}|null $numbers elapsed seconds, distance and climbing in meters */
+    private function add(
+        string $path,
+        string $name,
+        string $start,
+        ?string $file,
+        string $contents = '',
+        string $type = 'Ride',
+        ?array $numbers = null,
+    ): void {
         [$rows, $files] = $this->exports[$path] ?? [[], []];
         $rows[] = new StravaExportRow(
             (string) (count($rows) + 1),
             Times::of($start),
             ActivityName::fromTrusted($name),
             Description::empty(),
-            'Ride',
+            $type,
             $file,
+            $numbers[0] ?? null,
+            $numbers[1] ?? null,
+            $numbers[2] ?? null,
         );
         if ($file !== null) {
             $files[$file] = $contents;

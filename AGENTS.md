@@ -28,8 +28,9 @@ project (`compose.test.yaml`: a PostgreSQL of their own, port 58432) apart from 
 - `src/Infrastructure/`: PostgreSQL (DBAL) and in-memory adapters, Flysystem files with a cache
   (`FilesChoice`: the hub's files service, or a local folder), Garmin's Personal API
   (`HttpGarmin`), Strava and Ride with GPS for renames (`StravaApi`, `RideWithGpsApi`, each a
-  title target and the owner's OAuth connection), the FIT reader, Strava export ZIPs, encrypted
-  secrets (`SecretBox`: the Garmin key, the tokens).
+  title target and the owner's OAuth connection), the activity file readers (FIT, GPX, TCX:
+  `FileReaderByFormat`), Strava export ZIPs, encrypted secrets (`SecretBox`: the Garmin key, the
+  tokens).
 - `src/Presentation/`: `Http/` (GraphQL, health, metrics), `Cli/` (console), `Worker/` (jobs,
   hourly schedule). They do not use each other.
 - `schema/admin.graphql`: the subgraph. `features/`: the business rules (Behat).
@@ -50,6 +51,6 @@ project (`compose.test.yaml`: a PostgreSQL of their own, port 58432) apart from 
   description (the description only when the hub's is not empty), keep nothing read there. The
   adapters are tested against made-up answers only, never the owner's accounts.
 - Every change others may care about is an event recorded in the change's transaction.
-- Real activity data never goes into git; test data is made up (tests/TestFit.php builds FIT
-  files).
+- Real activity data never goes into git; test data is made up (tests/TestFit.php, TestGpx.php
+  and TestTcx.php build the files).
 - Configuration comes from environment variables only; secrets never go into git.

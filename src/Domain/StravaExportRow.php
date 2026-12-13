@@ -18,6 +18,10 @@ final readonly class StravaExportRow
         public string $type,
         /** The file inside the export (`activities/123.fit.gz`); null when it has none. */
         public ?string $fileName,
+        /** The numbers Strava shows for it; null where the line has none. */
+        public ?int $elapsedSeconds,
+        public ?float $distanceMeters,
+        public ?float $elevationGainMeters,
     ) {
     }
 }

@@ -9,7 +9,10 @@ use DateInterval;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
+use DOMElement;
+use DOMNode;
 use Exception;
+use Generator;
 use JsonException;
 use PHPat\Selector\Selector;
 use PHPat\Selector\SelectorInterface;
@@ -19,6 +22,7 @@ use RuntimeException;
 use SensitiveParameter;
 use Throwable;
 use UnitEnum;
+use XMLReader;
 use ZipArchive;
 
 /**
@@ -70,6 +74,11 @@ final class Layers
                 Selector::inNamespace('Tkotosz\CloudEventsOutbox'),
                 Selector::inNamespace('PersonalHub\Sdk\Correlation'),
                 Selector::classname(ZipArchive::class),
+                // GPX and TCX files: streamed, each point expanded into a DOM element
+                Selector::classname(XMLReader::class),
+                Selector::classname(DOMElement::class),
+                Selector::classname(DOMNode::class),
+                Selector::classname(Generator::class),
                 // Safe's exceptions, caught and turned into what the interface promises
                 Selector::inNamespace('Safe\Exceptions'),
                 Selector::classname(JsonException::class),
