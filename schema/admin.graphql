@@ -150,7 +150,7 @@ type Mutation {
   renameActivity(input: RenameActivityInput!): ActivityPayload!
   "Starts a sync with Garmin now (it also runs every hour); the result shows in garminStatus."
   syncActivities: JobPayload!
-  "Starts importing a Strava export ZIP the owner uploaded to the hub's files (its path there): names for the activities the hub has, the ones it lacks from their FIT files."
+  "Starts importing a Strava export ZIP the owner uploaded to the hub's files (its path there): names for the activities the hub has, the ones it lacks from their FIT, GPX or TCX files."
   importStravaExport(path: String!): JobPayload!
   "Starts importing a Garmin account export ZIP the owner uploaded to the hub's files (its path there): the activities the hub does not have yet, with their FIT files; ones it has from Garmin are left alone, ones it has from a Strava export are linked to their Garmin id."
   importGarminExport(path: String!): JobPayload!

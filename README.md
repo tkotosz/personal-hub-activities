@@ -1,9 +1,9 @@
 # activities
 
 personal-hub's service for the owner's activities: synced from Garmin (Personal API key), kept
-with their original FIT files in the hub's files, named once anywhere (Garmin Connect, the admin
-app, Claude) and kept the same on Strava and Ride with GPS; a GraphQL subgraph with lists,
-totals and tracks.
+with their original files in the hub's files (FIT; GPX or TCX for some from a Strava export),
+named once anywhere (Garmin Connect, the admin app, Claude) and kept the same on Strava and Ride
+with GPS; a GraphQL subgraph with lists, totals and tracks.
 
 See `AGENTS.md` for how it is built and tested.
 
@@ -43,7 +43,7 @@ Settings, in `/opt/services/activities/.env` on the server:
 - Optional, added by hand for renames: `STRAVA_CLIENT_ID` / `STRAVA_CLIENT_SECRET` and
   `RIDEWITHGPS_CLIENT_ID` / `RIDEWITHGPS_CLIENT_SECRET` (see the sections below); then
   `docker compose up -d` in `/opt/services/activities`.
-- Before the first deploy the platform must run files (activities keeps its FIT files there).
+- Before the first deploy the platform must run files (activities keeps its activity files there).
 
 ## Connecting Garmin
 
@@ -72,9 +72,9 @@ two minutes are one activity) keep every activity once.
 ### Matching, and two one-time repairs
 
 An activity from an export is the same as one the hub has when it starts within two minutes of
-it; for a Strava export line, the start comes from its FIT file (Strava's "Activity Date" can be
-minutes off on long activities), and the sport is not compared (Strava and Garmin name sports
-differently). A name taken from a Strava export is owed to Ride with GPS only: Strava has it.
+it; for a Strava export line, the start comes from its file (FIT, GPX or TCX; Strava's "Activity
+Date" can be minutes off on long activities), and the sport is not compared (Strava and Garmin
+name sports differently). A name taken from a Strava export is owed to Ride with GPS only: Strava has it.
 
 Imports before 2026-12-13 matched on Strava's date and owed Strava too. Once, in
 `/opt/services/activities` (both are safe to repeat and print counts only):
