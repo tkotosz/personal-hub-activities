@@ -18,8 +18,9 @@ test: install ## Every test: PHPUnit (unit, ports, contract, end to end) and Beh
 lint: install ## PHPStan (level max, phpat layers) and PHP_CodeSniffer (PSR-12)
 	$(DEV) sh -c 'vendor/bin/phpstan analyse --no-progress --memory-limit=1G && vendor/bin/phpcs' < /dev/null
 
-check: test lint ## Everything CI runs, plus composer validate and audit
-	$(DEV) sh -c 'composer validate --strict && composer audit --locked' < /dev/null
+check: test lint ## Everything CI runs: composer validate and audit too
+	# Not --strict: an app pins exact versions on purpose, which --strict counts as a failure.
+	$(DEV) sh -c 'composer validate && composer audit --locked' < /dev/null
 
 down: ## Stop and remove the test database
 	$(TEST) down -v

@@ -1,0 +1,28 @@
+# Dependabot: pull requests when what activities uses gets new versions. An app pins exact
+# versions (composer.lock, image tags), so updates come grouped, weekly, and merge on their own
+# once CI passes (dependabot-auto-merge.yml).
+version: 2
+updates:
+  - package-ecosystem: composer
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      composer:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      docker:
+        patterns: ["*"]

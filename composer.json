@@ -36,7 +36,7 @@
         "thecodingmachine/safe": "^3.5",
         "tkotosz/cloudevents-outbox": "0.1.1",
         "tkotosz/graphql-federation": "0.1.1",
-        "tkotosz/personal-hub-flysystem": "0.1.0",
+        "tkotosz/personal-hub-flysystem": "^0.1",
         "tkotosz/personal-hub-sdk": "0.1.0",
         "webonyx/graphql-php": "^15.39"
     },
@@ -55,18 +55,6 @@
         "thecodingmachine/phpstan-safe-rule": "^1.5",
         "webmozart/assert": "^2.0"
     },
-    "repositories": [
-        {
-            "type": "path",
-            "url": "/packages/personal-hub-flysystem",
-            "options": {
-                "symlink": false,
-                "versions": {
-                    "tkotosz/personal-hub-flysystem": "0.1.0"
-                }
-            }
-        }
-    ],
     "config": {
         "allow-plugins": {
             "dealerdirect/phpcodesniffer-composer-installer": false,
@@ -109,7 +97,6 @@
         },
         "runtime": {
             "disable_dotenv": true
-        },
-        "temporary-path-repository": "tkotosz/personal-hub-flysystem is not on Packagist yet: it comes from ../personal-hub-flysystem, mounted at /packages/personal-hub-flysystem (compose.test.yaml) or copied there in the image (Dockerfile, build context `flysystem`). Remove `repositories` once it is released."
+        }
     }
 }
