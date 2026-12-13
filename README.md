@@ -20,8 +20,30 @@ original files go to a local folder instead.
 GitHub Actions runs `make check`'s steps on every pull request and push to `main` (`ci.yml`), and
 publishes `tkotosz/personal-hub-activities:<commit>` (and `:latest`) to Docker Hub on every push
 to `main` (`image.yml`; the repository secret `DOCKERHUB_TOKEN`, a Docker Hub token with Read &
-Write). Dependabot's grouped updates merge on their own once CI passes. A deploy script that
-takes the image of the deployed commit (as hello's `bin/deploy`) is still to come.
+Write). Dependabot's grouped updates merge on their own once CI passes.
+
+
+## Deploying
+
+`make deploy` deploys the latest commit on GitHub's `main` to the server, as hello does: it waits
+for that commit's image on Docker Hub (and starts the image build when the commit has none, as
+after a Dependabot auto-merge, which starts no workflow), creates the service's database, broker
+user and service token on the first deploy (`bin/add-service`), copies `compose.yaml` to
+`/opt/services/activities/`, starts it on the platform's network and composes the gateways' schemas.
+It reads the server's address and the deploy key from personal-hub's `.env.production`
+(`PLATFORM_DIR`, default `../personal-hub`) and needs `gh` logged in. `DRY_RUN=1 bin/deploy`
+prints what would run on the server instead.
+
+Settings, in `/opt/services/activities/.env` on the server:
+
+- `APP_SECRET` (written by the first deploy; it also encrypts the Garmin key and the Strava
+  and Ride with GPS tokens, so changing it means entering the key and connecting them again),
+  `FILES_URL=http://files:8080` (written by the first deploy), and `DATABASE_URL`,
+  `MESSAGE_BROKER_URL`, `SERVICE_TOKEN` (written by the platform's `bin/add-service`).
+- Optional, added by hand for renames: `STRAVA_CLIENT_ID` / `STRAVA_CLIENT_SECRET` and
+  `RIDEWITHGPS_CLIENT_ID` / `RIDEWITHGPS_CLIENT_SECRET` (see the sections below); then
+  `docker compose up -d` in `/opt/services/activities`.
+- Before the first deploy the platform must run files (activities keeps its FIT files there).
 
 ## Connecting Garmin
 
