@@ -24,6 +24,15 @@ final class GarminContext implements Context
         $this->garmin->has(TestActivity::listed($garminId, Times::of($start)->format('c'), $name));
     }
 
+    #[Given('Garmin has :count activities')]
+    public function garminHasMany(int $count): void
+    {
+        for ($i = 1; $i <= $count; $i++) {
+            $start = Times::of('2026-01-01 08:00')->modify(sprintf('+%d days', $i))->format('c');
+            $this->garmin->has(TestActivity::listed((string) (1000 + $i), $start, 'Activity ' . $i));
+        }
+    }
+
     #[Given('Garmin has a manual activity :garminId :name started :start')]
     public function garminHasManual(string $garminId, string $name, string $start): void
     {

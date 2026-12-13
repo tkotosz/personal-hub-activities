@@ -39,6 +39,7 @@ services:
     App\Domain\Garmin: '@App\Infrastructure\HttpGarmin'
     App\Domain\ActivityFileReader: '@App\Infrastructure\FitFileReader'
     App\Domain\StravaExports: '@App\Infrastructure\ZipStravaExports'
+    App\Domain\GarminExports: '@App\Infrastructure\ZipGarminExports'
     App\Domain\ActivityFiles: '@App\Infrastructure\CachedActivityFiles'
     App\Application\ListActivities\ReadModel\ActivityViews: '@App\Infrastructure\DbalActivityViews'
     App\Application\ActivityTotals\ReadModel\Totals: '@App\Infrastructure\DbalTotals'
@@ -78,6 +79,8 @@ services:
             $files: '@App\Infrastructure\FlysystemActivityFiles'
             $cache: '@activities.cache'
     App\Infrastructure\ZipStravaExports:
+        arguments: ['@activities.files']
+    App\Infrastructure\ZipGarminExports:
         arguments: ['@activities.files']
 
     # --- Title targets (Strava, Ride with GPS): names and descriptions are kept the same there.
@@ -162,6 +165,7 @@ when@memory:
         App\Tests\Fakes\FakeGarmin: ~
         App\Tests\Fakes\FrozenClock: ~
         App\Tests\Fakes\FakeStravaExports: ~
+        App\Tests\Fakes\FakeGarminExports: ~
         App\Tests\Fakes\StravaTarget:
             tags: [activities.title_target, activities.title_target_account]
         App\Tests\Fakes\RideWithGpsTarget:
@@ -186,6 +190,7 @@ when@memory:
         App\Domain\Garmin: '@App\Tests\Fakes\FakeGarmin'
         App\Domain\ActivityFiles: '@App\Infrastructure\FlysystemActivityFiles'
         App\Domain\StravaExports: '@App\Tests\Fakes\FakeStravaExports'
+        App\Domain\GarminExports: '@App\Tests\Fakes\FakeGarminExports'
         App\Infrastructure\Settings: '@App\Infrastructure\InMemorySettings'
         App\Application\ListActivities\ReadModel\ActivityViews: '@App\Infrastructure\InMemoryActivityViews'
         App\Application\ActivityTotals\ReadModel\Totals: '@App\Infrastructure\InMemoryTotals'

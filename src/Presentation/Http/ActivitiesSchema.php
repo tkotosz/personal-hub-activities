@@ -11,6 +11,7 @@ use App\Application\ConnectTitleTarget\ConnectTitleTarget;
 use App\Application\DisconnectTitleTarget\DisconnectTitleTarget;
 use App\Application\GetTrack\Error\NoTrack;
 use App\Application\GetTrack\GetTrack;
+use App\Application\Jobs\GarminImportRequested;
 use App\Application\Jobs\ImportRequested;
 use App\Application\Jobs\SyncRequested;
 use App\Application\ListActivities\ListActivities;
@@ -83,6 +84,7 @@ final readonly class ActivitiesSchema
             'Mutation.renameActivity' => $this->renameActivity(...),
             'Mutation.syncActivities' => fn (): array => $this->start(new SyncRequested()),
             'Mutation.importStravaExport' => $this->importStravaExport(...),
+            'Mutation.importGarminExport' => $this->importGarminExport(...),
             'Mutation.setGarminKey' => $this->setGarminKey(...),
             'Mutation.connectTitleTarget' => $this->connectTitleTarget(...),
             'Mutation.disconnectTitleTarget' => $this->disconnectTitleTarget(...),
@@ -133,6 +135,15 @@ final readonly class ActivitiesSchema
     private function importStravaExport(mixed $root, array $args): array
     {
         return $this->start(new ImportRequested(self::string($args, 'path')));
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function importGarminExport(mixed $root, array $args): array
+    {
+        return $this->start(new GarminImportRequested(self::string($args, 'path')));
     }
 
     /**

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Presentation\Worker;
 
+use App\Application\ImportGarminExport\ImportGarminExport;
 use App\Application\ImportStravaExport\ImportStravaExport;
+use App\Application\Jobs\GarminImportRequested;
 use App\Application\Jobs\ImportRequested;
 use App\Application\Jobs\PushTitlesRequested;
 use App\Application\Jobs\SyncRequested;
@@ -13,14 +15,21 @@ use App\Application\SyncActivities\SyncActivities;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Messenger\Stamp\DelayStamp;
 
 /** The worker's way in: jobs from the `jobs` queue and the schedule run the use cases. */
 final readonly class Jobs
 {
+    /** How long the worker waits before the next batch of a catch-up (and handles events meanwhile). */
+    public const int CATCH_UP_PAUSE_MILLISECONDS = 5000;
+
     public function __construct(
         private SyncActivities $sync,
         private PushTitles $push,
         private ImportStravaExport $import,
+        private ImportGarminExport $garminImport,
+        private MessageBusInterface $bus,
         private ClockInterface $clock,
         private LoggerInterface $logger,
     ) {
@@ -33,9 +42,14 @@ final readonly class Jobs
         $this->logger->info('Garmin sync finished.', [
             'added' => $report->added,
             'renamed' => $report->renamed,
+            'linked' => $report->linked,
             'leftForLater' => $report->leftForLater,
             'error' => $report->error,
         ]);
+        if ($report->catchUp()) {
+            // a history is coming in: the next batch after a short pause, not at the next hourly run
+            $this->bus->dispatch(new SyncRequested(), [new DelayStamp(self::CATCH_UP_PAUSE_MILLISECONDS)]);
+        }
     }
 
     #[AsMessageHandler]
@@ -52,5 +66,12 @@ final readonly class Jobs
     {
         $report = $this->import->run($job->path);
         $this->logger->info('Strava export imported.', ['path' => $job->path] + (array) $report);
+    }
+
+    #[AsMessageHandler]
+    public function importGarmin(GarminImportRequested $job): void
+    {
+        $report = $this->garminImport->run($job->path);
+        $this->logger->info('Garmin export imported.', ['path' => $job->path] + (array) $report);
     }
 }

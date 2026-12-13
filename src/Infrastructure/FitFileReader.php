@@ -34,7 +34,10 @@ final class FitFileReader implements ActivityFileReader
 {
     /** Seconds between 1970-01-01 and FIT's epoch, 1989-12-31T00:00:00Z. */
     private const int FIT_EPOCH = 631065600;
+    private const int MESSAGE_FILE_ID = 0;
     private const int MESSAGE_SESSION = 18;
+    /** `file_id.type`: an activity (others: settings, monitoring, …). */
+    private const int FILE_TYPE_ACTIVITY = 4;
     private const int MESSAGE_RECORD = 20;
     private const int FIELD_TIMESTAMP = 253;
     private const float SEMICIRCLE_DEGREES = 180 / 2147483648;
@@ -120,6 +123,36 @@ final class FitFileReader implements ActivityFileReader
             is_int($session[22] ?? null) ? (float) $session[22] : null,
             new Track($points),
         );
+    }
+
+    public function startOf(string $contents): ?DateTimeImmutable
+    {
+        $contents = self::gunzipped($contents);
+        if (strlen($contents) < 12 || substr($contents, 8, 4) !== '.FIT') {
+            throw new UnreadableFile('Not a FIT file.');
+        }
+        // `file_id` is the first data message: its type says what the file is, its time_created
+        // when the recording started
+        $definitions = [];
+        $offset = ord($contents[0]);
+        for ($message = 0; $message < 8 && $offset < strlen($contents); $message++) {
+            $header = ord($contents[$offset++]);
+            if (($header & 0x80) === 0 && ($header & 0x40) !== 0) {
+                [$definitions[$header & 0x0F], $offset] = self::definition($contents, $offset, ($header & 0x20) !== 0);
+                continue;
+            }
+            $definition = $definitions[$header & (($header & 0x80) !== 0 ? 0x03 : 0x0F)] ?? null;
+            [$values, $offset] = self::data($contents, $offset, $definition);
+            if ($definition === null || $definition['global'] !== self::MESSAGE_FILE_ID) {
+                return null;
+            }
+
+            return ($values[0] ?? null) === self::FILE_TYPE_ACTIVITY && is_int($values[4] ?? null)
+                ? self::time($values[4])
+                : null;
+        }
+
+        return null;
     }
 
     /**

@@ -56,3 +56,8 @@ mutation ActivitiesImportStravaExport($path: String!)
 @mcpTool(name: "activities_import_strava_export", description: "Starts importing a Strava account export ZIP the owner uploaded to the hub's files (its path there, e.g. activities/imports/export.zip): names for the activities the hub has, and the activities it lacks. The ZIP cannot come through the chat: the owner uploads it at {ADMIN_URL}/browse?upload=1&folder=activities first (files_list finds its path).") {
   importStravaExport(path: $path) { started userErrors { path code message } }
 }
+
+mutation ActivitiesImportGarminExport($path: String!)
+@mcpTool(name: "activities_import_garmin_export", description: "Starts importing a Garmin account export ZIP the owner uploaded to the hub's files (its path there): the activities the hub does not have yet, with their FIT files (Garmin's history at once, instead of the sync's batches). Best before importing a Strava export. The ZIP cannot come through the chat: the owner uploads it at {ADMIN_URL}/browse?upload=1&folder=activities first (files_list finds its path).") {
+  importGarminExport(path: $path) { started userErrors { path code message } }
+}

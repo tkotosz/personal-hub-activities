@@ -38,6 +38,20 @@ final class SyncActivitiesContext implements Context
         Assert::same($this->lastResult->value->error, $reason);
     }
 
+    #[Then('the sync carries on with the rest shortly')]
+    public function carriesOn(): void
+    {
+        Assert::isInstanceOf($this->lastResult->value, SyncReport::class);
+        Assert::true($this->lastResult->value->catchUp());
+    }
+
+    #[Then('the sync waits for the next hourly run')]
+    public function waits(): void
+    {
+        Assert::isInstanceOf($this->lastResult->value, SyncReport::class);
+        Assert::false($this->lastResult->value->catchUp());
+    }
+
     #[Then('the last sync is reported as stopped with :reason')]
     public function reportedAs(string $reason, SyncStatus $status): void
     {

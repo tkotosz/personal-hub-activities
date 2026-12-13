@@ -66,6 +66,29 @@ final class FitFileReaderTest extends TestCase
         self::assertSame('walking', new FitFileReader()->read(gzencode($fit))->sport?->asString());
     }
 
+    public function testTheStartOfAnActivityFileComesFromItsFileId(): void
+    {
+        $fit = TestFit::of(2, '2026-11-20T06:42:13Z', 60, 100.0, 0, [['time' => '2026-11-20T06:42:13Z']]);
+        $reader = new FitFileReader();
+
+        self::assertSame(
+            '2026-11-20T06:42:10+00:00',
+            $reader->startOf(TestFit::withFileId($fit, '2026-11-20T06:42:10Z'))?->format('c'),
+        );
+        self::assertSame(
+            '2026-11-20T06:42:10+00:00',
+            $reader->startOf(gzencode(TestFit::withFileId($fit, '2026-11-20T06:42:10Z')))?->format('c'),
+            'a gzipped file too',
+        );
+        self::assertNull($reader->startOf(TestFit::withFileId($fit, '2026-11-20T06:42:10Z', 32)), 'a monitoring file');
+        self::assertNull($reader->startOf($fit), 'no file_id first: not a file a device wrote');
+        self::assertCount(
+            1,
+            $reader->read(TestFit::withFileId($fit, '2026-11-20T06:42:10Z'))->track->points,
+            'the full read skips the file_id message',
+        );
+    }
+
     public function testRefusesWhatIsNotAFitFile(): void
     {
         $this->expectException(UnreadableFile::class);

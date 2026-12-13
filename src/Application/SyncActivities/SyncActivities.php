@@ -28,8 +28,12 @@ use DateTimeZone;
  * becomes the hub's (and is pushed to the title targets).
  *
  * Garmin lists newest first. Every run reads the whole list (a few calls) and downloads at most
- * `$downloadLimit` new files, so the first run's history comes in over a few runs. Names are read
+ * `$downloadLimit` new files; when more are left, the worker runs it again shortly after
+ * (SyncReport::catchUp()), so a history comes in within minutes, in batches. Names are read
  * again for the last `RENAME_WINDOW_DAYS` days only: older ones are not renamed in Garmin any more.
+ *
+ * An activity the hub has from elsewhere (a Strava export), at the same start, is linked to its
+ * Garmin id instead of coming in twice.
  */
 final readonly class SyncActivities
 {
@@ -52,7 +56,7 @@ final readonly class SyncActivities
 
     public function run(DateTimeImmutable $now): SyncReport
     {
-        $added = $renamed = $leftForLater = 0;
+        $added = $renamed = $linked = $leftForLater = 0;
         $renameFrom = $now->sub(new DateInterval('P' . self::RENAME_WINDOW_DAYS . 'D'));
         try {
             foreach ($this->garmin->activities() as $listed) {
@@ -61,6 +65,13 @@ final readonly class SyncActivities
                     if ($listed->startedAt >= $renameFrom && $this->takeNames($known, $listed)) {
                         $renamed++;
                     }
+                    continue;
+                }
+                $near = $this->activities->startedNear($listed->startedAt, Activity::SAME_START_SECONDS);
+                if ($near !== null && $near->garminId === null) {
+                    // the hub has it from elsewhere (a Strava export): the same activity, not a new one
+                    $this->link($near, $listed);
+                    $linked++;
                     continue;
                 }
                 if ($added >= $this->downloadLimit) {
@@ -73,11 +84,17 @@ final readonly class SyncActivities
         } catch (GarminUnavailable $e) {
             $this->status->record($now, $added, $renamed, $e->getMessage());
 
-            return new SyncReport($added, $renamed, $leftForLater, $e->getMessage());
+            return new SyncReport($added, $renamed, $linked, $leftForLater, $e->getMessage());
         }
         $this->status->record($now, $added, $renamed, null);
 
-        return new SyncReport($added, $renamed, $leftForLater, null);
+        return new SyncReport($added, $renamed, $linked, $leftForLater, null);
+    }
+
+    private function link(Activity $near, GarminActivity $listed): void
+    {
+        $linked = $near->linkedToGarmin($listed->id, $listed->name, $listed->description);
+        $this->transaction->run(fn () => $this->activities->update($linked));
     }
 
     private function takeNames(Activity $known, GarminActivity $listed): bool

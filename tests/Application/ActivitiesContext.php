@@ -96,6 +96,17 @@ final class ActivitiesContext implements Context
         Assert::false(str_starts_with($stored, "\x1f\x8b"), 'stored unpacked, not gzip');
     }
 
+    #[Then('the activity named :name is known to Garmin as :garminId')]
+    public function knownToGarmin(string $name, string $garminId): void
+    {
+        $found = array_values(array_filter(
+            $this->activities->all(),
+            static fn (Activity $a): bool => $a->name->asString() === $name,
+        ));
+        Assert::count($found, 1);
+        Assert::same($found[0]->garminId?->asString(), $garminId);
+    }
+
     #[Then('the hub announced :type')]
     public function announced(string $type): void
     {
