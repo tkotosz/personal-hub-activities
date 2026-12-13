@@ -7,13 +7,15 @@ namespace App\Application\PushTitles;
 use App\Application\PushTitles\Data\PushReport;
 use App\Application\TitleTargets;
 use App\Domain\Activities;
+use App\Domain\ExternalIds;
 use App\Domain\PushOutcome;
 use App\Domain\TitlePushes;
 use DateInterval;
 use DateTimeImmutable;
 
 /**
- * Sends the names and descriptions owed to the title targets. A push that could not go out (the
+ * Sends the names and descriptions owed to the title targets, to the copy whose id the hub knows,
+ * and keeps the id a target gives back (ExternalIds). A push that could not go out (the
  * target's copy is not there yet, or the target failed) is tried again later, waiting longer each
  * time: 15 minutes, then doubling, at most 6 hours apart.
  */
@@ -25,6 +27,7 @@ final readonly class PushTitles
         private TitlePushes $pushes,
         private Activities $activities,
         private TitleTargets $targets,
+        private ExternalIds $externalIds,
     ) {
     }
 
@@ -39,7 +42,12 @@ final readonly class PushTitles
                 $this->pushes->done($due->activity, $due->target);
                 continue;
             }
-            $outcome = $target->push($activity);
+            $result = $target->push($activity, $this->externalIds->of($activity->id)[$target->name()] ?? null);
+            if ($result->externalId !== null) {
+                // The target's copy, so the next rename goes straight to it, and the hub can link it.
+                $this->externalIds->remember($activity->id, $target->name(), $result->externalId);
+            }
+            $outcome = $result->outcome;
             match ($outcome) {
                 PushOutcome::Pushed => $this->pushes->done($due->activity, $due->target),
                 PushOutcome::NotThereYet, PushOutcome::Failed, PushOutcome::NotConnected => $this->pushes->retryAfter(

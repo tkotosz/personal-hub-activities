@@ -88,6 +88,20 @@ The first merges the activities an export added a second time into their Garmin 
 twin takes the export's name while it still has Garmin's; the duplicate and its file go); the
 second drops the Strava pushes owed for names that came from that export.
 
+## Links to Garmin Connect, Strava and Ride with GPS
+
+Every activity carries `links { garmin strava ridewithgps }` (GraphQL, and Claude's
+`activities_get` / `activities_list`): Garmin's from the sync; Strava's activity id from the
+owner's Strava export and from the copy found when a name is sent; Ride with GPS's trip id from
+the trip found when a name is sent. A known id is renamed directly (no search). For an export
+imported before the hub kept these ids:
+
+```sh
+docker compose exec activities bin/console activities:backfill-strava-ids activities/<export>.zip
+```
+
+It changes nothing but the ids, prints counts only, and can be run again.
+
 ## Connecting Strava (renames)
 
 Strava allows one API app per account, and the owner's account has one: the Wornways app. Its

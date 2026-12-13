@@ -6,6 +6,7 @@ namespace App\Infrastructure;
 
 use App\Application\ListActivities\ReadModel\ActivityView;
 use App\Domain\Activity;
+use App\Domain\ExternalIds;
 
 /** An activity as the read model shows it, for both read model adapters. */
 final class Views
@@ -14,7 +15,8 @@ final class Views
     {
     }
 
-    public static function of(Activity $a): ActivityView
+    /** @param array<string, string> $externalIds target name => id there */
+    public static function of(Activity $a, array $externalIds = []): ActivityView
     {
         return new ActivityView(
             $a->id->asString(),
@@ -28,6 +30,8 @@ final class Views
             $a->name->asString(),
             $a->description->asString(),
             $a->filePath,
+            $externalIds[ExternalIds::STRAVA] ?? null,
+            $externalIds[ExternalIds::RIDEWITHGPS] ?? null,
         );
     }
 }

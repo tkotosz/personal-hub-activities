@@ -6,6 +6,7 @@ namespace App\Tests\Fakes;
 
 use App\Domain\Activity;
 use App\Domain\PushOutcome;
+use App\Domain\PushResult;
 use App\Domain\TitleTarget;
 use App\Domain\TitleTargetAccount;
 
@@ -15,6 +16,10 @@ final class StravaTarget implements TitleTarget, TitleTargetAccount
     public PushOutcome $answer = PushOutcome::Pushed;
     /** @var array<string, string> activity id => the name pushed */
     public array $names = [];
+    /** @var array<string, string> activity id => the target's id of its copy, as the target finds it */
+    public array $copies = [];
+    /** @var array<string, ?string> activity id => the id the hub gave with the push */
+    public array $knownIds = [];
     public bool $connected = true;
     /** @var list<string> the codes it was connected with */
     public array $codes = [];
@@ -24,13 +29,20 @@ final class StravaTarget implements TitleTarget, TitleTargetAccount
         return 'strava';
     }
 
-    public function push(Activity $activity): PushOutcome
+    public function push(Activity $activity, ?string $knownId = null): PushResult
     {
-        if ($this->answer === PushOutcome::Pushed) {
-            $this->names[$activity->id->asString()] = $activity->name->asString();
+        $this->knownIds[$activity->id->asString()] = $knownId;
+        if ($this->answer !== PushOutcome::Pushed) {
+            return new PushResult($this->answer);
         }
+        $this->names[$activity->id->asString()] = $activity->name->asString();
 
-        return $this->answer;
+        return new PushResult(
+            PushOutcome::Pushed,
+            $knownId
+                ?? $this->copies[$activity->id->asString()]
+                ?? 'strava-' . substr($activity->id->asString(), -6),
+        );
     }
 
     public function configured(): bool

@@ -371,6 +371,14 @@ final readonly class ActivitiesSchema
             'name' => $v->name,
             'description' => $v->description,
             'filePath' => $v->filePath,
+            'links' => [
+                'garmin' => $v->garminId === null ? null
+                    : 'https://connect.garmin.com/modern/activity/' . rawurlencode($v->garminId),
+                'strava' => $v->stravaId === null ? null
+                    : 'https://www.strava.com/activities/' . rawurlencode($v->stravaId),
+                'ridewithgps' => $v->rideWithGpsId === null ? null
+                    : 'https://ridewithgps.com/trips/' . rawurlencode($v->rideWithGpsId),
+            ],
         ];
     }
 

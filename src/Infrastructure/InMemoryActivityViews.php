@@ -13,8 +13,10 @@ use App\Domain\Activity;
 /** The read model from the in-memory store, as DbalActivityViews from the tables. */
 final readonly class InMemoryActivityViews implements ActivityViews
 {
-    public function __construct(private InMemoryActivities $activities)
-    {
+    public function __construct(
+        private InMemoryActivities $activities,
+        private InMemoryExternalIds $externalIds,
+    ) {
     }
 
     public function page(ActivityFilter $filter, int $first, ?string $afterId): ActivityPage
@@ -29,7 +31,7 @@ final readonly class InMemoryActivityViews implements ActivityViews
         ));
 
         return new ActivityPage(
-            array_map(Views::of(...), array_slice($after, 0, $first)),
+            array_map($this->view(...), array_slice($after, 0, $first)),
             count($after) > $first,
             count($matching),
         );
@@ -39,10 +41,15 @@ final readonly class InMemoryActivityViews implements ActivityViews
     {
         foreach ($this->activities->all() as $activity) {
             if ($activity->id->asString() === strtolower($id)) {
-                return Views::of($activity);
+                return $this->view($activity);
             }
         }
 
         return null;
+    }
+
+    private function view(Activity $activity): ActivityView
+    {
+        return Views::of($activity, $this->externalIds->of($activity->id));
     }
 }

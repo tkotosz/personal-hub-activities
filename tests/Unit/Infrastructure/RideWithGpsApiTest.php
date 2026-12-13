@@ -53,14 +53,27 @@ final class RideWithGpsApiTest extends TestCase
             return new MockResponse('{"trip": {}}');
         });
 
-        $outcome = $api->push(TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'Lake loop', description: 'Windy'));
+        $result = $api->push(TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'Lake loop', description: 'Windy'));
 
-        self::assertSame(PushOutcome::Pushed, $outcome);
+        self::assertSame(PushOutcome::Pushed, $result->outcome);
+        self::assertSame('32', $result->externalId);
         self::assertSame([
             'GET /api/v1/trips.json page=1&page_size=200',
             'PUT /api/v1/trips/32.json ',
         ], $this->requests);
         self::assertSame(['trip' => ['name' => 'Lake loop', 'description' => 'Windy']], $sent);
+    }
+
+    public function testRenamesAKnownTripWithoutSearchingAndGivesItsIdBack(): void
+    {
+        $this->connected();
+        $api = $this->api(static fn (): MockResponse => new MockResponse('{"trip": {}}'));
+
+        $result = $api->push(self::ride('R'), '77');
+
+        self::assertSame(PushOutcome::Pushed, $result->outcome);
+        self::assertSame('77', $result->externalId);
+        self::assertSame(['PUT /api/v1/trips/77.json '], $this->requests);
     }
 
     public function testReadsOnUntilAPageIsAllOlderThanADay(): void
@@ -76,7 +89,7 @@ final class RideWithGpsApiTest extends TestCase
             return new MockResponse(json_encode(['trips' => str_contains($url, 'page=1&') ? $recent : $old]));
         });
 
-        self::assertSame(PushOutcome::NotThereYet, $api->push(self::ride('R')));
+        self::assertSame(PushOutcome::NotThereYet, $api->push(self::ride('R'))->outcome);
         self::assertSame([
             'GET /api/v1/trips.json page=1&page_size=200',
             'GET /api/v1/trips.json page=2&page_size=200',
@@ -87,7 +100,7 @@ final class RideWithGpsApiTest extends TestCase
     {
         $api = $this->api(static fn (): MockResponse => self::fail('no request'));
 
-        self::assertSame(PushOutcome::NotConnected, $api->push(self::ride('R')));
+        self::assertSame(PushOutcome::NotConnected, $api->push(self::ride('R'))->outcome);
     }
 
     public function testARevokedTokenMeansNotConnected(): void
@@ -97,7 +110,7 @@ final class RideWithGpsApiTest extends TestCase
             ? new MockResponse(json_encode(['trips' => [self::trip(1, '2026-12-01T08:00:00Z')]]))
             : new MockResponse('', ['http_code' => 401]));
 
-        self::assertSame(PushOutcome::NotConnected, $api->push(self::ride('R')));
+        self::assertSame(PushOutcome::NotConnected, $api->push(self::ride('R'))->outcome);
     }
 
     public function testConnectingExchangesTheCodeWithTheRedirectAddress(): void

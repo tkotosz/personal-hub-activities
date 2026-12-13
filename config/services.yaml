@@ -32,6 +32,7 @@ services:
     # --- The domain's interfaces and their adapters
     App\Domain\Activities: '@App\Infrastructure\DbalActivities'
     App\Domain\TitlePushes: '@App\Infrastructure\DbalTitlePushes'
+    App\Domain\ExternalIds: '@App\Infrastructure\DbalExternalIds'
     App\Domain\Events: '@App\Infrastructure\OutboxEvents'
     App\Domain\Transaction: '@App\Infrastructure\DbalTransaction'
     App\Domain\SyncStatus: '@App\Infrastructure\SettingsSyncStatus'
@@ -162,6 +163,7 @@ when@memory:
             public: true
         App\Infrastructure\InMemoryActivities: ~
         App\Infrastructure\InMemoryTitlePushes: ~
+        App\Infrastructure\InMemoryExternalIds: ~
         App\Infrastructure\InMemoryEvents: ~
         App\Infrastructure\InMemorySettings: ~
         App\Infrastructure\ImmediateTransaction: ~
@@ -190,6 +192,7 @@ when@memory:
             arguments: ['@activities.memory_files']
         App\Domain\Activities: '@App\Infrastructure\InMemoryActivities'
         App\Domain\TitlePushes: '@App\Infrastructure\InMemoryTitlePushes'
+        App\Domain\ExternalIds: '@App\Infrastructure\InMemoryExternalIds'
         App\Domain\Events: '@App\Infrastructure\InMemoryEvents'
         App\Domain\Transaction: '@App\Infrastructure\ImmediateTransaction'
         App\Domain\Garmin: '@App\Tests\Fakes\FakeGarmin'

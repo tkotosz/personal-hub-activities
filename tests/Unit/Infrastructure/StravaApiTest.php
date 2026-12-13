@@ -58,7 +58,7 @@ final class StravaApiTest extends TestCase
         });
         $activity = TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'Gravel to the lake', description: 'Windy');
 
-        self::assertSame(PushOutcome::Pushed, $strava->push($activity));
+        self::assertSame(PushOutcome::Pushed, $strava->push($activity)->outcome);
         $start = 1796112000;
         self::assertSame([
             'GET /api/v3/athlete/activities after=' . ($start - 120) . '&before=' . ($start + 120) . '&per_page=10',
@@ -83,7 +83,7 @@ final class StravaApiTest extends TestCase
             return new MockResponse('{}');
         });
 
-        $strava->push(self::ride('Ride'));
+        $strava->push(self::ride('Ride'))->outcome;
 
         self::assertSame(['name' => 'Ride'], $sent);
     }
@@ -97,7 +97,7 @@ final class StravaApiTest extends TestCase
 
         self::assertSame(
             PushOutcome::NotThereYet,
-            $strava->push(self::ride('Ride')),
+            $strava->push(self::ride('Ride'))->outcome,
         );
     }
 
@@ -124,7 +124,7 @@ final class StravaApiTest extends TestCase
                 : '{}');
         });
 
-        self::assertSame(PushOutcome::Pushed, $strava->push(self::ride('Ride')));
+        self::assertSame(PushOutcome::Pushed, $strava->push(self::ride('Ride'))->outcome);
         self::assertSame(
             ['access' => 'access-2', 'refresh' => 'refresh-2', 'expiresAt' => self::NOW + 21600],
             $this->tokens()->get(),
@@ -136,7 +136,7 @@ final class StravaApiTest extends TestCase
         $this->connectedWith(expiresAt: self::NOW - 10);
         $strava = $this->strava(static fn (): MockResponse => new MockResponse('{}', ['http_code' => 400]));
 
-        self::assertSame(PushOutcome::NotConnected, $strava->push(self::ride('R')));
+        self::assertSame(PushOutcome::NotConnected, $strava->push(self::ride('R'))->outcome);
     }
 
     public function testWithoutAConnectionNothingIsSent(): void
@@ -144,7 +144,48 @@ final class StravaApiTest extends TestCase
         $strava = $this->strava(static fn (): MockResponse => self::fail('no request'));
 
         self::assertFalse($strava->connected());
-        self::assertSame(PushOutcome::NotConnected, $strava->push(self::ride('R')));
+        self::assertSame(PushOutcome::NotConnected, $strava->push(self::ride('R'))->outcome);
+    }
+
+    public function testGivesBackTheIdOfTheCopyItFound(): void
+    {
+        $this->connectedWith(expiresAt: self::NOW + 3600);
+        $strava = $this->strava(static fn (string $method): MockResponse => $method === 'GET'
+            ? new MockResponse(json_encode([['id' => 222, 'start_date' => '2026-12-01T08:00:04Z']]))
+            : new MockResponse('{}'));
+
+        $result = $strava->push(TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'Ride'));
+
+        self::assertSame(PushOutcome::Pushed, $result->outcome);
+        self::assertSame('222', $result->externalId);
+    }
+
+    public function testRenamesAKnownCopyWithoutSearching(): void
+    {
+        $this->connectedWith(expiresAt: self::NOW + 3600);
+        $strava = $this->strava(static fn (): MockResponse => new MockResponse('{}'));
+
+        $result = $strava->push(self::ride('Ride'), '987');
+
+        self::assertSame(PushOutcome::Pushed, $result->outcome);
+        self::assertSame('987', $result->externalId);
+        self::assertSame(['PUT /api/v3/activities/987 '], $this->requests);
+    }
+
+    public function testSearchesAgainWhenTheKnownCopyIsGone(): void
+    {
+        $this->connectedWith(expiresAt: self::NOW + 3600);
+        $strava = $this->strava(static fn (string $method, string $url): MockResponse => match (true) {
+            str_ends_with($url, '/activities/987') => new MockResponse('{}', ['http_code' => 404]),
+            $method === 'GET' => new MockResponse(json_encode([['id' => 333, 'start_date' => '2026-12-01T08:00:00Z']])),
+            default => new MockResponse('{}'),
+        });
+
+        $result = $strava->push(TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'Ride'), '987');
+
+        self::assertSame(PushOutcome::Pushed, $result->outcome);
+        self::assertSame('333', $result->externalId);
+        self::assertCount(3, $this->requests);
     }
 
     public function testAFailingStravaIsTriedAgainLater(): void
@@ -152,7 +193,7 @@ final class StravaApiTest extends TestCase
         $this->connectedWith(expiresAt: self::NOW + 3600);
         $strava = $this->strava(static fn (): MockResponse => new MockResponse('', ['http_code' => 503]));
 
-        self::assertSame(PushOutcome::Failed, $strava->push(self::ride('R')));
+        self::assertSame(PushOutcome::Failed, $strava->push(self::ride('R'))->outcome);
     }
 
     public function testWithoutItsApiClientItIsNotConfigured(): void
