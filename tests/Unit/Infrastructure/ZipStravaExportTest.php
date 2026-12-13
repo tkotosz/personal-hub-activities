@@ -16,11 +16,13 @@ final class ZipStravaExportTest extends TestCase
 {
     public function testReadsTheRowsAndTheFilesTheyName(): void
     {
+        // as Strava's: "Distance" in kilometers first, then in meters
         $csv = 'Activity ID,Activity Date,Activity Name,Activity Type,Activity Description,'
-            . "Elapsed Time,Filename,Elapsed Time\n"
-            . "111,\"Nov 20, 2023, 6:42:13 AM\",Morning loop,Ride,\"Windy, cold\",3600,activities/111.fit.gz,3601\n"
-            . "222,\"Dec 1, 2023, 5:05:00 PM\",Evening run,Run,,1800,,1800\n"
-            . "333,not a date,Broken,Ride,,1,,1\n";
+            . "Elapsed Time,Distance,Filename,Elapsed Time,Distance,Elevation Gain\n"
+            . "111,\"Nov 20, 2023, 6:42:13 AM\",Morning loop,Ride,\"Windy, cold\",3600,34.62,activities/111.fit.gz,"
+            . "3601.0,34618.4,120.5\n"
+            . "222,\"Dec 1, 2023, 5:05:00 PM\",Evening run,Run,,1800,,,1800.0,,\n"
+            . "333,not a date,Broken,Ride,,1,,,1,,\n";
         $files = new Filesystem(new InMemoryFilesystemAdapter());
         $files->write('uploads/export.zip', TestZip::of(['activities.csv' => $csv, 'activities/111.fit.gz' => 'GZ']));
 
@@ -33,6 +35,11 @@ final class ZipStravaExportTest extends TestCase
         self::assertSame('Morning loop', $rows[0]->name->asString());
         self::assertSame('Windy, cold', $rows[0]->description->asString());
         self::assertSame('activities/111.fit.gz', $rows[0]->fileName);
+        self::assertSame(3600, $rows[0]->elapsedSeconds);
+        self::assertSame(34618.4, $rows[0]->distanceMeters, 'the meters column, not the kilometers one');
+        self::assertSame(120.5, $rows[0]->elevationGainMeters);
+        self::assertNull($rows[1]->distanceMeters, 'an empty cell is no number');
+        self::assertNull($rows[1]->elevationGainMeters);
         self::assertSame('2023-12-01T17:05:00+00:00', $rows[1]->startedAt->format('c'));
         self::assertNull($rows[1]->fileName);
         self::assertSame('GZ', $export->file('activities/111.fit.gz'));

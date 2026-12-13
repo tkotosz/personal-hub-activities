@@ -35,7 +35,7 @@ final readonly class ForgetExportPushes
         $forgotten = 0;
         try {
             foreach ($export->rows() as $row) {
-                $known = $this->lines->known($row, $this->lines->fitFile($export, $row));
+                $known = $this->lines->known($row, $this->lines->activityFile($export, $row));
                 if ($known === null || $known->name->asString() !== $row->name->asString()) {
                     continue;
                 }

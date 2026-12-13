@@ -39,7 +39,7 @@ services:
     App\Domain\SyncStatus: '@App\Infrastructure\SettingsSyncStatus'
     App\Domain\GarminKey: '@App\Infrastructure\EncryptedGarminKey'
     App\Domain\Garmin: '@App\Infrastructure\HttpGarmin'
-    App\Domain\ActivityFileReader: '@App\Infrastructure\FitFileReader'
+    App\Domain\ActivityFileReader: '@App\Infrastructure\FileReaderByFormat'
     App\Domain\StravaExports: '@App\Infrastructure\ZipStravaExports'
     App\Domain\GarminExports: '@App\Infrastructure\ZipGarminExports'
     App\Domain\ActivityFiles: '@App\Infrastructure\CachedActivityFiles'

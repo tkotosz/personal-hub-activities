@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Tests\Application;
 
+use App\Application\GetTrack\GetTrack;
 use App\Domain\Activity;
 use App\Domain\ActivityFiles;
+use App\Domain\Track;
 use App\Infrastructure\InMemoryActivities;
 use App\Infrastructure\InMemoryEvents;
 use App\Tests\TestActivity;
@@ -25,6 +27,7 @@ final class ActivitiesContext implements Context
         private readonly InMemoryActivities $activities,
         private readonly InMemoryEvents $events,
         private readonly ActivityFiles $files,
+        private readonly GetTrack $getTrack,
     ) {
     }
 
@@ -117,30 +120,49 @@ final class ActivitiesContext implements Context
         Assert::null($this->activity($garminId)->filePath);
     }
 
-    #[Then('the activity named :name came from the Strava export, with its file kept as plain FIT')]
-    public function cameFromTheExport(string $name): void
+    /** The format is FIT, GPX or TCX: the stored file's extension, and the file unpacked. */
+    #[Then('the activity named :name came from the Strava export, with its file kept as plain :format')]
+    public function cameFromTheExport(string $name, string $format): void
     {
-        $found = array_values(array_filter(
-            $this->activities->all(),
-            static fn (Activity $a): bool => $a->name->asString() === $name,
-        ));
-        Assert::count($found, 1);
-        Assert::same($found[0]->source->value, 'strava-export');
-        Assert::notNull($found[0]->filePath);
-        Assert::true($this->files->exists($found[0]->filePath));
-        $stored = $this->files->read($found[0]->filePath);
+        $activity = $this->named($name);
+        Assert::same($activity->source->value, 'strava-export');
+        Assert::notNull($activity->filePath);
+        Assert::endsWith($activity->filePath, '.' . strtolower($format));
+        Assert::true($this->files->exists($activity->filePath));
+        $stored = $this->files->read($activity->filePath);
         Assert::false(str_starts_with($stored, "\x1f\x8b"), 'stored unpacked, not gzip');
+    }
+
+    #[Then(
+        'the activity named :name is a :sport activity of :meters meters in :seconds seconds, climbing :climb meters',
+    )]
+    public function hasNumbers(string $name, string $sport, float $meters, int $seconds, float $climb): void
+    {
+        $activity = $this->named($name);
+        Assert::same($activity->sport->asString(), $sport);
+        Assert::same($activity->distanceMeters, $meters);
+        Assert::same($activity->durationSeconds, $seconds);
+        Assert::same($activity->elevationGainMeters, $climb);
+    }
+
+    #[Then('the activity named :name is a :sport activity')]
+    public function hasSport(string $name, string $sport): void
+    {
+        Assert::same($this->named($name)->sport->asString(), $sport);
+    }
+
+    #[Then('the track of the activity named :name has :count points')]
+    public function trackHas(string $name, int $count): void
+    {
+        $track = $this->getTrack->run($this->named($name)->id->asString(), GetTrack::MAX_POINTS);
+        Assert::isInstanceOf($track, Track::class);
+        Assert::count($track->points, $count);
     }
 
     #[Then('the activity named :name is known to Garmin as :garminId')]
     public function knownToGarmin(string $name, string $garminId): void
     {
-        $found = array_values(array_filter(
-            $this->activities->all(),
-            static fn (Activity $a): bool => $a->name->asString() === $name,
-        ));
-        Assert::count($found, 1);
-        Assert::same($found[0]->garminId?->asString(), $garminId);
+        Assert::same($this->named($name)->garminId?->asString(), $garminId);
     }
 
     #[Then('the hub announced :type')]
@@ -152,5 +174,16 @@ final class ActivitiesContext implements Context
     private function activity(string $garminId): Activity
     {
         return Find::activity($this->activities, $garminId);
+    }
+
+    private function named(string $name): Activity
+    {
+        $found = array_values(array_filter(
+            $this->activities->all(),
+            static fn (Activity $a): bool => $a->name->asString() === $name,
+        ));
+        Assert::count($found, 1);
+
+        return $found[0];
     }
 }

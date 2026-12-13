@@ -17,9 +17,10 @@ use ZipArchive;
 use function Safe\fclose;
 
 /**
- * One opened export. `activities.csv` has a header line; the columns are found by name (the
- * export repeats some names: the first one counts). Its "Activity Date" is UTC, written like
- * `Nov 20, 2023, 6:42:13 AM`.
+ * One opened export. `activities.csv` has a header line; the columns are found by name. The
+ * export repeats some names, and which one is meant is said where it is read: of the two
+ * "Distance" columns the first is in kilometers (rounded), the second in meters; otherwise the
+ * first one counts. Its "Activity Date" is UTC, written like `Nov 20, 2023, 6:42:13 AM`.
  */
 final readonly class ZipStravaExport implements StravaExport
 {
@@ -43,7 +44,7 @@ final readonly class ZipStravaExport implements StravaExport
             }
             $columns = [];
             foreach ($header as $index => $name) {
-                $columns[$name ?? ''] ??= $index;
+                $columns[$name ?? ''][] = $index;
             }
             // @phpstan-ignore theCodingMachineSafe.function
             while (($line = fgetcsv($csv, null, ',', '"', '')) !== false) {
@@ -73,11 +74,13 @@ final readonly class ZipStravaExport implements StravaExport
 
     /**
      * @param array<int, string|null> $line
-     * @param array<string, int> $columns
+     * @param array<string, list<int>> $columns every column's positions, in header order
      */
     private static function row(array $line, array $columns): ?StravaExportRow
     {
-        $cell = static fn (string $column): string => $line[$columns[$column] ?? -1] ?? '';
+        // the column of that name (the first, or the given one of its repeats)
+        $cell = static fn (string $column, int $occurrence = 0): string
+            => $line[$columns[$column][$occurrence] ?? -1] ?? '';
         $startedAt = self::date($cell('Activity Date'));
         $name = ActivityName::from(mb_substr($cell('Activity Name'), 0, ActivityName::MAX_LENGTH));
         $description = Description::from($cell('Activity Description'));
@@ -86,6 +89,7 @@ final readonly class ZipStravaExport implements StravaExport
             return null;
         }
         $file = $cell('Filename');
+        $elapsed = self::number($cell('Elapsed Time'));
 
         return new StravaExportRow(
             $cell('Activity ID'),
@@ -94,7 +98,17 @@ final readonly class ZipStravaExport implements StravaExport
             $description,
             $cell('Activity Type'),
             $file === '' ? null : $file,
+            $elapsed === null ? null : (int) round($elapsed),
+            self::number($cell('Distance', 1)),
+            self::number($cell('Elevation Gain')),
         );
+    }
+
+    private static function number(string $value): ?float
+    {
+        $value = trim($value);
+
+        return is_numeric($value) ? (float) $value : null;
     }
 
     private static function date(string $value): ?DateTimeImmutable

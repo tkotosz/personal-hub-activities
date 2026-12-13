@@ -2,7 +2,14 @@ Feature: Import a Strava export
   The owner's Strava export (their own data, uploaded to the hub's files) brings the names given on
   Strava to the activities the hub has, matched by start time (within two minutes). A name is taken
   only while the activity still has the name Garmin gave it: an export is old history and does not
-  undo a rename made since (nor, imported again, the rename of an activity that came from it). Activities the hub does not have come in from the export's FIT files.
+  undo a rename made since (nor, imported again, the rename of an activity that came from it). Activities the hub does not have come in from the export's activity files, kept in their own format.
+
+  Rules for an activity the hub lacks:
+  - A FIT file (from a Garmin or other device) says the sport and the numbers itself.
+  - A GPX file (recorded in Strava's app) or a TCX file says neither: the numbers are the export
+    line's, as Strava shows them (elapsed time, distance, climbing), and the sport comes from the
+    line's Strava type: a ride is a road ride, a workout indoor cardio, a walk, hike or run and
+    alpine skiing what Garmin calls them; any other type is "other".
 
   Background:
     Given it is "2026-12-12 12:00" now
@@ -27,6 +34,59 @@ Feature: Import a Strava export
     When the owner imports the Strava export "uploads/export.zip"
     Then the hub has 1 activity
     And the activity named "Old tour" came from the Strava export, with its file kept as plain FIT
+
+  Scenario: An activity the hub lacks comes from its GPX file, with the numbers Strava shows
+    Given the Strava export "uploads/export.zip" has these lines:
+      | type | name                | started          | file                  | points | elapsed seconds | distance meters | climbing meters |
+      | Ride | Maroslele es vissza | 2023-05-05 14:38 | activities/9015.gpx   | 3      | 4200            | 34620.5         | 120             |
+    When the owner imports the Strava export "uploads/export.zip"
+    Then the hub has 1 activity
+    And the activity named "Maroslele es vissza" came from the Strava export, with its file kept as plain GPX
+    And the activity named "Maroslele es vissza" is a "road_biking" activity of 34620.5 meters in 4200 seconds, climbing 120 meters
+    And the track of the activity named "Maroslele es vissza" has 3 points
+
+  Scenario: An activity the hub lacks comes from its TCX file
+    Given the Strava export "uploads/export.zip" has these lines:
+      | type | name        | started          | file                    | points | elapsed seconds | distance meters | climbing meters |
+      | Hike | Morning Hike | 2023-10-07 06:10 | activities/1000.tcx.gz | 2      | 12277           | 20630           | 850             |
+    When the owner imports the Strava export "uploads/export.zip"
+    Then the activity named "Morning Hike" came from the Strava export, with its file kept as plain TCX
+    And the activity named "Morning Hike" is a "hiking" activity of 20630 meters in 12277 seconds, climbing 850 meters
+    And the track of the activity named "Morning Hike" has 2 points
+
+  Scenario: A workout without GPS points still comes in
+    Given the Strava export "uploads/export.zip" has these lines:
+      | type    | name             | started          | file                 | points | elapsed seconds | distance meters | climbing meters |
+      | Workout | Beat Saber torna | 2025-05-05 16:00 | activities/1438.gpx  | 0      | 1800            | 0               | 0               |
+    When the owner imports the Strava export "uploads/export.zip"
+    Then the activity named "Beat Saber torna" is a "indoor_cardio" activity of 0 meters in 1800 seconds, climbing 0 meters
+    And the track of the activity named "Beat Saber torna" has 0 points
+
+  Scenario Outline: The sport of a GPX activity comes from its Strava type
+    Given the Strava export "uploads/export.zip" has these lines:
+      | type   | name  | started          | file              | points | elapsed seconds | distance meters | climbing meters |
+      | <type> | Outing | 2024-03-25 10:00 | activities/1.gpx | 1      | 600             | 1000            | 10              |
+    When the owner imports the Strava export "uploads/export.zip"
+    Then the activity named "Outing" is a "<sport>" activity
+
+    Examples:
+      | type       | sport         |
+      | Ride       | road_biking   |
+      | Walk       | walking       |
+      | Hike       | hiking        |
+      | Run        | running       |
+      | Alpine Ski | resort_skiing |
+      | Workout    | indoor_cardio |
+      | Kayaking   | other         |
+
+  Scenario: Importing an export with a GPX activity again adds nothing
+    Given the Strava export "uploads/export.zip" has these lines:
+      | type | name     | started          | file                | points | elapsed seconds | distance meters | climbing meters |
+      | Walk | Old walk | 2025-09-27 16:54 | activities/1595.gpx | 2      | 3340            | 1476.5          | 0               |
+    And the owner imported the Strava export "uploads/export.zip"
+    When the owner imports the Strava export "uploads/export.zip"
+    Then the hub has 1 activity
+    And the import skipped 1 line
 
   Scenario: Importing an export again does not undo a rename of an activity that came from it
     Given the Strava export "uploads/export.zip" has "Old tour" started "2022-05-01 09:00" with the FIT file "activities/9.fit.gz"
@@ -69,7 +129,7 @@ Feature: Import a Strava export
     And activity 101's name is owed to Ride with GPS only
     And activity 102's name is owed to Strava and Ride with GPS
 
-  Scenario: A line without a FIT file is left out
+  Scenario: A line without a file is left out
     Given the Strava export "uploads/export.zip" has "Treadmill" started "2022-05-02 09:00"
     When the owner imports the Strava export "uploads/export.zip"
     Then the hub has 0 activities

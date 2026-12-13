@@ -12,7 +12,7 @@ use App\Domain\UnreadableFile;
 
 /**
  * Gives the activities the hub has their Strava activity id from the owner's Strava export,
- * matched as the import matches (ExportLines: the FIT file's start first). Changes nothing else:
+ * matched as the import matches (ExportLines: the file's start first). Changes nothing else:
  * for activities imported before the hub kept these ids. Running it again changes nothing.
  */
 final readonly class BackfillStravaIds
@@ -34,7 +34,9 @@ final readonly class BackfillStravaIds
         $remembered = $alreadyKnown = $unmatched = 0;
         try {
             foreach ($export->rows() as $row) {
-                $known = $row->stravaId === '' ? null : $this->lines->known($row, $this->lines->fitFile($export, $row));
+                $known = $row->stravaId === ''
+                    ? null
+                    : $this->lines->known($row, $this->lines->activityFile($export, $row));
                 if ($known === null) {
                     $unmatched++;
                     continue;

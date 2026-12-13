@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\ImportStravaExport;
 
+use App\Application\ImportStravaExport\Data\ExportFile;
 use App\Application\ImportStravaExport\Data\ImportReport;
 use App\Application\TitleTargets;
 use App\Domain\Activities;
@@ -12,8 +13,6 @@ use App\Domain\ActivityFiles;
 use App\Domain\ActivitySource;
 use App\Domain\Events;
 use App\Domain\ExternalIds;
-use App\Domain\Recording;
-use App\Domain\Sport;
 use App\Domain\StravaExport;
 use App\Domain\StravaExportRow;
 use App\Domain\StravaExports;
@@ -27,7 +26,7 @@ use function Safe\preg_replace;
 /**
  * Takes the names and descriptions from the owner's Strava export (their own data, not Strava's
  * API) for the activities the hub already has, matched by start time, and adds the ones it does
- * not have from the export's FIT files.
+ * not have from the export's activity files (FIT, GPX or TCX, kept in their own format).
  *
  * A name is taken only while the activity still has the name it got from Garmin: an export is old
  * history and must not undo a rename made since (Activity::namedByExport()). A name taken from the
@@ -59,11 +58,11 @@ final readonly class ImportStravaExport
         $named = $added = $skipped = 0;
         try {
             foreach ($export->rows() as $row) {
-                $file = $this->lines->fitFile($export, $row);
+                $file = $this->lines->activityFile($export, $row);
                 $known = $this->lines->known($row, $file);
                 $result = match (true) {
                     $known !== null => $this->name($known, $row),
-                    $file !== null => $this->add($row, $file[0], $file[1]),
+                    $file !== null => $this->add($row, $file),
                     default => 'skipped',
                 };
                 $named += $result === 'named' ? 1 : 0;
@@ -94,28 +93,35 @@ final readonly class ImportStravaExport
         return 'named';
     }
 
-    private function add(StravaExportRow $row, string $contents, Recording $recording): string
+    /**
+     * A FIT file's own summary gives the sport and the numbers. GPX and TCX have none: the sport
+     * comes from the line's Strava type (StravaSports), the numbers from the line, as Strava shows
+     * them.
+     */
+    private function add(StravaExportRow $row, ExportFile $file): string
     {
+        $recording = $file->recording;
         $startedAt = $recording->startedAt ?? $row->startedAt;
-        $sport = $recording->sport ?? Sport::other();
+        $sport = $recording->sport ?? StravaSports::of($row->type);
         $start = $startedAt->setTimezone(new DateTimeZone('UTC'));
         $path = sprintf(
-            'activities/%s/%s-%s-strava-%s.fit',
+            'activities/%s/%s-%s-strava-%s.%s',
             $start->format('Y'),
             $start->format('Ymd\THis\Z'),
             $sport->asString(),
             preg_replace('/[^0-9A-Za-z]/', '', $row->stravaId),
+            $file->format->value,
         );
-        $this->files->write($path, $contents);
+        $this->files->write($path, $file->contents);
         $activity = new Activity(
             $this->activities->nextId($startedAt),
             ActivitySource::StravaExport,
             null,
             $sport,
             $startedAt,
-            $recording->durationSeconds ?? 0,
-            $recording->distanceMeters ?? 0.0,
-            $recording->elevationGainMeters,
+            $recording->durationSeconds ?? $row->elapsedSeconds ?? 0,
+            $recording->distanceMeters ?? $row->distanceMeters ?? 0.0,
+            $recording->elevationGainMeters ?? $row->elevationGainMeters,
             $row->name,
             $row->description,
             null,

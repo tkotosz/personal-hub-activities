@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Infrastructure;
 
+use App\Domain\ActivityFileFormat;
 use App\Domain\ActivityFileReader;
 use App\Domain\Recording;
 use App\Domain\Sport;
@@ -12,9 +13,7 @@ use App\Domain\TrackPoint;
 use App\Domain\UnreadableFile;
 use DateTimeImmutable;
 use DateTimeZone;
-use Safe\Exceptions\ZlibException;
 
-use function Safe\gzdecode;
 use function Safe\unpack;
 
 /**
@@ -67,9 +66,9 @@ final class FitFileReader implements ActivityFileReader
 
     public function read(string $contents): Recording
     {
-        $contents = self::gunzipped($contents);
+        $contents = Gzip::unpacked($contents);
         $length = strlen($contents);
-        if ($length < 12 || substr($contents, 8, 4) !== '.FIT') {
+        if (!self::isFit($contents)) {
             throw new UnreadableFile('Not a FIT file.');
         }
         $headerSize = ord($contents[0]);
@@ -127,8 +126,8 @@ final class FitFileReader implements ActivityFileReader
 
     public function startOf(string $contents): ?DateTimeImmutable
     {
-        $contents = self::gunzipped($contents);
-        if (strlen($contents) < 12 || substr($contents, 8, 4) !== '.FIT') {
+        $contents = Gzip::unpacked($contents);
+        if (!self::isFit($contents)) {
             throw new UnreadableFile('Not a FIT file.');
         }
         // `file_id` is the first data message: its type says what the file is, its time_created
@@ -244,19 +243,22 @@ final class FitFileReader implements ActivityFileReader
 
     public function plain(string $contents): string
     {
-        return self::gunzipped($contents);
+        return Gzip::unpacked($contents);
     }
 
-    private static function gunzipped(string $contents): string
+    public function formatOf(string $contents): ActivityFileFormat
     {
-        if (!str_starts_with($contents, "\x1f\x8b")) {
-            return $contents;
+        if (!self::isFit(Gzip::unpacked($contents))) {
+            throw new UnreadableFile('Not a FIT file.');
         }
-        try {
-            return gzdecode($contents);
-        } catch (ZlibException $e) {
-            throw new UnreadableFile('A damaged .gz file.', 0, $e);
-        }
+
+        return ActivityFileFormat::Fit;
+    }
+
+    /** A FIT file's header is 12 or 14 bytes, with ".FIT" at byte 8. */
+    public static function isFit(string $plain): bool
+    {
+        return strlen($plain) >= 12 && substr($plain, 8, 4) === '.FIT';
     }
 
     private static function need(string $bytes, int $offset, int $count): void
