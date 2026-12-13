@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Tests\Fakes;
 
 use App\Domain\Activity;
+use App\Domain\LocateOutcome;
+use App\Domain\LocateResult;
 use App\Domain\PushOutcome;
 use App\Domain\PushResult;
 use App\Domain\TitleTarget;
@@ -21,6 +23,10 @@ final class RideWithGpsTarget implements TitleTarget, TitleTargetAccount
     /** @var array<string, ?string> activity id => the id the hub gave with the push */
     public array $knownIds = [];
     public bool $connected = true;
+    /** When set, every lookup fails (the target is down or over its rate limit). */
+    public bool $failing = false;
+    /** @var array<string, int> activity id => how many times its copy was looked up */
+    public array $lookups = [];
     /** @var list<string> the codes it was connected with */
     public array $codes = [];
 
@@ -43,6 +49,23 @@ final class RideWithGpsTarget implements TitleTarget, TitleTargetAccount
                 ?? $this->copies[$activity->id->asString()]
                 ?? 'ridewithgps-' . substr($activity->id->asString(), -6),
         );
+    }
+
+    public function locate(Activity $activity): LocateResult
+    {
+        $id = $activity->id->asString();
+        $this->lookups[$id] = ($this->lookups[$id] ?? 0) + 1;
+        if (!$this->connected) {
+            return new LocateResult(LocateOutcome::NotConnected);
+        }
+        if ($this->failing) {
+            return new LocateResult(LocateOutcome::Failed);
+        }
+        $copy = $this->copies[$id] ?? null;
+
+        return $copy === null
+            ? new LocateResult(LocateOutcome::NotFound)
+            : new LocateResult(LocateOutcome::Found, $copy);
     }
 
     public function configured(): bool

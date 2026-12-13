@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Presentation\Worker;
 
+use App\Application\FindLinks\FindLinks;
 use App\Application\ImportGarminExport\ImportGarminExport;
 use App\Application\ImportStravaExport\ImportStravaExport;
+use App\Application\Jobs\FindLinksRequested;
 use App\Application\Jobs\GarminImportRequested;
 use App\Application\Jobs\ImportRequested;
 use App\Application\Jobs\PushTitlesRequested;
@@ -23,12 +25,16 @@ final readonly class Jobs
 {
     /** How long the worker waits before the next batch of a catch-up (and handles events meanwhile). */
     public const int CATCH_UP_PAUSE_MILLISECONDS = 5000;
+    /** How long after a sync that added activities their links are looked up: Garmin uploads them
+     * to Strava and Ride with GPS with a delay. */
+    public const int LINKS_AFTER_SYNC_MILLISECONDS = 600_000;
 
     public function __construct(
         private SyncActivities $sync,
         private PushTitles $push,
         private ImportStravaExport $import,
         private ImportGarminExport $garminImport,
+        private FindLinks $findLinks,
         private MessageBusInterface $bus,
         private ClockInterface $clock,
         private LoggerInterface $logger,
@@ -49,6 +55,9 @@ final readonly class Jobs
         if ($report->catchUp()) {
             // a history is coming in: the next batch after a short pause, not at the next hourly run
             $this->bus->dispatch(new SyncRequested(), [new DelayStamp(self::CATCH_UP_PAUSE_MILLISECONDS)]);
+        } elseif ($report->added > 0) {
+            // the new activities' links, once Garmin has had time to upload them elsewhere
+            $this->bus->dispatch(new FindLinksRequested(), [new DelayStamp(self::LINKS_AFTER_SYNC_MILLISECONDS)]);
         }
     }
 
@@ -58,6 +67,15 @@ final readonly class Jobs
         $report = $this->push->run($this->clock->now());
         if ($report->pushed + $report->notThereYet + $report->failed > 0) {
             $this->logger->info('Title pushes sent.', (array) $report);
+        }
+    }
+
+    #[AsMessageHandler]
+    public function findLinks(FindLinksRequested $job): void
+    {
+        $report = $this->findLinks->run($this->clock->now());
+        if ($report->found + $report->notFound + $report->failed > 0) {
+            $this->logger->info('Links looked up.', (array) $report);
         }
     }
 

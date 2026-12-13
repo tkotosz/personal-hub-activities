@@ -102,6 +102,13 @@ docker compose exec activities bin/console activities:backfill-strava-ids activi
 
 It changes nothing but the ids, prints counts only, and can be run again.
 
+Activities with no Strava or Ride with GPS id and no name owed there (new ones, or ones only on
+Garmin) are looked up by start time without renaming anything: 10 minutes after a sync that
+added activities, and every hour, at most 20 per target a run, newest first (well under
+Strava's read limits of 100 requests in 15 minutes and 1,000 a day). A lookup that found nothing
+is tried again after an hour for an activity from the last three days (Garmin uploads with a
+delay), after a week for an older one (`link_lookups`).
+
 ## Connecting Strava (renames)
 
 Strava allows one API app per account, and the owner's account has one: the Wornways app. Its

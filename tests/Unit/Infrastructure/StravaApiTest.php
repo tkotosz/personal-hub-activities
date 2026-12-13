@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Infrastructure;
 
 use App\Domain\Activity;
+use App\Domain\LocateOutcome;
 use App\Domain\PushOutcome;
 use App\Infrastructure\EncryptedTokens;
 use App\Infrastructure\InMemorySettings;
@@ -137,6 +138,47 @@ final class StravaApiTest extends TestCase
         $strava = $this->strava(static fn (): MockResponse => new MockResponse('{}', ['http_code' => 400]));
 
         self::assertSame(PushOutcome::NotConnected, $strava->push(self::ride('R'))->outcome);
+    }
+
+    public function testLocateFindsTheCopyWithoutRenamingIt(): void
+    {
+        $this->connectedWith(expiresAt: self::NOW + 3600);
+        $strava = $this->strava(static fn (string $method): MockResponse => $method === 'GET'
+            ? new MockResponse(json_encode([
+                ['id' => 6, 'start_date' => '2026-12-01T07:59:00Z'],
+                ['id' => 7, 'start_date' => '2026-12-01T08:00:20Z'],
+            ]))
+            : self::fail('nothing is renamed'));
+
+        $result = $strava->locate(self::ride('Ride'));
+
+        self::assertSame(LocateOutcome::Found, $result->outcome);
+        self::assertSame('7', $result->externalId);
+    }
+
+    public function testLocateWithNoCopyWithin90SecondsFindsNothing(): void
+    {
+        $this->connectedWith(expiresAt: self::NOW + 3600);
+        $strava = $this->strava(static fn (string $method): MockResponse => $method === 'GET'
+            ? new MockResponse(json_encode([['id' => 7, 'start_date' => '2026-12-01T08:01:45Z']]))
+            : self::fail('nothing is renamed'));
+
+        self::assertSame(LocateOutcome::NotFound, $strava->locate(self::ride('Ride'))->outcome);
+    }
+
+    public function testLocateOverTheRateLimitFails(): void
+    {
+        $this->connectedWith(expiresAt: self::NOW + 3600);
+        $strava = $this->strava(static fn (): MockResponse => new MockResponse('{}', ['http_code' => 429]));
+
+        self::assertSame(LocateOutcome::Failed, $strava->locate(self::ride('Ride'))->outcome);
+    }
+
+    public function testLocateWithoutAConnectionAsksNothing(): void
+    {
+        $strava = $this->strava(static fn (): MockResponse => self::fail('no request'));
+
+        self::assertSame(LocateOutcome::NotConnected, $strava->locate(self::ride('R'))->outcome);
     }
 
     public function testWithoutAConnectionNothingIsSent(): void

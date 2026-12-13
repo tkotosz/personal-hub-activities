@@ -29,6 +29,7 @@ framework:
             Tkotosz\CloudEventsOutbox\Messenger\CloudEventMessage: outbox
             App\Application\Jobs\SyncRequested: jobs
             App\Application\Jobs\ImportRequested: jobs
+            App\Application\Jobs\FindLinksRequested: jobs
 
 when@memory:
     framework:

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Presentation\Worker;
 
+use App\Application\Jobs\FindLinksRequested;
 use App\Application\Jobs\PushTitlesRequested;
 use App\Application\Jobs\SyncRequested;
 use Symfony\Component\Scheduler\Attribute\AsSchedule;
@@ -19,6 +20,7 @@ final readonly class Schedule implements ScheduleProviderInterface
     {
         return new SymfonySchedule()
             ->add(RecurringMessage::every('1 hour', new SyncRequested()))
-            ->add(RecurringMessage::every('15 minutes', new PushTitlesRequested()));
+            ->add(RecurringMessage::every('15 minutes', new PushTitlesRequested()))
+            ->add(RecurringMessage::every('1 hour', new FindLinksRequested()));
     }
 }

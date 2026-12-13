@@ -19,6 +19,17 @@ final readonly class TitleTargets
     {
     }
 
+    /** @return list<TitleTarget> */
+    public function all(): array
+    {
+        $all = [];
+        foreach ($this->targets as $target) {
+            $all[] = $target;
+        }
+
+        return $all;
+    }
+
     public function find(string $name): ?TitleTarget
     {
         foreach ($this->targets as $target) {
