@@ -57,10 +57,3 @@ Disconnect from the admin app or with the `disconnectTitleTarget` mutation.
 2. Put its OAuth client id and secret into this service's `.env`: `RIDEWITHGPS_CLIENT_ID`,
    `RIDEWITHGPS_CLIENT_SECRET`; `docker compose up -d`.
 3. In the admin app: Activities → Ride with GPS → Connect, and authorize.
-
-## Temporary: tkotosz/personal-hub-flysystem from GitHub
-
-Until `tkotosz/personal-hub-flysystem` is on Packagist, Composer takes its `0.1.0` tag straight
-from its GitHub repository (a VCS repository, `repositories` and `extra` in `composer.json`).
-Once it is on Packagist: remove those two entries and run
-`composer update tkotosz/personal-hub-flysystem`.

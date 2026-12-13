@@ -36,7 +36,7 @@
         "thecodingmachine/safe": "^3.5",
         "tkotosz/cloudevents-outbox": "0.1.1",
         "tkotosz/graphql-federation": "0.1.1",
-        "tkotosz/personal-hub-flysystem": "0.1.0",
+        "tkotosz/personal-hub-flysystem": "^0.1",
         "tkotosz/personal-hub-sdk": "0.1.0",
         "webonyx/graphql-php": "^15.39"
     },
@@ -55,12 +55,6 @@
         "thecodingmachine/phpstan-safe-rule": "^1.5",
         "webmozart/assert": "^2.0"
     },
-    "repositories": [
-        {
-            "type": "vcs",
-            "url": "https://github.com/tkotosz/personal-hub-flysystem"
-        }
-    ],
     "config": {
         "allow-plugins": {
             "dealerdirect/phpcodesniffer-composer-installer": false,
@@ -103,7 +97,6 @@
         },
         "runtime": {
             "disable_dotenv": true
-        },
-        "temporary-vcs-repository": "tkotosz/personal-hub-flysystem is not on Packagist yet: Composer takes its 0.1.0 tag from its GitHub repository. Remove `repositories` once it is on Packagist (README, Temporary)."
+        }
     }
 }

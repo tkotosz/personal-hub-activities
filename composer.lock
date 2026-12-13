@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f67dccb763ac6449eb025c9791be9b48",
+    "content-hash": "f2a8d506da9b4a8509400bc1e82dbba1",
     "packages": [
         {
             "name": "artprima/prometheus-metrics-bundle",
@@ -6596,25 +6596,22 @@
                     "Tkotosz\\PersonalHubFlysystem\\": "src/"
                 }
             },
-            "autoload-dev": {
-                "psr-4": {
-                    "Tkotosz\\PersonalHubFlysystem\\Tests\\": "tests/"
-                }
-            },
+            "notification-url": "https://packagist.org/downloads/",
             "license": [
                 "MIT"
             ],
             "description": "A Flysystem adapter for personal-hub's files service: a service's files through Flysystem, streamed both ways",
             "keywords": [
+                "Flysystem",
                 "filesystem",
-                "flysystem",
                 "personal-hub"
             ],
             "support": {
-                "source": "https://github.com/tkotosz/personal-hub-flysystem/tree/0.1.0",
-                "issues": "https://github.com/tkotosz/personal-hub-flysystem/issues"
+                "issues": "https://github.com/tkotosz/personal-hub-flysystem/issues",
+                "source": "https://github.com/tkotosz/personal-hub-flysystem/tree/0.1.0"
             },
-            "time": "2026-12-13T15:06:24+00:00"
+            "time": "2026-12-13T15:06:24+00:00",
+            "published-time": "2026-12-13T15:09:30+00:00"
         },
         {
             "name": "tkotosz/personal-hub-sdk",
