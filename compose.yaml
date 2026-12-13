@@ -65,6 +65,9 @@ services:
       personal-hub.metrics: "8080"
       # The hub's files (file-platform-plan.md): writes the shared activities folder.
       personal-hub.files.write: activities
+      # A writable volume that is not its cache (contract-verify): the FIT files when no files
+      # service is configured (FILES_URL empty; on the platform it is unused).
+      personal-hub.writable-volumes: activities-files
     depends_on:
       activities-migrate: { condition: service_completed_successfully }
     logging: *logging
