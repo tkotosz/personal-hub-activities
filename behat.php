@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Tests\Application\ActivitiesContext;
+use App\Tests\Application\ActivityLinksContext;
 use App\Tests\Application\ActivityTotalsContext;
 use App\Tests\Application\ClockContext;
 use App\Tests\Application\GarminContext;
@@ -37,6 +38,7 @@ return new Config()->withProfile(
             ImportGarminExportContext::class,
             MergeDuplicatesContext::class,
             ActivityTotalsContext::class,
+            ActivityLinksContext::class,
         ),
     ),
 );

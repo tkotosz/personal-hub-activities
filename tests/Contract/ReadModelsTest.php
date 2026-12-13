@@ -11,11 +11,14 @@ use App\Application\ListActivities\ReadModel\ActivityFilter;
 use App\Application\ListActivities\ReadModel\ActivityView;
 use App\Application\ListActivities\ReadModel\ActivityViews;
 use App\Domain\Activities;
+use App\Domain\ExternalIds;
 use App\Infrastructure\DbalActivities;
 use App\Infrastructure\DbalActivityViews;
+use App\Infrastructure\DbalExternalIds;
 use App\Infrastructure\DbalTotals;
 use App\Infrastructure\InMemoryActivities;
 use App\Infrastructure\InMemoryActivityViews;
+use App\Infrastructure\InMemoryExternalIds;
 use App\Infrastructure\InMemoryTotals;
 use App\Tests\TestActivity;
 use App\Tests\TestDatabase;
@@ -27,22 +30,45 @@ use PHPUnit\Framework\TestCase;
 /** The read models show what the store keeps, the same from PostgreSQL and from memory. */
 final class ReadModelsTest extends TestCase
 {
-    /** @return iterable<string, array{Closure(): array{Activities, ActivityViews, Totals}}> */
+    /** @return iterable<string, array{Closure(): array{Activities, ActivityViews, Totals, ExternalIds}}> */
     public static function readModels(): iterable
     {
         yield 'in memory' => [static function (): array {
             $store = new InMemoryActivities();
+            $ids = new InMemoryExternalIds();
 
-            return [$store, new InMemoryActivityViews($store), new InMemoryTotals($store)];
+            return [$store, new InMemoryActivityViews($store, $ids), new InMemoryTotals($store), $ids];
         }];
         yield 'PostgreSQL' => [static function (): array {
             $db = TestDatabase::emptied();
 
-            return [new DbalActivities($db), new DbalActivityViews($db), new DbalTotals($db)];
+            return [new DbalActivities($db), new DbalActivityViews($db), new DbalTotals($db), new DbalExternalIds($db)];
         }];
     }
 
-    /** @param Closure(): array{Activities, ActivityViews, Totals} $make */
+    /** @param Closure(): array{Activities, ActivityViews, Totals, ExternalIds} $make */
+    #[DataProvider('readModels')]
+    public function testShowsTheIdsElsewhere(Closure $make): void
+    {
+        [$store, $views, , $ids] = $make();
+        $known = TestActivity::fromGarmin('1', '2026-01-05T08:00:00Z', 'Known');
+        $unknown = TestActivity::fromGarmin('2', '2026-01-06T08:00:00Z', 'Unknown');
+        $store->add($known);
+        $store->add($unknown);
+        $ids->remember($known->id, ExternalIds::STRAVA, '456');
+        $ids->remember($known->id, ExternalIds::RIDEWITHGPS, '78');
+
+        $one = $views->one($known->id->asString());
+        self::assertNotNull($one);
+        self::assertSame(['456', '78'], [$one->stravaId, $one->rideWithGpsId]);
+        $page = $views->page(new ActivityFilter(), 10, null);
+        self::assertSame(
+            [[null, null], ['456', '78']],
+            array_map(static fn (ActivityView $v): array => [$v->stravaId, $v->rideWithGpsId], $page->nodes),
+        );
+    }
+
+    /** @param Closure(): array{Activities, ActivityViews, Totals, ExternalIds} $make */
     #[DataProvider('readModels')]
     public function testPagesNewestFirstWithFilters(Closure $make): void
     {
@@ -80,7 +106,7 @@ final class ReadModelsTest extends TestCase
         self::assertNull($views->one('not-an-id'));
     }
 
-    /** @param Closure(): array{Activities, ActivityViews, Totals} $make */
+    /** @param Closure(): array{Activities, ActivityViews, Totals, ExternalIds} $make */
     #[DataProvider('readModels')]
     public function testSumsByEveryGroup(Closure $make): void
     {

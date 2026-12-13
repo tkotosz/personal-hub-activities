@@ -30,6 +30,15 @@ type Activity @key(fields: "id") {
   track(maxPoints: Int = 2000): Track
   "Name and description changes still to be sent to Strava or Ride with GPS."
   pendingTitlePushes: [PendingTitlePush!]!
+  "The activity on Garmin Connect, Strava and Ride with GPS, where the hub knows its id there."
+  links: ActivityLinks!
+}
+
+"Addresses of an activity elsewhere; null where the hub does not know it there (yet: a Strava or Ride with GPS id is learnt from the owner's Strava export and when a name is sent)."
+type ActivityLinks {
+  garmin: String
+  strava: String
+  ridewithgps: String
 }
 
 "A file of the files service; the gateways fill in its fields from there."

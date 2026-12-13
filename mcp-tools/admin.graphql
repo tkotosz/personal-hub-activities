@@ -3,19 +3,20 @@
 # the admin app or on the server). `{ADMIN_URL}` is the admin app's address.
 
 query ActivitiesList($first: Int = 20, $after: String, $from: DateTime, $to: DateTime, $sport: String)
-@mcpTool(name: "activities_list", description: "Lists the owner's activities (synced from Garmin), newest first. Filter by start time (`from` inclusive, `to` exclusive, ISO 8601) and sport (Garmin's keys: cycling, running, walking, hiking, …). Distances and climbing in meters, durations in seconds. Page with `after` = the previous page's endCursor. An activity opens in the admin app at {ADMIN_URL}/activities?activity=<id>.") {
+@mcpTool(name: "activities_list", description: "Lists the owner's activities (synced from Garmin), newest first. Filter by start time (`from` inclusive, `to` exclusive, ISO 8601) and sport (Garmin's keys: cycling, running, walking, hiking, …). Distances and climbing in meters, durations in seconds; `links` are its addresses on Garmin Connect, Strava and Ride with GPS. Page with `after` = the previous page's endCursor. An activity opens in the admin app at {ADMIN_URL}/activities?activity=<id>.") {
   activities(first: $first, after: $after, from: $from, to: $to, sport: $sport) {
-    nodes { id sport startedAt durationSeconds distanceMeters elevationGainMeters name description source }
+    nodes { id sport startedAt durationSeconds distanceMeters elevationGainMeters name description source links { garmin strava ridewithgps } }
     pageInfo { hasNextPage endCursor }
     totalCount
   }
 }
 
 query ActivitiesGet($id: ID!)
-@mcpTool(name: "activities_get", description: "One activity, with its names and descriptions still to be sent to Strava or Ride with GPS (and why they wait). `file.id` is its original FIT file in the hub's files ({ADMIN_URL}/browse?file=<file id> downloads it); the activity itself opens at {ADMIN_URL}/activities?activity=<id>.") {
+@mcpTool(name: "activities_get", description: "One activity, with its addresses on Garmin Connect, Strava and Ride with GPS (`links`; null where the hub does not know the activity there yet), and its names and descriptions still to be sent to Strava or Ride with GPS (and why they wait). `file.id` is its original FIT file in the hub's files ({ADMIN_URL}/browse?file=<file id> downloads it); the activity itself opens at {ADMIN_URL}/activities?activity=<id>.") {
   activity(id: $id) {
     id sport startedAt durationSeconds distanceMeters elevationGainMeters name description source garminId filePath
     file { id }
+    links { garmin strava ridewithgps }
     pendingTitlePushes { target attempts nextAttemptAt lastError }
   }
 }

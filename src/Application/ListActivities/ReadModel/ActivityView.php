@@ -21,6 +21,10 @@ final readonly class ActivityView
         public string $name,
         public string $description,
         public ?string $filePath,
+        /** Strava's activity id, when the hub knows it. */
+        public ?string $stravaId = null,
+        /** Ride with GPS's trip id, when the hub knows it. */
+        public ?string $rideWithGpsId = null,
     ) {
     }
 }

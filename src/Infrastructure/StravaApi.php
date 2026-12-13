@@ -6,6 +6,7 @@ namespace App\Infrastructure;
 
 use App\Domain\Activity;
 use App\Domain\PushOutcome;
+use App\Domain\PushResult;
 use App\Domain\TitleTarget;
 use App\Domain\TitleTargetAccount;
 use DateTimeImmutable;
@@ -22,9 +23,10 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  * there by itself.
  *
  * - **Finding the copy:** the athlete's activities (`GET /api/v3/athlete/activities`) in a window
- *   of two minutes either side of the start; the one starting within 90 s of it, the closest.
- *   Only its id is used; nothing read from Strava is kept (Strava's API policy, §6.2), and nothing
- *   from Strava is ever read into the hub.
+ *   of two minutes either side of the start; the one starting within 90 s of it, the closest. Its
+ *   id is given back and kept by the hub as a reference (a link to the owner's activity; the
+ *   owner's decision, 2026-12-13), so the next rename needs no search; a known id that Strava no
+ *   longer has (404) is searched for again. Nothing else from Strava is kept or read into the hub.
  * - **Renaming:** `PUT /api/v3/activities/{id}` with `name`, and `description` when the hub's is
  *   not empty (an empty one in the hub leaves Strava's alone).
  * - **Tokens:** OAuth (https://developers.strava.com/docs/authentication/): access tokens last six
@@ -128,43 +130,61 @@ final readonly class StravaApi implements TitleTarget, TitleTargetAccount
         $this->tokens->forget();
     }
 
-    public function push(Activity $activity): PushOutcome
+    public function push(Activity $activity, ?string $knownId = null): PushResult
     {
         if (!$this->configured() || !$this->connected()) {
-            return PushOutcome::NotConnected;
+            return new PushResult(PushOutcome::NotConnected);
         }
         try {
             $token = $this->accessToken();
             if ($token === null) {
-                return PushOutcome::NotConnected;
+                return new PushResult(PushOutcome::NotConnected);
+            }
+            if ($knownId !== null) {
+                $status = $this->rename($token, $knownId, $activity);
+                if ($status !== 404) {
+                    return $this->result($status, $knownId, $activity);
+                }
+                // Strava no longer has that id (deleted, uploaded again): find the copy anew.
             }
             $id = $this->find($token, $activity->startedAt);
             if ($id === null) {
-                return PushOutcome::NotThereYet;
+                return new PushResult(PushOutcome::NotThereYet);
             }
-            $fields = ['name' => $activity->name->asString()];
-            if ($activity->description->asString() !== '') {
-                $fields['description'] = $activity->description->asString();
-            }
-            $answer = $this->http->request('PUT', $this->baseUrl . '/api/v3/activities/' . $id, [
-                'headers' => ['Authorization' => 'Bearer ' . $token],
-                'json' => $fields,
-            ]);
-            $status = $answer->getStatusCode();
-            if ($status === 200) {
-                return PushOutcome::Pushed;
-            }
-            $this->logger->warning('Strava refused the rename of activity {id} ({status}).', [
-                'id' => $activity->id->asString(),
-                'status' => $status,
-            ]);
 
-            return $status === 401 ? PushOutcome::NotConnected : PushOutcome::Failed;
+            return $this->result($this->rename($token, $id, $activity), $id, $activity);
         } catch (ExceptionInterface $e) {
             $this->logger->warning('Strava did not answer: {error}', ['error' => $e->getMessage()]);
 
-            return PushOutcome::Failed;
+            return new PushResult(PushOutcome::Failed);
         }
+    }
+
+    /** Sets the name (and the description, unless the hub's is empty) on Strava's copy; the status. */
+    private function rename(string $token, string $id, Activity $activity): int
+    {
+        $fields = ['name' => $activity->name->asString()];
+        if ($activity->description->asString() !== '') {
+            $fields['description'] = $activity->description->asString();
+        }
+
+        return $this->http->request('PUT', $this->baseUrl . '/api/v3/activities/' . rawurlencode($id), [
+            'headers' => ['Authorization' => 'Bearer ' . $token],
+            'json' => $fields,
+        ])->getStatusCode();
+    }
+
+    private function result(int $status, string $id, Activity $activity): PushResult
+    {
+        if ($status === 200) {
+            return new PushResult(PushOutcome::Pushed, $id);
+        }
+        $this->logger->warning('Strava refused the rename of activity {id} ({status}).', [
+            'id' => $activity->id->asString(),
+            'status' => $status,
+        ]);
+
+        return new PushResult($status === 401 ? PushOutcome::NotConnected : PushOutcome::Failed);
     }
 
     /** The access token, renewed first when it is about to run out; null when Strava refuses. */

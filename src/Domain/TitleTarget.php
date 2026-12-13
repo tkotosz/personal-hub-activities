@@ -6,13 +6,14 @@ namespace App\Domain;
 
 /**
  * A place the activity's name and description are kept the same as the hub's (Strava, Ride with
- * GPS). It finds its own copy of the activity by start time (Garmin uploads there by itself) and
- * renames it; it keeps nothing it read there.
+ * GPS). It renames its copy of the activity: the one with the id the hub already knows for it, or
+ * else the one found by start time (Garmin uploads there by itself), whose id it gives back.
  */
 interface TitleTarget
 {
     /** A short name (`strava`, `ridewithgps`), stored with each pending push. */
     public function name(): string;
 
-    public function push(Activity $activity): PushOutcome;
+    /** @param ?string $knownId the target's id of the activity, when the hub has it */
+    public function push(Activity $activity, ?string $knownId = null): PushResult;
 }

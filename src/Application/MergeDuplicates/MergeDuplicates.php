@@ -10,6 +10,7 @@ use App\Domain\Activities;
 use App\Domain\Activity;
 use App\Domain\ActivityFiles;
 use App\Domain\Events;
+use App\Domain\ExternalIds;
 use App\Domain\TitlePushes;
 use App\Domain\Transaction;
 
@@ -17,7 +18,8 @@ use App\Domain\Transaction;
  * Merges each activity that came from a Strava export into the Garmin activity it duplicates
  * (one starting within two minutes): the Garmin one takes the export's name and description while
  * it still has Garmin's (Activity::namedByExport()), owed to every title target except Strava,
- * which has that name already; the duplicate and its FIT file go. Idempotent: a second run finds
+ * which has that name already, and the duplicate's ids elsewhere (Strava's); the duplicate and its
+ * FIT file go. Idempotent: a second run finds
  * nothing to merge.
  *
  * Needed once: an earlier Strava export import matched on Strava's "Activity Date", which can be
@@ -32,6 +34,7 @@ final readonly class MergeDuplicates
         private TitleTargets $targets,
         private Events $events,
         private Transaction $transaction,
+        private ExternalIds $externalIds,
     ) {
     }
 
@@ -53,6 +56,9 @@ final readonly class MergeDuplicates
                         $renamed->id,
                         ['id' => $renamed->id->asString()],
                     );
+                }
+                foreach ($this->externalIds->of($duplicate->id) as $target => $externalId) {
+                    $this->externalIds->remember($garmin->id, $target, $externalId);
                 }
                 $this->activities->remove($duplicate->id);
                 $this->events->record('activities.activity.merged', $duplicate->id, [

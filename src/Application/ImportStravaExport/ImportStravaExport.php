@@ -11,6 +11,7 @@ use App\Domain\Activity;
 use App\Domain\ActivityFiles;
 use App\Domain\ActivitySource;
 use App\Domain\Events;
+use App\Domain\ExternalIds;
 use App\Domain\Recording;
 use App\Domain\Sport;
 use App\Domain\StravaExport;
@@ -30,7 +31,8 @@ use function Safe\preg_replace;
  *
  * A name is taken only while the activity still has the name it got from Garmin: an export is old
  * history and must not undo a rename made since (Activity::namedByExport()). A name taken from the
- * export is owed to the title targets except Strava, which has it already.
+ * export is owed to the title targets except Strava, which has it already. Each line's Strava
+ * activity id is kept for the activity it matched or added (ExternalIds), for links and renames.
  */
 final readonly class ImportStravaExport
 {
@@ -43,6 +45,7 @@ final readonly class ImportStravaExport
         private TitleTargets $targets,
         private Events $events,
         private Transaction $transaction,
+        private ExternalIds $externalIds,
     ) {
     }
 
@@ -76,6 +79,7 @@ final readonly class ImportStravaExport
 
     private function name(Activity $known, StravaExportRow $row): string
     {
+        $this->rememberStravaId($known, $row);
         [$named, $changed] = $known->namedByExport($row->name, $row->description);
         if (!$changed) {
             return 'skipped';
@@ -118,8 +122,9 @@ final readonly class ImportStravaExport
             null,
             $path,
         );
-        $this->transaction->run(function () use ($activity): void {
+        $this->transaction->run(function () use ($activity, $row): void {
             $this->activities->add($activity);
+            $this->rememberStravaId($activity, $row);
             $this->events->record('activities.activity.imported', $activity->id, [
                 'id' => $activity->id->asString(),
                 'path' => $activity->filePath,
@@ -127,5 +132,12 @@ final readonly class ImportStravaExport
         });
 
         return 'added';
+    }
+
+    private function rememberStravaId(Activity $activity, StravaExportRow $row): void
+    {
+        if ($row->stravaId !== '') {
+            $this->externalIds->remember($activity->id, ExternalIds::STRAVA, $row->stravaId);
+        }
     }
 }

@@ -7,6 +7,7 @@ namespace App\Tests\Ports\Http;
 use App\Application\Jobs\ImportRequested;
 use App\Application\Jobs\SyncRequested;
 use App\Domain\ActivityFiles;
+use App\Domain\ExternalIds;
 use App\Infrastructure\InMemoryActivities;
 use App\Kernel;
 use App\Tests\Fakes\StravaTarget;
@@ -248,6 +249,32 @@ final class GraphQLTest extends TestCase
         self::assertSame(
             [['path' => ['target'], 'code' => 'UNKNOWN_TARGET']],
             self::at($unknown, 'data', 'disconnectTitleTarget', 'userErrors'),
+        );
+    }
+
+    public function testLinksToTheActivityWhereTheHubKnowsIt(): void
+    {
+        $activity = TestActivity::fromGarmin('123', '2026-12-01T08:00:00Z', 'Ride');
+        $this->activities()->add($activity);
+        $externalIds = $this->container->get(ExternalIds::class);
+        self::assertInstanceOf(ExternalIds::class, $externalIds);
+        $externalIds->remember($activity->id, ExternalIds::STRAVA, '456');
+
+        self::assertSame(
+            [
+                'garmin' => 'https://connect.garmin.com/modern/activity/123',
+                'strava' => 'https://www.strava.com/activities/456',
+                'ridewithgps' => null,
+            ],
+            self::at(
+                $this->query(
+                    'query ($id: ID!) { activity(id: $id) { links { garmin strava ridewithgps } } }',
+                    ['id' => $activity->id->asString()],
+                ),
+                'data',
+                'activity',
+                'links',
+            ),
         );
     }
 

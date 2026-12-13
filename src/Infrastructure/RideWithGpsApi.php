@@ -6,6 +6,7 @@ namespace App\Infrastructure;
 
 use App\Domain\Activity;
 use App\Domain\PushOutcome;
+use App\Domain\PushResult;
 use App\Domain\TitleTarget;
 use App\Domain\TitleTargetAccount;
 use DateTimeImmutable;
@@ -24,7 +25,8 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  *   within 90 s of the start, the closest. The list has no date filter and its order is not
  *   documented; it is read page by page, and reading stops after a page whose trips all departed
  *   more than a day before the start (the list comes newest first in practice), or after
- *   10 pages.
+ *   10 pages. The trip's id is given back and kept by the hub, so the next rename needs no
+ *   search; a known id Ride with GPS no longer has (404) is searched for again.
  * - **Renaming:** `PUT /api/v1/trips/{id}.json` with `{"trip": {"name", "description"}}`; only the
  *   fields sent change, and the description is sent only when the hub's is not empty.
  * - **Pace:** at most one request a second (RequestPacer), so hundreds of names owed after an import
@@ -126,40 +128,59 @@ final readonly class RideWithGpsApi implements TitleTarget, TitleTargetAccount
         $this->tokens->forget();
     }
 
-    public function push(Activity $activity): PushOutcome
+    public function push(Activity $activity, ?string $knownId = null): PushResult
     {
         $token = $this->token();
         if (!$this->configured() || $token === null) {
-            return PushOutcome::NotConnected;
+            return new PushResult(PushOutcome::NotConnected);
         }
         try {
+            if ($knownId !== null) {
+                $status = $this->rename($token, $knownId, $activity);
+                if ($status !== 404) {
+                    return $this->result($status, $knownId, $activity);
+                }
+                // Ride with GPS no longer has that trip: find it anew.
+            }
             $id = $this->find($token, $activity->startedAt);
             if ($id === null) {
-                return PushOutcome::NotThereYet;
+                return new PushResult(PushOutcome::NotThereYet);
             }
-            $fields = ['name' => $activity->name->asString()];
-            if ($activity->description->asString() !== '') {
-                $fields['description'] = $activity->description->asString();
-            }
-            $this->pacer->wait();
-            $status = $this->http->request('PUT', $this->baseUrl . '/api/v1/trips/' . $id . '.json', [
-                'headers' => ['Authorization' => 'Bearer ' . $token, 'Accept' => 'application/json'],
-                'json' => ['trip' => $fields],
-            ])->getStatusCode();
-            if ($status === 200) {
-                return PushOutcome::Pushed;
-            }
-            $this->logger->warning('Ride with GPS refused the rename of activity {id} ({status}).', [
-                'id' => $activity->id->asString(),
-                'status' => $status,
-            ]);
 
-            return $status === 401 ? PushOutcome::NotConnected : PushOutcome::Failed;
+            return $this->result($this->rename($token, $id, $activity), $id, $activity);
         } catch (ExceptionInterface $e) {
             $this->logger->warning('Ride with GPS did not answer: {error}', ['error' => $e->getMessage()]);
 
-            return PushOutcome::Failed;
+            return new PushResult(PushOutcome::Failed);
         }
+    }
+
+    /** Sets the name (and the description, unless the hub's is empty) on the trip; the status. */
+    private function rename(string $token, string $id, Activity $activity): int
+    {
+        $fields = ['name' => $activity->name->asString()];
+        if ($activity->description->asString() !== '') {
+            $fields['description'] = $activity->description->asString();
+        }
+        $this->pacer->wait();
+
+        return $this->http->request('PUT', $this->baseUrl . '/api/v1/trips/' . rawurlencode($id) . '.json', [
+            'headers' => ['Authorization' => 'Bearer ' . $token, 'Accept' => 'application/json'],
+            'json' => ['trip' => $fields],
+        ])->getStatusCode();
+    }
+
+    private function result(int $status, string $id, Activity $activity): PushResult
+    {
+        if ($status === 200) {
+            return new PushResult(PushOutcome::Pushed, $id);
+        }
+        $this->logger->warning('Ride with GPS refused the rename of activity {id} ({status}).', [
+            'id' => $activity->id->asString(),
+            'status' => $status,
+        ]);
+
+        return new PushResult($status === 401 ? PushOutcome::NotConnected : PushOutcome::Failed);
     }
 
     private function token(): ?string
