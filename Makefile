@@ -5,7 +5,7 @@ export HOST_GID := $(shell id -g)
 TEST := docker compose -f compose.test.yaml
 DEV := $(TEST) run --rm --no-TTY activities-dev
 
-.PHONY: install test lint check down setup up stop
+.PHONY: install test lint check down setup up stop deploy
 PLATFORM_DIR ?= ../personal-hub
 
 install: ## Composer dependencies into vendor/ (from composer.lock)
@@ -34,3 +34,6 @@ up: setup ## Build and start activities next to the platform, then compose the g
 
 stop: ## Stop activities on the platform (its data stays)
 	docker compose down
+
+deploy: ## Deploy the latest main commit to the server once its image is on Docker Hub
+	PLATFORM_DIR=$(PLATFORM_DIR) bin/deploy
