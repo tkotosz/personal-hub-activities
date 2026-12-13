@@ -35,7 +35,7 @@ project (`compose.test.yaml`: a PostgreSQL of their own, port 58432) apart from 
 - `schema/admin.graphql`: the subgraph. `features/`: the business rules (Behat).
 - `tests/`: `Unit/`, `Application/` (Behat contexts), `Ports/`, `Contract/`, `EndToEnd/`,
   `Architecture/Layers.php`, `Fakes/` (Garmin, title targets, clock, exports).
-- `docs/claude-tools.graphql`: the draft tools for gateway-mcp (they go into personal-hub).
+- `mcp-tools/admin.graphql`: its tools for Claude, served at `GET /mcp-tools/admin.graphql` (`McpToolsController`; label `personal-hub.mcp-tools`, personal-hub's `contract/mcp-tools.md`).
 
 ## Rules that are easy to break
 
