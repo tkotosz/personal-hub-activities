@@ -26,7 +26,7 @@ Feature: Import a Strava export
     Given the Strava export "uploads/export.zip" has "Old tour" started "2022-05-01 09:00" with the FIT file "activities/9.fit.gz"
     When the owner imports the Strava export "uploads/export.zip"
     Then the hub has 1 activity
-    And the activity named "Old tour" came from the Strava export, with its file kept
+    And the activity named "Old tour" came from the Strava export, with its file kept as plain FIT
 
   Scenario: Importing an export again does not undo a rename of an activity that came from it
     Given the Strava export "uploads/export.zip" has "Old tour" started "2022-05-01 09:00" with the FIT file "activities/9.fit.gz"
@@ -34,7 +34,7 @@ Feature: Import a Strava export
     And the owner renamed the activity named "Old tour" in the hub to "Tour of the lakes"
     When the owner imports the Strava export "uploads/export.zip"
     Then the hub has 1 activity
-    And the activity named "Tour of the lakes" came from the Strava export, with its file kept
+    And the activity named "Tour of the lakes" came from the Strava export, with its file kept as plain FIT
     And the import skipped 1 line
 
   Scenario: A line without a FIT file is left out

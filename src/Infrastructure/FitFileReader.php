@@ -209,6 +209,11 @@ final class FitFileReader implements ActivityFileReader
         return new DateTimeImmutable('@' . ($fitTimestamp + self::FIT_EPOCH))->setTimezone(new DateTimeZone('UTC'));
     }
 
+    public function plain(string $contents): string
+    {
+        return self::gunzipped($contents);
+    }
+
     private static function gunzipped(string $contents): string
     {
         if (!str_starts_with($contents, "\x1f\x8b")) {

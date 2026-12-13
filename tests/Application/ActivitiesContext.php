@@ -81,7 +81,7 @@ final class ActivitiesContext implements Context
         Assert::null($this->activity($garminId)->filePath);
     }
 
-    #[Then('the activity named :name came from the Strava export, with its file kept')]
+    #[Then('the activity named :name came from the Strava export, with its file kept as plain FIT')]
     public function cameFromTheExport(string $name): void
     {
         $found = array_values(array_filter(
@@ -92,6 +92,8 @@ final class ActivitiesContext implements Context
         Assert::same($found[0]->source->value, 'strava-export');
         Assert::notNull($found[0]->filePath);
         Assert::true($this->files->exists($found[0]->filePath));
+        $stored = $this->files->read($found[0]->filePath);
+        Assert::false(str_starts_with($stored, "\x1f\x8b"), 'stored unpacked, not gzip');
     }
 
     #[Then('the hub announced :type')]

@@ -98,6 +98,7 @@ final readonly class ImportStravaExport
             return 'skipped';
         }
         try {
+            $contents = $this->reader->plain($contents);
             $recording = $this->reader->read($contents);
         } catch (UnreadableFile) {
             return 'skipped';
