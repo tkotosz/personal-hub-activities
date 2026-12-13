@@ -54,9 +54,10 @@ final readonly class DbalActivities implements Activities
     public function update(Activity $activity): void
     {
         $changed = $this->db->executeStatement(
-            'UPDATE activities SET name = ?, description = ?, garmin_name = ?, garmin_description = ?,'
+            'UPDATE activities SET garmin_id = ?, name = ?, description = ?, garmin_name = ?, garmin_description = ?,'
             . ' updated_at = now() WHERE id = ?',
             [
+                $activity->garminId?->asString(),
                 $activity->name->asString(),
                 $activity->description->asString(),
                 $activity->garminName,

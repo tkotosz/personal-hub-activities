@@ -68,3 +68,21 @@ Feature: Sync activities from Garmin
     When the hub syncs with Garmin
     Then the sync stopped with "No Garmin Personal API key is set."
     And the last sync is reported as stopped with "No Garmin Personal API key is set."
+
+  Scenario: An activity the hub has from a Strava export is linked, not added twice
+    Given the Strava export "uploads/strava.zip" has "Hill repeats" started "2026-12-10 08:00" with the FIT file "activities/9.fit.gz"
+    And the owner imported the Strava export "uploads/strava.zip"
+    And Garmin has activity 101 "Budapest Cycling" started "2026-12-10 08:01"
+    When the hub syncs with Garmin
+    Then the hub has 1 activity
+    And the activity named "Hill repeats" is known to Garmin as 101
+    And Garmin was asked for 0 files
+
+  Scenario: A history comes in batch after batch, without waiting for the next hour
+    Given Garmin has 60 activities
+    When the hub syncs with Garmin
+    Then the hub has 50 activities
+    And the sync carries on with the rest shortly
+    When the hub syncs with Garmin
+    Then the hub has 60 activities
+    And the sync waits for the next hourly run

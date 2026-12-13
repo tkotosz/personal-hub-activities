@@ -62,6 +62,20 @@ final class TestFit
         return "\x0E\x10" . pack('v', 2190) . pack('V', strlen($records)) . '.FIT' . "\x00\x00" . $records . "\x00\x00";
     }
 
+    /**
+     * The same file with a `file_id` message first, as every FIT file a device writes has: its
+     * type (4: an activity; 32: monitoring, …) and when it was created.
+     */
+    public static function withFileId(string $fit, string $created, int $type = 4): string
+    {
+        // definition, local 3: file_id (0): type(0) enum, time_created(4) uint32
+        $fileId = "\x43" . "\x00\x00" . pack('v', 0) . "\x02" . "\x00\x01\x00" . "\x04\x04\x86"
+            . "\x03" . pack('C', $type) . pack('V', self::fit($created));
+        $records = $fileId . substr($fit, 14, -2);
+
+        return substr($fit, 0, 4) . pack('V', strlen($records)) . '.FIT' . "\x00\x00" . $records . "\x00\x00";
+    }
+
     private static function fit(string $time): int
     {
         return new DateTimeImmutable($time)->getTimestamp() - self::FIT_EPOCH;

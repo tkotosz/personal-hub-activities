@@ -18,6 +18,9 @@ use DateTimeImmutable;
  */
 final readonly class Activity
 {
+    /** Two recordings of one activity start within this many seconds of each other. */
+    public const int SAME_START_SECONDS = 120;
+
     public function __construct(
         public ActivityId $id,
         public ActivitySource $source,
@@ -100,6 +103,34 @@ final readonly class Activity
         }
 
         return $this->renamed($name, $description);
+    }
+
+    /**
+     * Garmin has this activity (found by its start time) though the hub got it elsewhere (a
+     * Strava export): from now on it is the same activity there. The hub's name stays; Garmin's
+     * name is remembered as the last one seen there, so only a later rename in Garmin Connect
+     * replaces the hub's.
+     */
+    public function linkedToGarmin(
+        GarminActivityId $garminId,
+        ActivityName $garminName,
+        ?Description $garminDescription,
+    ): self {
+        return new self(
+            $this->id,
+            $this->source,
+            $garminId,
+            $this->sport,
+            $this->startedAt,
+            $this->durationSeconds,
+            $this->distanceMeters,
+            $this->elevationGainMeters,
+            $this->name,
+            $this->description,
+            $garminName->asString(),
+            $garminDescription?->asString(),
+            $this->filePath,
+        );
     }
 
     private function with(

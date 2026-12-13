@@ -51,6 +51,24 @@ In the admin app (Activities → Garmin): the Personal API key, created in Garmi
 when it expires. Or on the console: `bin/console activities:set-garmin-key --expires-at=<date>`
 with the key on standard input.
 
+## The history
+
+The sync downloads at most 50 new activities a run. While Garmin still has more, the worker runs
+it again after a few seconds instead of at the next hourly run, so a history of hundreds of
+activities comes in within half an hour. Faster, from the owner's own exports (upload them in
+the admin app's Files, folder `activities`, then on the Activities screen, or with the tools):
+
+1. **Garmin export** (Garmin account → Data management → Export your data): every activity the
+   hub does not have yet, with its FIT file, at once (`importGarminExport`,
+   `bin/console activities:import-garmin-export <path>`). The export's FIT files are matched to
+   its activity list by start time.
+2. **Strava export** (Strava → Settings → My account → Download your data; the ZIP without media
+   is enough): the names given on Strava, for the activities that still have Garmin's name, and
+   the activities recorded elsewhere (`importStravaExport`).
+
+Either order works: the sync, the two imports and the start-time match (two recordings within
+two minutes are one activity) keep every activity once.
+
 ## Connecting Strava (renames)
 
 Strava allows one API app per account, and the owner's account has one: the Wornways app. Its

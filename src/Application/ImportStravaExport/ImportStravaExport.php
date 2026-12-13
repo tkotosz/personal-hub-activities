@@ -34,9 +34,6 @@ use function Safe\preg_replace;
  */
 final readonly class ImportStravaExport
 {
-    /** Two recordings of one activity start within this many seconds of each other. */
-    public const int SAME_START_SECONDS = 120;
-
     public function __construct(
         private StravaExports $exports,
         private Activities $activities,
@@ -59,7 +56,7 @@ final readonly class ImportStravaExport
         $named = $added = $skipped = 0;
         try {
             foreach ($export->rows() as $row) {
-                $known = $this->activities->startedNear($row->startedAt, self::SAME_START_SECONDS);
+                $known = $this->activities->startedNear($row->startedAt, Activity::SAME_START_SECONDS);
                 $result = $known !== null ? $this->name($known, $row) : $this->add($export, $row);
                 $named += $result === 'named' ? 1 : 0;
                 $added += $result === 'added' ? 1 : 0;
