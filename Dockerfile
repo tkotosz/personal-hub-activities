@@ -10,9 +10,6 @@ FROM base AS dev
 ENV APP_ENV=dev
 
 FROM base AS prod
-# Temporary: tkotosz/personal-hub-flysystem until it is on Packagist (composer.json, the build
-# context `flysystem` in compose.yaml).
-COPY --from=flysystem --exclude=vendor --exclude=.git . /packages/personal-hub-flysystem
 COPY composer.json composer.lock symfony.lock ./
 RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-progress
 COPY . .

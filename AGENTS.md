@@ -46,7 +46,7 @@ project (`compose.test.yaml`: a PostgreSQL of their own, port 58432) apart from 
 - The original files go through `ActivityFiles` (Flysystem): the hub's files service when
   `FILES_URL` is set (`tkotosz/personal-hub-flysystem`, this service's `SERVICE_TOKEN`; whole
   paths `activities/…`), otherwise a local folder. `tkotosz/personal-hub-flysystem` comes from
-  `../personal-hub-flysystem` until it is on Packagist (README, "Temporary").
+  its GitHub repository until it is on Packagist (README, "Temporary").
 - Towards Strava and Ride with GPS only the rename: find the copy by start time, set name and
   description (the description only when the hub's is not empty), keep nothing read there. The
   adapters are tested against made-up answers only, never the owner's accounts.

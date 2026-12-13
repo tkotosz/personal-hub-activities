@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "990eaa8e9bdf1142f154fab2f24c23d5",
+    "content-hash": "f67dccb763ac6449eb025c9791be9b48",
     "packages": [
         {
             "name": "artprima/prometheus-metrics-bundle",
@@ -6560,10 +6560,16 @@
         {
             "name": "tkotosz/personal-hub-flysystem",
             "version": "0.1.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/tkotosz/personal-hub-flysystem.git",
+                "reference": "1e62dfefcdc2fe5004ce7f86be63ee537a6398f3"
+            },
             "dist": {
-                "type": "path",
-                "url": "/packages/personal-hub-flysystem",
-                "reference": "9b4f20e1f6ca36aec94ddc0533800cb5e582c927"
+                "type": "zip",
+                "url": "https://api.github.com/repos/tkotosz/personal-hub-flysystem/zipball/1e62dfefcdc2fe5004ce7f86be63ee537a6398f3",
+                "reference": "1e62dfefcdc2fe5004ce7f86be63ee537a6398f3",
+                "shasum": ""
             },
             "require": {
                 "league/flysystem": "^3.36",
@@ -6604,10 +6610,11 @@
                 "flysystem",
                 "personal-hub"
             ],
-            "transport-options": {
-                "symlink": false,
-                "relative": false
-            }
+            "support": {
+                "source": "https://github.com/tkotosz/personal-hub-flysystem/tree/0.1.0",
+                "issues": "https://github.com/tkotosz/personal-hub-flysystem/issues"
+            },
+            "time": "2026-12-13T15:06:24+00:00"
         },
         {
             "name": "tkotosz/personal-hub-sdk",

@@ -57,14 +57,8 @@
     },
     "repositories": [
         {
-            "type": "path",
-            "url": "/packages/personal-hub-flysystem",
-            "options": {
-                "symlink": false,
-                "versions": {
-                    "tkotosz/personal-hub-flysystem": "0.1.0"
-                }
-            }
+            "type": "vcs",
+            "url": "https://github.com/tkotosz/personal-hub-flysystem"
         }
     ],
     "config": {
@@ -110,6 +104,6 @@
         "runtime": {
             "disable_dotenv": true
         },
-        "temporary-path-repository": "tkotosz/personal-hub-flysystem is not on Packagist yet: it comes from ../personal-hub-flysystem, mounted at /packages/personal-hub-flysystem (compose.test.yaml) or copied there in the image (Dockerfile, build context `flysystem`). Remove `repositories` once it is released."
+        "temporary-vcs-repository": "tkotosz/personal-hub-flysystem is not on Packagist yet: Composer takes its 0.1.0 tag from its GitHub repository. Remove `repositories` once it is on Packagist (README, Temporary)."
     }
 }

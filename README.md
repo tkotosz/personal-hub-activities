@@ -15,6 +15,14 @@ See `AGENTS.md` for how it is built and tested.
 service must run too (`FILES_URL`, default `http://files:8080`); with `FILES_URL` empty the
 original files go to a local folder instead.
 
+## CI and the image
+
+GitHub Actions runs `make check`'s steps on every pull request and push to `main` (`ci.yml`), and
+publishes `tkotosz/personal-hub-activities:<commit>` (and `:latest`) to Docker Hub on every push
+to `main` (`image.yml`; the repository secret `DOCKERHUB_TOKEN`, a Docker Hub token with Read &
+Write). Dependabot's grouped updates merge on their own once CI passes. A deploy script that
+takes the image of the deployed commit (as hello's `bin/deploy`) is still to come.
+
 ## Connecting Garmin
 
 In the admin app (Activities → Garmin): the Personal API key, created in Garmin Connect, and
@@ -50,10 +58,9 @@ Disconnect from the admin app or with the `disconnectTitleTarget` mutation.
    `RIDEWITHGPS_CLIENT_SECRET`; `docker compose up -d`.
 3. In the admin app: Activities → Ride with GPS → Connect, and authorize.
 
-## Temporary: tkotosz/personal-hub-flysystem from a folder
+## Temporary: tkotosz/personal-hub-flysystem from GitHub
 
-Until `tkotosz/personal-hub-flysystem` is on Packagist, Composer takes it from
-`../personal-hub-flysystem` (a path repository, `repositories` and `extra` in `composer.json`):
-mounted at `/packages/personal-hub-flysystem` for the tests (`compose.test.yaml`) and copied into
-the image from the build context `flysystem` (`compose.yaml`, `Dockerfile`). Once it is released:
-remove those, require it from Packagist, `composer update tkotosz/personal-hub-flysystem`.
+Until `tkotosz/personal-hub-flysystem` is on Packagist, Composer takes its `0.1.0` tag straight
+from its GitHub repository (a VCS repository, `repositories` and `extra` in `composer.json`).
+Once it is on Packagist: remove those two entries and run
+`composer update tkotosz/personal-hub-flysystem`.

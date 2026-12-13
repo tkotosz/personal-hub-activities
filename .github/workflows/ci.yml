@@ -1,0 +1,72 @@
+# Tests and static analysis on every pull request and push to main: the same dev image as
+# `make check`, against a PostgreSQL service with activities' migrations applied. The message
+# broker is not needed (events go to the outbox table; the tests use the in-memory transport).
+# The end-to-end check with the whole platform stays local (personal-hub's `make e2e`).
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests, PHPStan and PHPCS
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      database:
+        image: postgres:18.7-alpine
+        env:
+          POSTGRES_USER: activities
+          POSTGRES_PASSWORD: activities
+          POSTGRES_DB: activities
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U activities"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build the dev image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: dev
+          tags: personal-hub/activities-dev
+          load: true
+          cache-from: type=gha,scope=dev
+          cache-to: type=gha,scope=dev,mode=max
+
+      - name: Install, migrate, test, analyse
+        run: |
+          docker run --rm --network host -v "$PWD:/app" \
+            -e APP_ENV=test \
+            -e APP_SECRET=ci \
+            -e DATABASE_URL='postgresql://activities:activities@127.0.0.1:5432/activities?serverVersion=18&charset=utf8' \
+            -e MESSAGE_BROKER_DSN=in-memory:// \
+            -e MESSAGE_BROKER_HOST=none \
+            -e COMPOSER_AUTH='{"github-oauth":{"github.com":"${{ github.token }}"}}' \
+            personal-hub/activities-dev sh -ec '
+              composer install --no-progress --no-interaction
+              composer validate
+              composer audit --locked
+              bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
+              vendor/bin/phpunit
+              vendor/bin/behat --strict --no-interaction
+              vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+              vendor/bin/phpcs
+            '
