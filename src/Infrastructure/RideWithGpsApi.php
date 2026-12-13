@@ -27,6 +27,8 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  *   10 pages.
  * - **Renaming:** `PUT /api/v1/trips/{id}.json` with `{"trip": {"name", "description"}}`; only the
  *   fields sent change, and the description is sent only when the hub's is not empty.
+ * - **Pace:** at most one request a second (RequestPacer), so hundreds of names owed after an import
+ *   reach Ride with GPS steadily; its API terms ask clients not to disrupt the service.
  * - **Tokens:** OAuth with the hub's own API client; the access token does not expire (revoked on
  *   disconnect). Connected from the admin app.
  */
@@ -45,6 +47,7 @@ final readonly class RideWithGpsApi implements TitleTarget, TitleTargetAccount
         private string $clientId,
         #[SensitiveParameter] private string $clientSecret,
         string $baseUrl,
+        private RequestPacer $pacer,
     ) {
         $this->baseUrl = rtrim($baseUrl, '/');
     }
@@ -138,6 +141,7 @@ final readonly class RideWithGpsApi implements TitleTarget, TitleTargetAccount
             if ($activity->description->asString() !== '') {
                 $fields['description'] = $activity->description->asString();
             }
+            $this->pacer->wait();
             $status = $this->http->request('PUT', $this->baseUrl . '/api/v1/trips/' . $id . '.json', [
                 'headers' => ['Authorization' => 'Bearer ' . $token, 'Accept' => 'application/json'],
                 'json' => ['trip' => $fields],
@@ -172,6 +176,7 @@ final readonly class RideWithGpsApi implements TitleTarget, TitleTargetAccount
         $best = null;
         $bestGap = self::MATCH_SECONDS + 1;
         for ($page = 1; $page <= self::MAX_PAGES; $page++) {
+            $this->pacer->wait();
             $trips = $this->http->request('GET', $this->baseUrl . '/api/v1/trips.json', [
                 'headers' => ['Authorization' => 'Bearer ' . $token, 'Accept' => 'application/json'],
                 'query' => ['page' => $page, 'page_size' => self::PAGE_SIZE],

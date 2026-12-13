@@ -48,6 +48,16 @@ final readonly class CachedActivityFiles implements ActivityFiles
         return $this->files->exists($path);
     }
 
+    public function delete(string $path): void
+    {
+        $this->files->delete($path);
+        try {
+            $this->cache->delete($path);
+        } catch (FilesystemException) {
+            // a stale cache entry is never read: nothing points to the path any more
+        }
+    }
+
     private function keep(string $path, string $contents): void
     {
         try {

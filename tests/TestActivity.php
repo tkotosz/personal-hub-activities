@@ -53,6 +53,32 @@ final class TestActivity
         );
     }
 
+    /** An activity the hub added from a Strava export (no Garmin id, no Garmin name). */
+    public static function fromStravaExport(
+        string $stravaId,
+        string $start,
+        string $name,
+        string $sport = 'cycling',
+    ): Activity {
+        $startedAt = new DateTimeImmutable($start);
+
+        return new Activity(
+            ActivityId::fromStored(UuidV7::generate($startedAt)),
+            ActivitySource::StravaExport,
+            null,
+            Sport::fromTrusted($sport),
+            $startedAt,
+            3600,
+            20000.0,
+            150.0,
+            ActivityName::fromTrusted($name),
+            Description::fromTrusted(''),
+            null,
+            null,
+            'activities/' . $startedAt->format('Y') . '/strava-' . $stravaId . '.fit',
+        );
+    }
+
     public static function listed(
         string $garminId,
         string $start,

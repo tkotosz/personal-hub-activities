@@ -8,10 +8,10 @@ use App\Application\ImportStravaExport\Data\ImportReport;
 use App\Application\TitleTargets;
 use App\Domain\Activities;
 use App\Domain\Activity;
-use App\Domain\ActivityFileReader;
 use App\Domain\ActivityFiles;
 use App\Domain\ActivitySource;
 use App\Domain\Events;
+use App\Domain\Recording;
 use App\Domain\Sport;
 use App\Domain\StravaExport;
 use App\Domain\StravaExportRow;
@@ -21,7 +21,6 @@ use App\Domain\Transaction;
 use App\Domain\UnreadableFile;
 use DateTimeZone;
 
-use function Safe\preg_match;
 use function Safe\preg_replace;
 
 /**
@@ -30,7 +29,8 @@ use function Safe\preg_replace;
  * not have from the export's FIT files.
  *
  * A name is taken only while the activity still has the name it got from Garmin: an export is old
- * history and must not undo a rename made since (Activity::namedByExport()).
+ * history and must not undo a rename made since (Activity::namedByExport()). A name taken from the
+ * export is owed to the title targets except Strava, which has it already.
  */
 final readonly class ImportStravaExport
 {
@@ -38,7 +38,7 @@ final readonly class ImportStravaExport
         private StravaExports $exports,
         private Activities $activities,
         private ActivityFiles $files,
-        private ActivityFileReader $reader,
+        private ExportLines $lines,
         private TitlePushes $pushes,
         private TitleTargets $targets,
         private Events $events,
@@ -56,8 +56,13 @@ final readonly class ImportStravaExport
         $named = $added = $skipped = 0;
         try {
             foreach ($export->rows() as $row) {
-                $known = $this->activities->startedNear($row->startedAt, Activity::SAME_START_SECONDS);
-                $result = $known !== null ? $this->name($known, $row) : $this->add($export, $row);
+                $file = $this->lines->fitFile($export, $row);
+                $known = $this->lines->known($row, $file);
+                $result = match (true) {
+                    $known !== null => $this->name($known, $row),
+                    $file !== null => $this->add($row, $file[0], $file[1]),
+                    default => 'skipped',
+                };
                 $named += $result === 'named' ? 1 : 0;
                 $added += $result === 'added' ? 1 : 0;
                 $skipped += $result === 'skipped' ? 1 : 0;
@@ -77,29 +82,16 @@ final readonly class ImportStravaExport
         }
         $this->transaction->run(function () use ($named): void {
             $this->activities->update($named);
-            $this->targets->oweAll($this->pushes, $named->id);
+            // Strava has this name already (it came from Strava's export): only the others need it.
+            $this->targets->oweAllExcept($this->pushes, $named->id, TitleTargets::STRAVA);
             $this->events->record('activities.activity.renamed', $named->id, ['id' => $named->id->asString()]);
         });
 
         return 'named';
     }
 
-    private function add(StravaExport $export, StravaExportRow $row): string
+    private function add(StravaExportRow $row, string $contents, Recording $recording): string
     {
-        $fileName = $row->fileName;
-        if ($fileName === null || preg_match('/\.fit(\.gz)?$/i', $fileName) !== 1) {
-            return 'skipped';
-        }
-        $contents = $export->file($fileName);
-        if ($contents === null) {
-            return 'skipped';
-        }
-        try {
-            $contents = $this->reader->plain($contents);
-            $recording = $this->reader->read($contents);
-        } catch (UnreadableFile) {
-            return 'skipped';
-        }
         $startedAt = $recording->startedAt ?? $row->startedAt;
         $sport = $recording->sport ?? Sport::other();
         $start = $startedAt->setTimezone(new DateTimeZone('UTC'));

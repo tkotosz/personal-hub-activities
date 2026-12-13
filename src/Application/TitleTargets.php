@@ -11,6 +11,9 @@ use App\Domain\TitleTarget;
 /** The title targets configured for this hub (none until their adapters exist). */
 final readonly class TitleTargets
 {
+    /** The name of the Strava target (StravaApi::name()). */
+    public const string STRAVA = 'strava';
+
     /** @param iterable<TitleTarget> $targets */
     public function __construct(private iterable $targets)
     {
@@ -25,6 +28,19 @@ final readonly class TitleTargets
         }
 
         return null;
+    }
+
+    /**
+     * The activity took a name a target already has (a Strava export's name): every other target
+     * is owed a push.
+     */
+    public function oweAllExcept(TitlePushes $pushes, ActivityId $activity, string $exceptTarget): void
+    {
+        foreach ($this->targets as $target) {
+            if ($target->name() !== $exceptTarget) {
+                $pushes->owe($activity, $target->name());
+            }
+        }
     }
 
     /** The activity's name or description changed: every target is owed a push. */

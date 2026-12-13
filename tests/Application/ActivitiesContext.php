@@ -18,6 +18,9 @@ use Webmozart\Assert\Assert;
 /** The activities the hub keeps: setting them up, and checking them. Used by every feature. */
 final class ActivitiesContext implements Context
 {
+    /** @var list<string> the files of the activities set up as from a Strava export */
+    private array $exportFiles = [];
+
     public function __construct(
         private readonly InMemoryActivities $activities,
         private readonly InMemoryEvents $events,
@@ -29,6 +32,39 @@ final class ActivitiesContext implements Context
     public function theHubHas(string $garminId, string $name, string $start): void
     {
         $this->activities->add(TestActivity::fromGarmin($garminId, Times::of($start)->format('c'), $name));
+    }
+
+    #[Given('the hub has the :sport activity :garminId :name started :start')]
+    public function theHubHasSport(string $sport, string $garminId, string $name, string $start): void
+    {
+        $this->activities->add(
+            TestActivity::fromGarmin($garminId, Times::of($start)->format('c'), $name, sport: $sport),
+        );
+    }
+
+    /** An activity added earlier from a Strava export, its FIT file in the hub's files. */
+    #[Given('the hub has the activity :name from a Strava export, started :start')]
+    public function theHubHasFromExport(string $name, string $start): void
+    {
+        $activity = TestActivity::fromStravaExport(
+            (string) (count($this->activities->all()) + 900),
+            Times::of($start)->format('c'),
+            $name,
+        );
+        $this->activities->add($activity);
+        if ($activity->filePath !== null) {
+            $this->files->write($activity->filePath, 'FIT');
+            $this->exportFiles[] = $activity->filePath;
+        }
+    }
+
+    #[Then('no activity from a Strava export is left, nor its file')]
+    public function noneFromExport(): void
+    {
+        Assert::same($this->activities->fromStravaExport(), []);
+        foreach ($this->exportFiles as $path) {
+            Assert::false($this->files->exists($path), $path . ' is gone');
+        }
     }
 
     #[Given('the hub has these activities:')]

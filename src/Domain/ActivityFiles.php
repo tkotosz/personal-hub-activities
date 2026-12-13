@@ -19,4 +19,11 @@ interface ActivityFiles
     public function read(string $path): string;
 
     public function exists(string $path): bool;
+
+    /**
+     * Deletes the file; a file already gone is fine.
+     *
+     * @throws RuntimeException when the file cannot be deleted
+     */
+    public function delete(string $path): void;
 }

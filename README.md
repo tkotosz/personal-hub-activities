@@ -69,6 +69,25 @@ the admin app's Files, folder `activities`, then on the Activities screen, or wi
 Either order works: the sync, the two imports and the start-time match (two recordings within
 two minutes are one activity) keep every activity once.
 
+### Matching, and two one-time repairs
+
+An activity from an export is the same as one the hub has when it starts within two minutes of
+it; for a Strava export line, the start comes from its FIT file (Strava's "Activity Date" can be
+minutes off on long activities), and the sport is not compared (Strava and Garmin name sports
+differently). A name taken from a Strava export is owed to Ride with GPS only: Strava has it.
+
+Imports before 2026-12-13 matched on Strava's date and owed Strava too. Once, in
+`/opt/services/activities` (both are safe to repeat and print counts only):
+
+```sh
+docker compose exec activities bin/console activities:merge-duplicates
+docker compose exec activities bin/console activities:forget-export-pushes activities/strava_export_no_media.zip
+```
+
+The first merges the activities an export added a second time into their Garmin twins (the
+twin takes the export's name while it still has Garmin's; the duplicate and its file go); the
+second drops the Strava pushes owed for names that came from that export.
+
 ## Connecting Strava (renames)
 
 Strava allows one API app per account, and the owner's account has one: the Wornways app. Its

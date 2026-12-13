@@ -116,4 +116,29 @@ final class ActivitiesTest extends TestCase
 
         self::assertLessThan(0, strcmp($earlier->asString(), $later->asString()));
     }
+
+    /** @param Closure(): Activities $store */
+    #[DataProvider('stores')]
+    public function testFindsTheGarminActivityNearAStartAndListsTheExportOnes(Closure $store): void
+    {
+        $activities = $store();
+        $garmin = TestActivity::fromGarmin('101', '2026-01-04T10:02:00Z', 'Resort Skiing');
+        $export = TestActivity::fromStravaExport('9', '2026-01-04T10:02:00Z', 'Ski day');
+        $older = TestActivity::fromStravaExport('8', '2025-10-30T15:29:00Z', 'Zwift');
+        $activities->add($garmin);
+        $activities->add($export);
+        $activities->add($older);
+
+        $near = $activities->garminStartedNear(new DateTimeImmutable('2026-01-04T10:03:00Z'), 120);
+        self::assertSame($garmin->id->asString(), $near?->id->asString());
+        self::assertNull($activities->garminStartedNear(new DateTimeImmutable('2025-10-30T15:29:00Z'), 120));
+        self::assertSame(
+            [$older->id->asString(), $export->id->asString()],
+            array_map(static fn ($a): string => $a->id->asString(), $activities->fromStravaExport()),
+        );
+
+        $activities->remove($export->id);
+        self::assertNull($activities->get($export->id));
+        self::assertCount(1, $activities->fromStravaExport());
+    }
 }

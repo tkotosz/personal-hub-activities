@@ -8,6 +8,7 @@ use App\Tests\Application\ClockContext;
 use App\Tests\Application\GarminContext;
 use App\Tests\Application\ImportGarminExportContext;
 use App\Tests\Application\ImportStravaExportContext;
+use App\Tests\Application\MergeDuplicatesContext;
 use App\Tests\Application\RenameActivityContext;
 use App\Tests\Application\SyncActivitiesContext;
 use App\Tests\Application\TitlePushesContext;
@@ -34,6 +35,7 @@ return new Config()->withProfile(
             TitlePushesContext::class,
             ImportStravaExportContext::class,
             ImportGarminExportContext::class,
+            MergeDuplicatesContext::class,
             ActivityTotalsContext::class,
         ),
     ),

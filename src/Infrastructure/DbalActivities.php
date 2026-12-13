@@ -91,6 +91,34 @@ final readonly class DbalActivities implements Activities
         );
     }
 
+    public function garminStartedNear(DateTimeImmutable $time, int $withinSeconds): ?Activity
+    {
+        $at = $time->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:sP');
+
+        return $this->one(
+            'garmin_id IS NOT NULL'
+            . ' AND started_at BETWEEN ?::timestamptz - make_interval(secs => ?)'
+            . ' AND ?::timestamptz + make_interval(secs => ?)'
+            . ' ORDER BY abs(extract(epoch FROM started_at - ?::timestamptz))',
+            [$at, $withinSeconds, $at, $withinSeconds, $at],
+        );
+    }
+
+    public function fromStravaExport(): array
+    {
+        $rows = $this->db->fetchAllAssociative(
+            'SELECT ' . self::COLUMNS . ' FROM activities WHERE source = ? ORDER BY started_at',
+            [ActivitySource::StravaExport->value],
+        );
+
+        return array_map(self::activity(...), $rows);
+    }
+
+    public function remove(ActivityId $id): void
+    {
+        $this->db->executeStatement('DELETE FROM activities WHERE id = ?', [$id->asString()]);
+    }
+
     /** @param list<mixed> $params */
     private function one(string $where, array $params): ?Activity
     {

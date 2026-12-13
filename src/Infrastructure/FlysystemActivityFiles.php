@@ -38,6 +38,15 @@ final readonly class FlysystemActivityFiles implements ActivityFiles
         }
     }
 
+    public function delete(string $path): void
+    {
+        try {
+            $this->files->delete($path);
+        } catch (FilesystemException $e) {
+            throw new RuntimeException(sprintf('Cannot delete %s: %s', $path, $e->getMessage()), 0, $e);
+        }
+    }
+
     public function exists(string $path): bool
     {
         try {
