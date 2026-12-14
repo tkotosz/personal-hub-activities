@@ -56,7 +56,7 @@ final readonly class RenameActivity
         if ($changed) {
             $this->transaction->run(function () use ($renamed): void {
                 $this->activities->update($renamed);
-                $this->targets->oweAll($this->pushes, $renamed->id);
+                $this->targets->oweAll($this->pushes, $renamed);
                 $this->events->record('activities.activity.renamed', $renamed->id, ['id' => $renamed->id->asString()]);
             });
         }

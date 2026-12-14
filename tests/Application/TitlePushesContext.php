@@ -52,6 +52,12 @@ final class TitlePushesContext implements Context
         $this->pushes->owe($id, 'ridewithgps');
     }
 
+    #[Then('activity :garminId\'s name is owed to Strava only')]
+    public function owedToStravaOnly(string $garminId): void
+    {
+        Assert::same($this->owed($garminId), ['strava']);
+    }
+
     #[Then('activity :garminId\'s name is still owed to Strava')]
     public function stillOwedToStrava(string $garminId): void
     {
@@ -127,6 +133,12 @@ final class TitlePushesContext implements Context
             $this->rideWithGps->names[Find::activity($this->activities, $garminId)->id->asString()] ?? null,
             $name,
         );
+    }
+
+    #[Then('Ride with GPS has not been sent activity :garminId')]
+    public function rideWithGpsNotSent(string $garminId): void
+    {
+        Assert::keyNotExists($this->rideWithGps->names, Find::activity($this->activities, $garminId)->id->asString());
     }
 
     /** @return list<string> the targets still owed the activity's name, sorted */

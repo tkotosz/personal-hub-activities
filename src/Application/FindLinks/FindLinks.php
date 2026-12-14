@@ -23,8 +23,8 @@ use DateTimeImmutable;
  * activity from the last three days (Garmin uploads to Strava and Ride with GPS with a delay), and
  * after a week for an older one. An activity more than ten days old (the three days and that week)
  * not found is not on that target and never will be (only on Garmin, never uploaded there): it is
- * not looked up there again. A target that is not connected is skipped; one that fails stops for
- * the run.
+ * not looked up there again, and neither is an activity the target does not take. A target that is
+ * not connected is skipped; one that fails stops for the run.
  */
 final readonly class FindLinks
 {
@@ -47,6 +47,10 @@ final readonly class FindLinks
             foreach ($this->lookups->due($target->name(), $now, $limit) as $id) {
                 $activity = $this->activities->get($id);
                 if ($activity === null) {
+                    continue;
+                }
+                if (!$target->takes($activity)) {
+                    $this->lookups->notThere($id, $target->name());
                     continue;
                 }
                 $result = $target->locate($activity);

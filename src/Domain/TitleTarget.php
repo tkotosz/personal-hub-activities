@@ -14,6 +14,10 @@ interface TitleTarget
     /** A short name (`strava`, `ridewithgps`), stored with each pending push. */
     public function name(): string;
 
+    /** Whether the activity goes to this target at all (Garmin uploads it there): a target is never
+     * owed a push for, nor asked about, an activity it does not take. */
+    public function takes(Activity $activity): bool;
+
     /** @param ?string $knownId the target's id of the activity, when the hub has it */
     public function push(Activity $activity, ?string $knownId = null): PushResult;
 

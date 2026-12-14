@@ -4,7 +4,8 @@ Feature: Finding an activity's copies on Strava and Ride with GPS, for its links
   nothing is tried again after an hour for a recent activity (Garmin uploads with a delay) and
   after a week for an older one. An activity more than ten days old that is not found was never
   uploaded there: it is not looked up there again. Activities with a name owed to a target are left to the push,
-  which finds the copy anyway.
+  which finds the copy anyway. A virtual ride is never looked up on Ride with GPS: Garmin does not
+  upload those there.
 
   Background:
     Given it is "2026-12-13 12:00" now
@@ -79,3 +80,12 @@ Feature: Finding an activity's copies on Strava and Ride with GPS, for its links
     And Strava was asked about activity 102 0 times
     And Ride with GPS was asked about activity 102 0 times
     And activity 101 has no Strava id
+
+  Scenario: A virtual ride is not looked up on Ride with GPS
+    Given the hub has the "virtual_ride" activity 101 "Virtual Ride" started "2026-12-12 08:00"
+    When the links are looked up
+    Then Strava was asked about activity 101 1 time
+    And Ride with GPS was asked about activity 101 0 times
+    Given it is "2027-03-01 12:00" now
+    When the links are looked up
+    Then Ride with GPS was asked about activity 101 0 times

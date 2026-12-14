@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application;
 
-use App\Domain\ActivityId;
+use App\Domain\Activity;
 use App\Domain\TitlePushes;
 use App\Domain\TitleTarget;
 
@@ -43,22 +43,24 @@ final readonly class TitleTargets
 
     /**
      * The activity took a name a target already has (a Strava export's name): every other target
-     * is owed a push.
+     * that takes the activity is owed a push.
      */
-    public function oweAllExcept(TitlePushes $pushes, ActivityId $activity, string $exceptTarget): void
+    public function oweAllExcept(TitlePushes $pushes, Activity $activity, string $exceptTarget): void
     {
         foreach ($this->targets as $target) {
-            if ($target->name() !== $exceptTarget) {
-                $pushes->owe($activity, $target->name());
+            if ($target->name() !== $exceptTarget && $target->takes($activity)) {
+                $pushes->owe($activity->id, $target->name());
             }
         }
     }
 
-    /** The activity's name or description changed: every target is owed a push. */
-    public function oweAll(TitlePushes $pushes, ActivityId $activity): void
+    /** The activity's name or description changed: every target that takes it is owed a push. */
+    public function oweAll(TitlePushes $pushes, Activity $activity): void
     {
         foreach ($this->targets as $target) {
-            $pushes->owe($activity, $target->name());
+            if ($target->takes($activity)) {
+                $pushes->owe($activity->id, $target->name());
+            }
         }
     }
 }

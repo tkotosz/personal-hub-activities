@@ -46,6 +46,18 @@ final class RideWithGpsApiTest extends TestCase
         self::assertSame(PushOutcome::Failed, $api->push(self::ride('R'))->outcome);
     }
 
+    public function testTakesEveryActivityButVirtualRides(): void
+    {
+        $api = $this->api(static fn (): MockResponse => self::fail('no request'));
+
+        $of = static fn (string $sport): Activity
+            => TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'R', sport: $sport);
+
+        self::assertTrue($api->takes($of('road_biking')));
+        self::assertTrue($api->takes($of('walking')));
+        self::assertFalse($api->takes($of('virtual_ride')));
+    }
+
     public function testLocateFindsTheTripWithoutRenamingIt(): void
     {
         $this->connected();

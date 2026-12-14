@@ -33,6 +33,11 @@ final class StravaTarget implements TitleTarget, TitleTargetAccount
         return 'strava';
     }
 
+    public function takes(Activity $activity): bool
+    {
+        return true;
+    }
+
     public function push(Activity $activity, ?string $knownId = null): PushResult
     {
         $this->knownIds[$activity->id->asString()] = $knownId;

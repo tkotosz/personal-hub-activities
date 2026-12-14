@@ -62,6 +62,12 @@ final readonly class StravaApi implements TitleTarget, TitleTargetAccount
         return $this->tokens->available('strava');
     }
 
+    /** Garmin uploads every activity to Strava. */
+    public function takes(Activity $activity): bool
+    {
+        return true;
+    }
+
     public function push(Activity $activity, ?string $knownId = null): PushResult
     {
         try {
