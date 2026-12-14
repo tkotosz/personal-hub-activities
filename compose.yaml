@@ -59,6 +59,8 @@ services:
       personal-hub.subgraph.admin: http://activities:8080/graphql/admin
       # Its MCP tool files (GET /mcp-tools/<variant>.graphql), collected by the platform.
       personal-hub.mcp-tools: admin
+      # Its connections.yaml (public/connections.yaml): Strava, Ride with GPS, the Garmin key.
+      personal-hub.connections: "true"
       personal-hub.metrics: "8080"
       # What it is, the events it publishes, the patterns its queue is bound to and the outside
       # services it talks to (personal-hub contract/labels.md), for bin/diagram and

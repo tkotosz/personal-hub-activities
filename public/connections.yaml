@@ -1,0 +1,31 @@
+# What activities needs of personal-hub's connections service (its contract/connections.md): the
+# owner connects these on the admin app's Connections screen and grants them to activities.
+uses:
+  strava:
+    # read_all: to find "Only Me" activities too; write: the renames
+    scopes: [activity:read_all, activity:write]
+  ride-with-gps:
+    scopes: []
+  garmin: {}
+providers:
+  strava:
+    name: Strava
+    kind: oauth2
+    authorize_url: https://www.strava.com/oauth/authorize
+    token_url: https://www.strava.com/oauth/token
+    scope_separator: ","
+    # a fresh consent each time, so two connections of one account keep their own scopes
+    authorize_params: { approval_prompt: force }
+    account: athlete.firstname
+  ride-with-gps:
+    name: Ride with GPS
+    kind: oauth2
+    authorize_url: https://ridewithgps.com/oauth/authorize
+    token_url: https://ridewithgps.com/oauth/token.json
+  garmin:
+    name: Garmin Personal API key
+    kind: fields
+    fields:
+      - { name: key, label: Personal API key, secret: true }
+    # the expiry chosen in Garmin Connect: connections reminds the owner 14 and 2 days before
+    expires: true
