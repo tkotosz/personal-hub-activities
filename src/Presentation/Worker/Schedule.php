@@ -12,7 +12,7 @@ use Symfony\Component\Scheduler\RecurringMessage;
 use Symfony\Component\Scheduler\Schedule as SymfonySchedule;
 use Symfony\Component\Scheduler\ScheduleProviderInterface;
 
-/** Every hour a Garmin sync; every 15 minutes the title pushes (run by the worker). */
+/** Every hour a Garmin sync and the links; every 15 minutes the title pushes (run by the worker). */
 #[AsSchedule('activities')]
 final readonly class Schedule implements ScheduleProviderInterface
 {

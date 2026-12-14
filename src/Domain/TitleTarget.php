@@ -6,8 +6,9 @@ namespace App\Domain;
 
 /**
  * A place the activity's name and description are kept the same as the hub's (Strava, Ride with
- * GPS). It renames its copy of the activity: the one with the id the hub already knows for it, or
- * else the one found by start time (Garmin uploads there by itself), whose id it gives back.
+ * GPS). It renames its copy of the activity (Garmin uploads there by itself). How it finds the copy
+ * when the hub knows no id there yet depends on the target: SearchedCopies looks for it by start
+ * time and gives its id back; ListedCopies waits for MatchCopies to link it.
  */
 interface TitleTarget
 {
@@ -20,8 +21,4 @@ interface TitleTarget
 
     /** @param ?string $knownId the target's id of the activity, when the hub has it */
     public function push(Activity $activity, ?string $knownId = null): PushResult;
-
-    /** Looks for the target's copy of the activity by its start time, the same way a push does,
-     * without changing anything there: for a link. */
-    public function locate(Activity $activity): LocateResult;
 }

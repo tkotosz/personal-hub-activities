@@ -5,29 +5,33 @@ declare(strict_types=1);
 namespace App\Tests\Fakes;
 
 use App\Domain\Activity;
-use App\Domain\LocateOutcome;
-use App\Domain\LocateResult;
+use App\Domain\CopyListing;
+use App\Domain\ListedCopies;
+use App\Domain\ListedCopy;
 use App\Domain\PushOutcome;
 use App\Domain\PushResult;
-use App\Domain\TitleTarget;
 use App\Domain\TitleTargetAccount;
 use App\Infrastructure\RideWithGpsApi;
+use DateTimeImmutable;
 
-/** The ridewithgps title target as the tests set it up: what it answers, and the names it got. */
-final class RideWithGpsTarget implements TitleTarget, TitleTargetAccount
+/**
+ * The ridewithgps title target as the tests set it up: its trips, what it answers, and the names it
+ * got. Like RideWithGpsApi, it renames a trip by its id only, and lists every trip.
+ */
+final class RideWithGpsTarget implements ListedCopies, TitleTargetAccount
 {
     public PushOutcome $answer = PushOutcome::Pushed;
     /** @var array<string, string> activity id => the name pushed */
     public array $names = [];
-    /** @var array<string, string> activity id => the target's id of its copy, as the target finds it */
-    public array $copies = [];
+    /** @var array<int|string, DateTimeImmutable> trip id ("77" becomes an int key) => when it departed */
+    public array $trips = [];
     /** @var array<string, ?string> activity id => the id the hub gave with the push */
     public array $knownIds = [];
     public bool $connected = true;
-    /** When set, every lookup fails (the target is down or over its rate limit). */
+    /** When set, the trip list cannot be read whole (down, or a page failed). */
     public bool $failing = false;
-    /** @var array<string, int> activity id => how many times its copy was looked up */
-    public array $lookups = [];
+    /** How many times the trip list was read. */
+    public int $listings = 0;
 
     public function name(): string
     {
@@ -43,36 +47,36 @@ final class RideWithGpsTarget implements TitleTarget, TitleTargetAccount
     public function push(Activity $activity, ?string $knownId = null): PushResult
     {
         $this->knownIds[$activity->id->asString()] = $knownId;
+        if ($knownId === null) {
+            return new PushResult(PushOutcome::NotThereYet);
+        }
         if ($this->answer !== PushOutcome::Pushed) {
             return new PushResult($this->answer);
         }
+        if (!isset($this->trips[$knownId])) {
+            return new PushResult(PushOutcome::Gone);
+        }
         $this->names[$activity->id->asString()] = $activity->name->asString();
 
-        return new PushResult(
-            PushOutcome::Pushed,
-            $knownId
-                ?? $this->copies[$activity->id->asString()]
-                ?? 'ridewithgps-' . substr($activity->id->asString(), -6),
-        );
+        return new PushResult(PushOutcome::Pushed, $knownId);
     }
 
-    public function locate(Activity $activity): LocateResult
+    public function copies(): CopyListing
     {
-        $id = $activity->id->asString();
-        $this->lookups[$id] = ($this->lookups[$id] ?? 0) + 1;
+        $this->listings++;
         if (!$this->connected) {
-            return new LocateResult(LocateOutcome::NotConnected);
+            return CopyListing::notConnected();
         }
         if ($this->failing) {
-            return new LocateResult(LocateOutcome::Failed);
+            return CopyListing::failed();
         }
-        $copy = $this->copies[$id] ?? null;
+        $copies = [];
+        foreach ($this->trips as $id => $departedAt) {
+            $copies[] = new ListedCopy((string) $id, $departedAt);
+        }
 
-        return $copy === null
-            ? new LocateResult(LocateOutcome::NotFound)
-            : new LocateResult(LocateOutcome::Found, $copy);
+        return CopyListing::complete($copies);
     }
-
 
     public function connected(): bool
     {

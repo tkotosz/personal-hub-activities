@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Contract;
 
 use App\Domain\Activities;
+use App\Domain\Activity;
 use App\Domain\ActivityAlreadyExists;
 use App\Domain\ActivityName;
 use App\Domain\Description;
@@ -140,5 +141,21 @@ final class ActivitiesTest extends TestCase
         $activities->remove($export->id);
         self::assertNull($activities->get($export->id));
         self::assertCount(1, $activities->fromStravaExport());
+    }
+
+    /** @param Closure(): Activities $store */
+    #[DataProvider('stores')]
+    public function testGivesEveryActivityNewestFirst(Closure $store): void
+    {
+        $activities = $store();
+        $older = TestActivity::fromGarmin('1', '2026-12-10T08:00:00Z', 'Older');
+        $newer = TestActivity::fromGarmin('2', '2026-12-11T08:00:00Z', 'Newer');
+        $activities->add($older);
+        $activities->add($newer);
+
+        self::assertSame(
+            ['Newer', 'Older'],
+            array_map(static fn (Activity $a): string => $a->name->asString(), $activities->all()),
+        );
     }
 }

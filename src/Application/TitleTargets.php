@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Application;
 
 use App\Domain\Activity;
+use App\Domain\ListedCopies;
+use App\Domain\SearchedCopies;
 use App\Domain\TitlePushes;
 use App\Domain\TitleTarget;
 
@@ -28,6 +30,24 @@ final readonly class TitleTargets
         }
 
         return $all;
+    }
+
+    /** @return list<SearchedCopies> the targets that find one activity's copy by its start time */
+    public function searched(): array
+    {
+        return array_values(array_filter(
+            $this->all(),
+            static fn (TitleTarget $t): bool => $t instanceof SearchedCopies,
+        ));
+    }
+
+    /** @return list<ListedCopies> the targets whose copies are matched from their whole list */
+    public function listed(): array
+    {
+        return array_values(array_filter(
+            $this->all(),
+            static fn (TitleTarget $t): bool => $t instanceof ListedCopies,
+        ));
     }
 
     public function find(string $name): ?TitleTarget

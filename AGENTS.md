@@ -23,12 +23,14 @@ project (`compose.test.yaml`: a PostgreSQL of their own, port 58432) apart from 
 
 - `src/Domain/`: the model (activities, names, tracks) and the interfaces of what it needs
   (the store, Garmin, the files, the title targets, events, a transaction).
-- `src/Application/<UseCase>/`: SyncActivities, RenameActivity, PushTitles, ImportStravaExport,
-  ListActivities, ActivityTotals, GetTrack; `Jobs/` the messages the worker runs.
+- `src/Application/<UseCase>/`: SyncActivities, RenameActivity, PushTitles, FindLinks (Strava),
+  MatchCopies (Ride with GPS), ImportStravaExport, ListActivities, ActivityTotals, GetTrack; `Jobs/`
+  the messages the worker runs.
 - `src/Infrastructure/`: PostgreSQL (DBAL) and in-memory adapters, Flysystem files with a cache
   (`FilesChoice`: the hub's files service, or a local folder), Garmin's Personal API
-  (`HttpGarmin`), Strava and Ride with GPS for renames (`StravaApi`, `RideWithGpsApi`, each a
-  title target and the owner's account), the activity file readers (FIT, GPX, TCX:
+  (`HttpGarmin`), Strava and Ride with GPS for renames (`StravaApi`, a title target searched by
+  start time; `RideWithGpsApi`, one whose whole trip list is matched; each also the owner's
+  account), the activity file readers (FIT, GPX, TCX:
   `FileReaderByFormat`), Strava export ZIPs, the outside credentials from the platform's
   connections service (`ConnectionTokens`, `ConnectionsGarminKey`; `public/connections.yaml`).
 - `src/Presentation/`: `Http/` (GraphQL, health, metrics), `Cli/` (console), `Worker/` (jobs,
@@ -47,9 +49,11 @@ project (`compose.test.yaml`: a PostgreSQL of their own, port 58432) apart from 
 - The original files go through `ActivityFiles` (Flysystem): the hub's files service when
   `FILES_URL` is set (`tkotosz/personal-hub-flysystem`, this service's `SERVICE_TOKEN`; whole
   paths `activities/…`), otherwise a local folder.
-- Towards Strava and Ride with GPS only the rename: find the copy by start time, set name and
-  description (the description only when the hub's is not empty), keep nothing read there. The
-  adapters are tested against made-up answers only, never the owner's accounts.
+- Towards Strava and Ride with GPS only the rename: find the copy by start time (Strava's by a
+  search in a time window; Ride with GPS's by matching its whole trip list, `MatchCopies`), set
+  name and description (the description only when the hub's is not empty), keep nothing read there
+  but the copy's id. Virtual rides never go to Ride with GPS (Garmin does not upload them there).
+  The adapters are tested against made-up answers only, never the owner's accounts.
 - Every change others may care about is an event recorded in the change's transaction.
 - Real activity data never goes into git; test data is made up (tests/TestFit.php, TestGpx.php
   and TestTcx.php build the files).

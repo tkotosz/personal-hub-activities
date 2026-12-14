@@ -100,7 +100,7 @@ second drops the Strava pushes owed for names that came from that export.
 Every activity carries `links { garmin strava ridewithgps }` (GraphQL, and Claude's
 `activities_get` / `activities_list`): Garmin's from the sync; Strava's activity id from the
 owner's Strava export and from the copy found when a name is sent; Ride with GPS's trip id from
-the trip found when a name is sent. A known id is renamed directly (no search). For an export
+matching its trip list (below). A known id is renamed directly (no search). For an export
 imported before the hub kept these ids:
 
 ```sh
@@ -109,12 +109,19 @@ docker compose exec activities bin/console activities:backfill-strava-ids activi
 
 It changes nothing but the ids, prints counts only, and can be run again.
 
-Activities with no Strava or Ride with GPS id and no name owed there (new ones, or ones only on
-Garmin) are looked up by start time without renaming anything: 10 minutes after a sync that
-added activities, and every hour, at most 20 per target a run, newest first (well under
-Strava's read limits of 100 requests in 15 minutes and 1,000 a day). A lookup that found nothing
-is tried again after an hour for an activity from the last three days (Garmin uploads with a
-delay), after a week for an older one (`link_lookups`).
+Activities with no Strava id and no name owed there (new ones, or ones only on Garmin) are looked
+up on Strava by start time without renaming anything: 10 minutes after a sync that added
+activities, and every hour, at most 20 a run, newest first (well under Strava's read limits of
+100 requests in 15 minutes and 1,000 a day). A lookup that found nothing is tried again after an
+hour for an activity from the last three days (Garmin uploads with a delay), after a week for an
+older one, and not after ten days (`link_lookups`).
+
+Ride with GPS's trip list has no date filter and no order, so at the same times it is read whole
+(200 trips a page, one request a second) and matched to the activities with no trip yet: a trip
+and an activity that started within ten minutes of each other, closest first, each used once.
+Virtual rides are left out (Garmin does not upload them there). Each new link owes the
+activity's name there, so the hub's name lands on the trip. A list that could not be read whole
+links nothing. A renamed trip that is gone there (404) loses its link.
 
 ## Search
 

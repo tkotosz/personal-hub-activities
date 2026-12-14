@@ -9,11 +9,11 @@ use App\Domain\LocateOutcome;
 use App\Domain\LocateResult;
 use App\Domain\PushOutcome;
 use App\Domain\PushResult;
-use App\Domain\TitleTarget;
+use App\Domain\SearchedCopies;
 use App\Domain\TitleTargetAccount;
 
 /** The strava title target as the tests set it up: what it answers, and the names it got. */
-final class StravaTarget implements TitleTarget, TitleTargetAccount
+final class StravaTarget implements SearchedCopies, TitleTargetAccount
 {
     public PushOutcome $answer = PushOutcome::Pushed;
     /** @var array<string, string> activity id => the name pushed */

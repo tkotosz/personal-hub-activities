@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace App\Application\Jobs;
 
-/** Look up the copies on Strava and Ride with GPS of activities without a link there (FindLinks). */
+/** Link the activities without a link: look up their copies on Strava (FindLinks), match Ride with
+ * GPS's trip list to them (MatchCopies). */
 final readonly class FindLinksRequested
 {
 }

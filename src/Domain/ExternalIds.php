@@ -17,6 +17,12 @@ interface ExternalIds
     /** @return array<string, string> target name => id there */
     public function of(ActivityId $activity): array;
 
+    /** @return array<string, string> activity id => its id there, for every activity with one at the target */
+    public function onTarget(string $target): array;
+
     /** Keeps (or replaces) the activity's id at the target. */
     public function remember(ActivityId $activity, string $target, string $externalId): void;
+
+    /** The target no longer has that copy: the activity has no id there any more. */
+    public function forget(ActivityId $activity, string $target): void;
 }

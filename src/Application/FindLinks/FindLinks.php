@@ -14,17 +14,18 @@ use DateInterval;
 use DateTimeImmutable;
 
 /**
- * Finds the copies on the title targets of activities whose id there the hub does not know, by
- * start time, without renaming anything: for the links (Activity.links). Activities with a name owed
- * to a target are left to the push, which finds the copy anyway.
+ * Finds the copies on the searched title targets (Strava) of activities whose id there the hub does
+ * not know, by start time, without renaming anything: for the links (Activity.links). Activities
+ * with a name owed to a target are left to the push, which finds the copy anyway. The listed
+ * targets (Ride with GPS) are linked by MatchCopies instead.
  *
  * A few a run, newest first (each lookup is a request or more: Strava's read limit is 100 requests
  * in 15 minutes and 1,000 a day). A lookup that found nothing is tried again after an hour for an
  * activity from the last three days (Garmin uploads to Strava and Ride with GPS with a delay), and
  * after a week for an older one. An activity more than ten days old (the three days and that week)
  * not found is not on that target and never will be (only on Garmin, never uploaded there): it is
- * not looked up there again, and neither is an activity the target does not take. A target that is
- * not connected is skipped; one that fails stops for the run.
+ * not looked up there again. A target that is not connected is skipped; one that fails stops for
+ * the run.
  */
 final readonly class FindLinks
 {
@@ -43,14 +44,10 @@ final readonly class FindLinks
     public function run(DateTimeImmutable $now, int $limit = self::BATCH): LinksReport
     {
         $found = $notFound = $failed = 0;
-        foreach ($this->targets->all() as $target) {
+        foreach ($this->targets->searched() as $target) {
             foreach ($this->lookups->due($target->name(), $now, $limit) as $id) {
                 $activity = $this->activities->get($id);
                 if ($activity === null) {
-                    continue;
-                }
-                if (!$target->takes($activity)) {
-                    $this->lookups->notThere($id, $target->name());
                     continue;
                 }
                 $result = $target->locate($activity);

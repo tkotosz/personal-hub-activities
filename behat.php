@@ -9,6 +9,7 @@ use App\Tests\Application\ClockContext;
 use App\Tests\Application\GarminContext;
 use App\Tests\Application\ImportGarminExportContext;
 use App\Tests\Application\ImportStravaExportContext;
+use App\Tests\Application\MatchCopiesContext;
 use App\Tests\Application\MergeDuplicatesContext;
 use App\Tests\Application\RenameActivityContext;
 use App\Tests\Application\ResendSearchDocumentsContext;
@@ -40,6 +41,7 @@ return new Config()->withProfile(
             MergeDuplicatesContext::class,
             ActivityTotalsContext::class,
             ActivityLinksContext::class,
+            MatchCopiesContext::class,
             ResendSearchDocumentsContext::class,
         ),
     ),
