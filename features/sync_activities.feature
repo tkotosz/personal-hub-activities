@@ -1,7 +1,10 @@
 Feature: Sync activities from Garmin
   Every activity the owner records reaches the hub by itself: Garmin is read every hour, each new
-  activity is kept with its original file in the shared activities folder, and a name changed in
-  Garmin Connect becomes the hub's. Names are read again for the last 14 days only.
+  activity is kept with its original file in the shared activities folder, and a name or
+  description changed in Garmin Connect becomes the hub's. Names are read again for the last 14
+  days only. Garmin lists no description when there is none: one that was there before and is
+  gone was cleared by the owner, so the hub's is cleared and the empty description goes to Strava
+  and Ride with GPS too; an empty one that was never written leaves theirs alone.
 
   The latest change wins: a rename in the hub stays until Garmin's name changes again. Every change
   of a name is owed to Strava and Ride with GPS; a new activity's name too when it is from the last
@@ -42,6 +45,32 @@ Feature: Sync activities from Garmin
     When the owner renamed activity 101 in Garmin Connect to "Hills"
     And the hub syncs with Garmin
     Then activity 101 is named "Hills"
+
+  Scenario: A description written in Garmin Connect becomes the hub's
+    Given Garmin has activity 101 "Budapest Cycling" started "2026-12-10 08:00"
+    And the hub has synced with Garmin
+    And the owner wrote the description "Windy" for activity 101 in Garmin Connect
+    When the hub syncs with Garmin
+    Then activity 101's description is "Windy"
+    And activity 101's name is owed to Strava and Ride with GPS
+
+  Scenario: A description cleared in Garmin Connect is cleared in the hub and goes out empty
+    Given Garmin has activity 101 "Budapest Cycling" started "2026-12-10 08:00"
+    And the owner wrote the description "Windy" for activity 101 in Garmin Connect
+    And the hub has synced with Garmin
+    And the owner cleared the description of activity 101 in Garmin Connect
+    When the hub syncs with Garmin
+    Then activity 101's description is ""
+    And activity 101's name is owed to Strava and Ride with GPS
+    And activity 101's empty description is sent with its name
+
+  Scenario: An activity that never had a description keeps the targets' own
+    Given Garmin has activity 101 "Budapest Cycling" started "2026-12-10 08:00"
+    And the hub has synced with Garmin
+    And the owner renamed activity 101 in Garmin Connect to "Coffee ride"
+    When the hub syncs with Garmin
+    Then activity 101's description is ""
+    And activity 101's empty description is not sent with its name
 
   Scenario: Older names are not read again
     Given Garmin has activity 101 "Old ride" started "2026-11-01 08:00"

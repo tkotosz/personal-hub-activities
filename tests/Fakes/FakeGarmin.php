@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Fakes;
 
 use App\Domain\ActivityName;
+use App\Domain\Description;
 use App\Domain\Garmin;
 use App\Domain\GarminActivity;
 use App\Domain\GarminActivityId;
@@ -39,6 +40,23 @@ final class FakeGarmin implements Garmin
             $listed->elevationGainMeters,
             ActivityName::fromTrusted($name),
             $listed->description,
+            $listed->manual,
+        );
+    }
+
+    /** The owner wrote (or, with null, cleared) its description in Garmin Connect. */
+    public function describe(string $garminId, ?string $description): void
+    {
+        $listed = $this->activities[$garminId];
+        $this->activities[$garminId] = new GarminActivity(
+            $listed->id,
+            $listed->sport,
+            $listed->startedAt,
+            $listed->durationSeconds,
+            $listed->distanceMeters,
+            $listed->elevationGainMeters,
+            $listed->name,
+            $description === null ? null : Description::fromTrusted($description),
             $listed->manual,
         );
     }

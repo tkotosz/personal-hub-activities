@@ -108,6 +108,24 @@ final class StravaApiTest extends TestCase
         self::assertSame(['name' => 'Ride'], $sent);
     }
 
+    public function testADescriptionClearedInGarminEmptiesStravas(): void
+    {
+        $this->connectedWith(expiresAt: self::NOW + 3600);
+        $sent = null;
+        $strava = $this->strava(function (string $method, string $url, array $options) use (&$sent): MockResponse {
+            if ($method === 'GET') {
+                return new MockResponse(json_encode([['id' => 5, 'start_date' => '2026-12-01T08:00:00Z']]));
+            }
+            $sent = json_decode(is_string($options['body'] ?? null) ? $options['body'] : '', true);
+
+            return new MockResponse('{}');
+        });
+
+        $strava->push(TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'Ride', garminDescription: ''));
+
+        self::assertSame(['name' => 'Ride', 'description' => ''], $sent);
+    }
+
     public function testNoCopyWithin90SecondsIsNotThereYet(): void
     {
         $this->connectedWith(expiresAt: self::NOW + 3600);

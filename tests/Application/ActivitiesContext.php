@@ -105,6 +105,18 @@ final class ActivitiesContext implements Context
         Assert::same($this->activity($garminId)->description->asString(), $description);
     }
 
+    #[Then('activity :garminId\'s empty description is sent with its name')]
+    public function emptyDescriptionSent(string $garminId): void
+    {
+        Assert::true($this->activity($garminId)->sendsDescription());
+    }
+
+    #[Then('activity :garminId\'s empty description is not sent with its name')]
+    public function emptyDescriptionNotSent(string $garminId): void
+    {
+        Assert::false($this->activity($garminId)->sendsDescription());
+    }
+
     #[Then('activity :garminId\'s original file is kept in the activities folder')]
     public function fileIsKept(string $garminId): void
     {
