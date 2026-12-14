@@ -80,5 +80,13 @@ final class LinkLookupsTest extends TestCase
 
         $lookups->notFound($waiting->id, 'strava', $now->modify('-1 hour'));
         self::assertCount(4, $lookups->due('strava', $now, 10));
+
+        // not there: never due again, also after a retry time was set
+        $lookups->notThere($retryDue->id, 'strava');
+        $lookups->notThere($newest->id, 'strava');
+        self::assertSame(
+            [$waiting->id->asString(), $oldest->id->asString()],
+            array_map(static fn ($id): string => $id->asString(), $lookups->due('strava', $now->modify('+1 year'), 10)),
+        );
     }
 }
