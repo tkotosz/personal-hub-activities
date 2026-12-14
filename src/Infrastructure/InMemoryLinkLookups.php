@@ -11,7 +11,7 @@ use DateTimeImmutable;
 
 final class InMemoryLinkLookups implements LinkLookups
 {
-    /** @var array<string, array<string, DateTimeImmutable>> activity id => target => retry at */
+    /** @var array<string, array<string, ?DateTimeImmutable>> activity id => target => retry at (null: never) */
     private array $retryAt = [];
 
     public function __construct(
@@ -24,6 +24,7 @@ final class InMemoryLinkLookups implements LinkLookups
     public function due(string $target, DateTimeImmutable $now, int $limit): array
     {
         $due = array_filter($this->activities->all(), function (Activity $a) use ($target, $now): bool {
+            $lookedUp = array_key_exists($target, $this->retryAt[$a->id->asString()] ?? []);
             $retry = $this->retryAt[$a->id->asString()][$target] ?? null;
             foreach ($this->pushes->pendingFor($a->id) as $push) {
                 if ($push->target === $target) {
@@ -31,7 +32,8 @@ final class InMemoryLinkLookups implements LinkLookups
                 }
             }
 
-            return !isset($this->externalIds->of($a->id)[$target]) && ($retry === null || $retry <= $now);
+            return !isset($this->externalIds->of($a->id)[$target])
+                && (!$lookedUp || ($retry !== null && $retry <= $now));
         });
         usort($due, static fn (Activity $a, Activity $b): int => $b->startedAt <=> $a->startedAt);
 
@@ -41,5 +43,10 @@ final class InMemoryLinkLookups implements LinkLookups
     public function notFound(ActivityId $activity, string $target, DateTimeImmutable $retryAt): void
     {
         $this->retryAt[$activity->asString()][$target] = $retryAt;
+    }
+
+    public function notThere(ActivityId $activity, string $target): void
+    {
+        $this->retryAt[$activity->asString()][$target] = null;
     }
 }

@@ -2,7 +2,8 @@ Feature: Finding an activity's copies on Strava and Ride with GPS, for its links
   An activity the hub has no Strava or Ride with GPS id for is looked up there by its start time,
   without renaming anything, so its links show. A few a run, newest first; a lookup that found
   nothing is tried again after an hour for a recent activity (Garmin uploads with a delay) and
-  after a week for an older one. Activities with a name owed to a target are left to the push,
+  after a week for an older one. An activity more than ten days old that is not found was never
+  uploaded there: it is not looked up there again. Activities with a name owed to a target are left to the push,
   which finds the copy anyway.
 
   Background:
@@ -32,8 +33,8 @@ Feature: Finding an activity's copies on Strava and Ride with GPS, for its links
     Then Strava was asked about activity 101 2 times
     And activity 101's Strava id is "556"
 
-  Scenario: An older activity not found is looked up again only a week later
-    Given the hub has activity 101 "Budapest Cycling" started "2025-06-01 08:00"
+  Scenario: An activity a few days old not found is looked up once more a week later, then no more
+    Given the hub has activity 101 "Budapest Cycling" started "2026-12-08 08:00"
     When the links are looked up
     Then Strava was asked about activity 101 1 time
     Given it is "2026-12-19 12:00" now
@@ -42,6 +43,17 @@ Feature: Finding an activity's copies on Strava and Ride with GPS, for its links
     Given it is "2026-12-20 12:01" now
     When the links are looked up
     Then Strava was asked about activity 101 2 times
+    Given it is "2027-03-01 12:00" now
+    When the links are looked up
+    Then Strava was asked about activity 101 2 times
+
+  Scenario: An old activity not found is not looked up there again
+    Given the hub has activity 101 "Budapest Cycling" started "2025-06-01 08:00"
+    When the links are looked up
+    Then Strava was asked about activity 101 1 time
+    Given it is "2027-03-01 12:00" now
+    When the links are looked up
+    Then Strava was asked about activity 101 1 time
 
   Scenario: An activity with a name owed is left to the push
     Given the hub has activity 101 "Budapest Cycling" started "2026-12-12 08:00"

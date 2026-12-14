@@ -9,7 +9,7 @@ use DateTimeImmutable;
 /**
  * Which activities still need their copy on a title target looked up, for a link: those with no
  * id there, no name owed to it (the push finds the copy anyway), and no lookup that found nothing
- * and is not to be tried again yet.
+ * and is not to be tried again yet, or ever.
  */
 interface LinkLookups
 {
@@ -18,4 +18,7 @@ interface LinkLookups
 
     /** The lookup found no copy: not tried again before $retryAt. */
     public function notFound(ActivityId $activity, string $target, DateTimeImmutable $retryAt): void;
+
+    /** The lookup found no copy, and none will turn up any more: never looked up there again. */
+    public function notThere(ActivityId $activity, string $target): void;
 }
