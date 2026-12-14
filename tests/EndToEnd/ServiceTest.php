@@ -51,6 +51,32 @@ final class ServiceTest extends TestCase
         $kernel->shutdown();
     }
 
+    public function testTellsHowLongTheOldestNameChangeHasWaited(): void
+    {
+        $db = TestDatabase::emptied();
+        $kernel = new Kernel('test', false);
+        self::assertStringContainsString("activities_title_pushes_oldest_hours 0\n", $this->metrics($kernel));
+
+        $db->executeStatement(<<<'SQL'
+            INSERT INTO activities (id, source, garmin_id, sport, started_at, duration_seconds,
+                distance_meters, elevation_gain_meters, name, description, garmin_name, garmin_description,
+                file_path, created_at, updated_at)
+            VALUES ('01a26975-4fbd-754c-92e2-b9c344f9c8bd', 'garmin', '7', 'cycling', '2026-12-01 08:00:00+00',
+                3600, 20000, 150, 'Ride', '', 'Ride', NULL, NULL, now(), now())
+            SQL);
+        $db->executeStatement(<<<'SQL'
+            INSERT INTO title_pushes (activity_id, target, attempts, next_attempt_at, last_error, owed_at)
+            VALUES ('01a26975-4fbd-754c-92e2-b9c344f9c8bd', 'strava', 3, NULL, 'failed', now() - interval '30 hours'),
+                ('01a26975-4fbd-754c-92e2-b9c344f9c8bd', 'ridewithgps', 0, NULL, NULL, now())
+            SQL);
+
+        self::assertMatchesRegularExpression(
+            '/^activities_title_pushes_oldest_hours 30(\.0\d*)?$/m',
+            $this->metrics($kernel),
+        );
+        $kernel->shutdown();
+    }
+
     public function testTheSyncCommandSaysWhyItCannotRunWithoutTheKey(): void
     {
         TestDatabase::emptied();
@@ -61,5 +87,13 @@ final class ServiceTest extends TestCase
         // no connections service here: the key cannot be read, and the sync says so instead of failing
         self::assertStringContainsString('The Garmin key could not be read now', $sync->getDisplay());
         $kernel->shutdown();
+    }
+
+    private function metrics(Kernel $kernel): string
+    {
+        $response = $kernel->handle(Request::create('/metrics'));
+        self::assertSame(200, $response->getStatusCode());
+
+        return (string) $response->getContent();
     }
 }
