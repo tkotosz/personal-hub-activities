@@ -9,7 +9,7 @@ use App\Domain\LocateOutcome;
 use App\Domain\LocateResult;
 use App\Domain\PushOutcome;
 use App\Domain\PushResult;
-use App\Domain\TitleTarget;
+use App\Domain\SearchedCopies;
 use App\Domain\TitleTargetAccount;
 use DateTimeImmutable;
 use Exception;
@@ -36,7 +36,7 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  *   `activity:read_all`, to find "Only Me" activities too, and `activity:write`); it refreshes
  *   them. A 401 asks connections anew next time.
  */
-final readonly class StravaApi implements TitleTarget, TitleTargetAccount
+final readonly class StravaApi implements SearchedCopies, TitleTargetAccount
 {
     private const int WINDOW_SECONDS = 120;
     private const int MATCH_SECONDS = 90;

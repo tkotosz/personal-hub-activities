@@ -98,7 +98,7 @@ final class InMemoryActivities implements Activities
         return $best;
     }
 
-    /** @return list<Activity> newest first (ids sort by start time) */
+    /** Newest first (ids sort by start time). */
     public function all(): array
     {
         $all = $this->activities;

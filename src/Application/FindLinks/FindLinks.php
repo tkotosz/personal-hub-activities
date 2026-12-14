@@ -14,9 +14,10 @@ use DateInterval;
 use DateTimeImmutable;
 
 /**
- * Finds the copies on the title targets of activities whose id there the hub does not know, by
- * start time, without renaming anything: for the links (Activity.links). Activities with a name owed
- * to a target are left to the push, which finds the copy anyway.
+ * Finds the copies on the searched title targets (Strava) of activities whose id there the hub does
+ * not know, by start time, without renaming anything: for the links (Activity.links). Activities
+ * with a name owed to a target are left to the push, which finds the copy anyway. The listed
+ * targets (Ride with GPS) are linked by MatchCopies instead.
  *
  * A few a run, newest first (each lookup is a request or more: Strava's read limit is 100 requests
  * in 15 minutes and 1,000 a day). A lookup that found nothing is tried again after an hour for an
@@ -43,7 +44,7 @@ final readonly class FindLinks
     public function run(DateTimeImmutable $now, int $limit = self::BATCH): LinksReport
     {
         $found = $notFound = $failed = 0;
-        foreach ($this->targets->all() as $target) {
+        foreach ($this->targets->searched() as $target) {
             foreach ($this->lookups->due($target->name(), $now, $limit) as $id) {
                 $activity = $this->activities->get($id);
                 if ($activity === null) {

@@ -20,7 +20,8 @@ use DateTimeImmutable;
  * time: 15 minutes, then doubling, at most 6 hours apart. A copy still not there a day after the
  * activity started never will be (the activity was not uploaded there): that push is dropped. A
  * push owed to a target that does not take the activity (owed before the target said so) is
- * dropped without asking.
+ * dropped without asking. A copy gone from the target (deleted there) is forgotten, and its push
+ * dropped: a copy there under a new id is linked by the next match, which owes the name anew.
  */
 final readonly class PushTitles
 {
@@ -39,7 +40,7 @@ final readonly class PushTitles
 
     public function run(DateTimeImmutable $now): PushReport
     {
-        $pushed = $notThereYet = $givenUp = $failed = 0;
+        $pushed = $notThereYet = $givenUp = $gone = $failed = 0;
         foreach ($this->pushes->due($now, self::BATCH) as $due) {
             $activity = $this->activities->get($due->activity);
             $target = $this->targets->find($due->target);
@@ -55,6 +56,12 @@ final readonly class PushTitles
                 $this->externalIds->remember($activity->id, $target->name(), $result->externalId);
             }
             $outcome = $result->outcome;
+            if ($outcome === PushOutcome::Gone) {
+                $this->externalIds->forget($activity->id, $target->name());
+                $this->pushes->done($due->activity, $due->target);
+                $gone++;
+                continue;
+            }
             $tooLate = $now >= $activity->startedAt->modify(self::COPY_MAY_TURN_UP_WITHIN);
             if ($outcome === PushOutcome::NotThereYet && $tooLate) {
                 // Not uploaded there, and it will not be any more: nothing to rename.
@@ -76,7 +83,7 @@ final readonly class PushTitles
             $failed += in_array($outcome, [PushOutcome::Failed, PushOutcome::NotConnected], true) ? 1 : 0;
         }
 
-        return new PushReport($pushed, $notThereYet, $givenUp, $failed);
+        return new PushReport($pushed, $notThereYet, $givenUp, $gone, $failed);
     }
 
     /** How long to wait before the given attempt: 15 minutes, doubling, at most 6 hours. */

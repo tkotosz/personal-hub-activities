@@ -71,13 +71,6 @@ final class ActivityLinksContext implements Context
         Assert::same($this->strava->lookups[$id] ?? 0, $count);
     }
 
-    #[Then('Ride with GPS was asked about activity :garminId :count time(s)')]
-    public function rideWithGpsAsked(string $garminId, int $count): void
-    {
-        $id = Find::activity($this->activities, $garminId)->id->asString();
-        Assert::same($this->rideWithGps->lookups[$id] ?? 0, $count);
-    }
-
     #[Then('nothing was renamed on Strava or Ride with GPS')]
     public function nothingRenamed(): void
     {
@@ -94,9 +87,9 @@ final class ActivityLinksContext implements Context
     #[Given('Strava\'s copy of activity :garminId is :stravaId and Ride with GPS\'s is :tripId')]
     public function copiesAre(string $garminId, string $stravaId, string $tripId): void
     {
-        $id = Find::activity($this->activities, $garminId)->id->asString();
-        $this->strava->copies[$id] = $stravaId;
-        $this->rideWithGps->copies[$id] = $tripId;
+        $activity = Find::activity($this->activities, $garminId);
+        $this->strava->copies[$activity->id->asString()] = $stravaId;
+        $this->rideWithGps->trips[$tripId] = $activity->startedAt;
     }
 
     #[When('the Strava ids are taken from :path')]

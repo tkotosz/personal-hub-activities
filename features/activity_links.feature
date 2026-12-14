@@ -1,8 +1,8 @@
 Feature: Links to an activity on Garmin Connect, Strava and Ride with GPS
   The hub keeps an activity's ids elsewhere, so it can link to it there and rename it without a
-  search: Garmin's from the sync, Strava's from the owner's Strava export, and both Strava's and
-  Ride with GPS's from the copy found when a name is sent. A Strava id is a reference to the owner's
-  activity there, not data from it.
+  search: Garmin's from the sync, Strava's from the owner's Strava export and from the copy found
+  when a name is sent, Ride with GPS's from matching its trip list. A Strava id is a reference to the
+  owner's activity there, not data from it.
 
   Background:
     Given it is "2026-12-12 12:00" now
@@ -18,7 +18,8 @@ Feature: Links to an activity on Garmin Connect, Strava and Ride with GPS
     Given the hub has activity 101 "Budapest Cycling" started "2026-12-12 08:00"
     And Strava's copy of activity 101 is "555" and Ride with GPS's is "77"
     And the owner renamed activity 101 in the hub to "Coffee ride"
-    When the names owed are sent
+    When the trips are matched
+    And the names owed are sent
     Then activity 101's Strava id is "555"
     And activity 101's Ride with GPS id is "77"
     Given the owner renamed activity 101 in the hub to "Coffee and cake ride"

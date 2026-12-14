@@ -11,6 +11,8 @@ final readonly class PushReport
         public int $notThereYet,
         /** Dropped: the target's copy was still not there a day after the activity started. */
         public int $givenUp,
+        /** Dropped: the copy the hub knew is gone from the target; its id is forgotten. */
+        public int $gone,
         public int $failed,
     ) {
     }

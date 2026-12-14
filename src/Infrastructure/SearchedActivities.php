@@ -62,6 +62,11 @@ final readonly class SearchedActivities implements Activities
         return $this->inner->garminStartedNear($time, $withinSeconds);
     }
 
+    public function all(): array
+    {
+        return $this->inner->all();
+    }
+
     public function fromStravaExport(): array
     {
         return $this->inner->fromStravaExport();

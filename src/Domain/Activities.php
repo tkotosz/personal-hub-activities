@@ -35,6 +35,9 @@ interface Activities
     /** The activity Garmin has that started within the given seconds of the given time, the closest first. */
     public function garminStartedNear(DateTimeImmutable $time, int $withinSeconds): ?Activity;
 
+    /** @return list<Activity> every activity, newest first */
+    public function all(): array;
+
     /** @return list<Activity> the activities that came from a Strava export, oldest first */
     public function fromStravaExport(): array;
 

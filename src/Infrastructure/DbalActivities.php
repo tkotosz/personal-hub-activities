@@ -104,6 +104,13 @@ final readonly class DbalActivities implements Activities
         );
     }
 
+    public function all(): array
+    {
+        $rows = $this->db->fetchAllAssociative('SELECT ' . self::COLUMNS . ' FROM activities ORDER BY started_at DESC');
+
+        return array_map(self::activity(...), $rows);
+    }
+
     public function fromStravaExport(): array
     {
         $rows = $this->db->fetchAllAssociative(

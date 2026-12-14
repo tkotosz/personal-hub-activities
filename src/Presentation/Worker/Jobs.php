@@ -12,6 +12,7 @@ use App\Application\Jobs\GarminImportRequested;
 use App\Application\Jobs\ImportRequested;
 use App\Application\Jobs\PushTitlesRequested;
 use App\Application\Jobs\SyncRequested;
+use App\Application\MatchCopies\MatchCopies;
 use App\Application\PushTitles\PushTitles;
 use App\Application\SyncActivities\SyncActivities;
 use Psr\Clock\ClockInterface;
@@ -35,6 +36,7 @@ final readonly class Jobs
         private ImportStravaExport $import,
         private ImportGarminExport $garminImport,
         private FindLinks $findLinks,
+        private MatchCopies $matchCopies,
         private MessageBusInterface $bus,
         private ClockInterface $clock,
         private LoggerInterface $logger,
@@ -65,17 +67,22 @@ final readonly class Jobs
     public function push(PushTitlesRequested $job): void
     {
         $report = $this->push->run($this->clock->now());
-        if ($report->pushed + $report->notThereYet + $report->givenUp + $report->failed > 0) {
+        if ($report->pushed + $report->notThereYet + $report->givenUp + $report->gone + $report->failed > 0) {
             $this->logger->info('Title pushes sent.', (array) $report);
         }
     }
 
+    /** The links: Strava's looked up activity by activity, Ride with GPS's matched from its trip list. */
     #[AsMessageHandler]
     public function findLinks(FindLinksRequested $job): void
     {
         $report = $this->findLinks->run($this->clock->now());
         if ($report->found + $report->notFound + $report->failed > 0) {
             $this->logger->info('Links looked up.', (array) $report);
+        }
+        $matched = $this->matchCopies->run();
+        if ($matched->linked + $matched->failed > 0) {
+            $this->logger->info('Copies matched.', (array) $matched);
         }
     }
 

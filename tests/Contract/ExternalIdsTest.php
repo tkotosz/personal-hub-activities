@@ -50,4 +50,29 @@ final class ExternalIdsTest extends TestCase
         self::assertSame(['ridewithgps' => '22', 'strava' => '333'], $of);
         self::assertSame(['strava' => '444'], $ids->of($b->id));
     }
+
+    /** @param Closure(): array{Activities, ExternalIds} $make */
+    #[DataProvider('stores')]
+    public function testListsTheIdsOnATargetAndForgetsOne(Closure $make): void
+    {
+        [$activities, $ids] = $make();
+        $a = TestActivity::fromGarmin('1', '2026-12-10T08:00:00Z', 'A');
+        $b = TestActivity::fromGarmin('2', '2026-12-10T09:00:00Z', 'B');
+        $activities->add($a);
+        $activities->add($b);
+        $ids->remember($a->id, ExternalIds::RIDEWITHGPS, '22');
+        $ids->remember($b->id, ExternalIds::RIDEWITHGPS, '23');
+        $ids->remember($a->id, ExternalIds::STRAVA, '111');
+
+        $onTarget = $ids->onTarget(ExternalIds::RIDEWITHGPS);
+        ksort($onTarget);
+        $expected = [$a->id->asString() => '22', $b->id->asString() => '23'];
+        ksort($expected);
+        self::assertSame($expected, $onTarget);
+
+        $ids->forget($a->id, ExternalIds::RIDEWITHGPS);
+
+        self::assertSame([$b->id->asString() => '23'], $ids->onTarget(ExternalIds::RIDEWITHGPS));
+        self::assertSame(['strava' => '111'], $ids->of($a->id));
+    }
 }
