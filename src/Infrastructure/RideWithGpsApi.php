@@ -33,11 +33,16 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  *   fields sent change, and the description is sent only when the hub's is not empty.
  * - **Pace:** at most one request a second (RequestPacer), so hundreds of names owed after an import
  *   reach Ride with GPS steadily; its API terms ask clients not to disrupt the service.
+ * - **What goes there:** Garmin uploads every activity to Ride with GPS except virtual rides
+ *   (`virtual_ride`, checked against the owner's account on 2026-12-14): those are never owed a
+ *   push there nor looked up.
  * - **Tokens:** from personal-hub's connections service (`public/connections.yaml`); Ride with
  *   GPS's access token does not expire. A 401 asks connections anew next time.
  */
 final readonly class RideWithGpsApi implements TitleTarget, TitleTargetAccount
 {
+    /** The one sport Garmin does not upload to Ride with GPS. */
+    public const string NOT_UPLOADED_SPORT = 'virtual_ride';
     private const int MATCH_SECONDS = 90;
     private const int PAGE_SIZE = 200;
     private const int MAX_PAGES = 10;
@@ -62,6 +67,11 @@ final readonly class RideWithGpsApi implements TitleTarget, TitleTargetAccount
     public function connected(): bool
     {
         return $this->tokens->available('ride-with-gps');
+    }
+
+    public function takes(Activity $activity): bool
+    {
+        return $activity->sport->asString() !== self::NOT_UPLOADED_SPORT;
     }
 
     public function push(Activity $activity, ?string $knownId = null): PushResult

@@ -11,6 +11,7 @@ use App\Domain\PushOutcome;
 use App\Domain\PushResult;
 use App\Domain\TitleTarget;
 use App\Domain\TitleTargetAccount;
+use App\Infrastructure\RideWithGpsApi;
 
 /** The ridewithgps title target as the tests set it up: what it answers, and the names it got. */
 final class RideWithGpsTarget implements TitleTarget, TitleTargetAccount
@@ -31,6 +32,12 @@ final class RideWithGpsTarget implements TitleTarget, TitleTargetAccount
     public function name(): string
     {
         return 'ridewithgps';
+    }
+
+    public function takes(Activity $activity): bool
+    {
+        // As RideWithGpsApi: Garmin uploads everything there but virtual rides.
+        return $activity->sport->asString() !== RideWithGpsApi::NOT_UPLOADED_SPORT;
     }
 
     public function push(Activity $activity, ?string $knownId = null): PushResult

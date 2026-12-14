@@ -18,7 +18,9 @@ use DateTimeImmutable;
  * and keeps the id a target gives back (ExternalIds). A push that could not go out (the
  * target's copy is not there yet, or the target failed) is tried again later, waiting longer each
  * time: 15 minutes, then doubling, at most 6 hours apart. A copy still not there a day after the
- * activity started never will be (the activity was not uploaded there): that push is dropped.
+ * activity started never will be (the activity was not uploaded there): that push is dropped. A
+ * push owed to a target that does not take the activity (owed before the target said so) is
+ * dropped without asking.
  */
 final readonly class PushTitles
 {
@@ -41,8 +43,9 @@ final readonly class PushTitles
         foreach ($this->pushes->due($now, self::BATCH) as $due) {
             $activity = $this->activities->get($due->activity);
             $target = $this->targets->find($due->target);
-            if ($activity === null || $target === null) {
-                // The activity is gone, or the target is no longer configured: nothing to send.
+            if ($activity === null || $target === null || !$target->takes($activity)) {
+                // The activity is gone, the target is no longer configured, or it does not take
+                // this activity: nothing to send.
                 $this->pushes->done($due->activity, $due->target);
                 continue;
             }

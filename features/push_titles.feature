@@ -3,7 +3,8 @@ Feature: Push names to Strava and Ride with GPS
   time (Garmin uploads there by itself) and renames it. When the copy is not there yet, or the place
   fails, it is tried again later: after 15 minutes, then waiting twice as long each time, at most 6
   hours. A copy still not there a day after the activity started was never uploaded there: that name
-  is no longer owed to that place.
+  is no longer owed to that place. Garmin uploads every activity to Strava, and every one but virtual
+  rides to Ride with GPS: a virtual ride's name is never owed there.
 
   Background:
     Given it is "2026-12-12 12:00" now
@@ -58,4 +59,20 @@ Feature: Push names to Strava and Ride with GPS
     And Strava does not have the activity yet
     When the names owed are sent
     Then Ride with GPS has activity 102 named "Spring walk"
+    And activity 102's name is owed nowhere
+
+  Scenario: A virtual ride's name is owed to Strava only
+    Given the hub has the "virtual_ride" activity 102 "Virtual Ride" started "2026-12-12 09:00"
+    And the owner renamed activity 102 in the hub to "Indoor hills"
+    Then activity 102's name is owed to Strava only
+    When the names owed are sent
+    Then Strava has activity 102 named "Indoor hills"
+    And Ride with GPS has not been sent activity 102
+    And activity 102's name is owed nowhere
+
+  Scenario: A virtual ride's name owed to Ride with GPS from before is dropped without asking
+    Given the hub has the "virtual_ride" activity 102 "Virtual Ride" started "2026-12-12 09:00"
+    And activity 102's name was owed to Strava and Ride with GPS
+    When the names owed are sent
+    Then Ride with GPS has not been sent activity 102
     And activity 102's name is owed nowhere

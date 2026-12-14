@@ -108,7 +108,7 @@ final readonly class SyncActivities
         $this->transaction->run(function () use ($seen, $changed): void {
             $this->activities->update($seen);
             if ($changed) {
-                $this->targets->oweAll($this->pushes, $seen->id);
+                $this->targets->oweAll($this->pushes, $seen);
                 $this->events->record('activities.activity.renamed', $seen->id, ['id' => $seen->id->asString()]);
             }
         });
@@ -142,7 +142,7 @@ final readonly class SyncActivities
         $this->transaction->run(function () use ($activity, $recent): void {
             $this->activities->add($activity);
             if ($recent) {
-                $this->targets->oweAll($this->pushes, $activity->id);
+                $this->targets->oweAll($this->pushes, $activity);
             }
             $this->events->record('activities.activity.imported', $activity->id, [
                 'id' => $activity->id->asString(),

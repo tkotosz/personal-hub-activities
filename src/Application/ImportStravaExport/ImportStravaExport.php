@@ -86,7 +86,7 @@ final readonly class ImportStravaExport
         $this->transaction->run(function () use ($named): void {
             $this->activities->update($named);
             // Strava has this name already (it came from Strava's export): only the others need it.
-            $this->targets->oweAllExcept($this->pushes, $named->id, TitleTargets::STRAVA);
+            $this->targets->oweAllExcept($this->pushes, $named, TitleTargets::STRAVA);
             $this->events->record('activities.activity.renamed', $named->id, ['id' => $named->id->asString()]);
         });
 

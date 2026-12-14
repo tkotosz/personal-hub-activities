@@ -50,7 +50,7 @@ final readonly class MergeDuplicates
             $this->transaction->run(function () use ($duplicate, $garmin, $renamed, $changed): void {
                 if ($changed) {
                     $this->activities->update($renamed);
-                    $this->targets->oweAllExcept($this->pushes, $renamed->id, TitleTargets::STRAVA);
+                    $this->targets->oweAllExcept($this->pushes, $renamed, TitleTargets::STRAVA);
                     $this->events->record(
                         'activities.activity.renamed',
                         $renamed->id,
