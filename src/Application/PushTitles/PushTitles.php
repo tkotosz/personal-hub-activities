@@ -17,11 +17,15 @@ use DateTimeImmutable;
  * Sends the names and descriptions owed to the title targets, to the copy whose id the hub knows,
  * and keeps the id a target gives back (ExternalIds). A push that could not go out (the
  * target's copy is not there yet, or the target failed) is tried again later, waiting longer each
- * time: 15 minutes, then doubling, at most 6 hours apart.
+ * time: 15 minutes, then doubling, at most 6 hours apart. A copy still not there a day after the
+ * activity started never will be (the activity was not uploaded there): that push is dropped.
  */
 final readonly class PushTitles
 {
     public const int BATCH = 50;
+
+    /** How long after an activity's start its copy on a target may still turn up. */
+    public const string COPY_MAY_TURN_UP_WITHIN = '+1 day';
 
     public function __construct(
         private TitlePushes $pushes,
@@ -33,7 +37,7 @@ final readonly class PushTitles
 
     public function run(DateTimeImmutable $now): PushReport
     {
-        $pushed = $notThereYet = $failed = 0;
+        $pushed = $notThereYet = $givenUp = $failed = 0;
         foreach ($this->pushes->due($now, self::BATCH) as $due) {
             $activity = $this->activities->get($due->activity);
             $target = $this->targets->find($due->target);
@@ -48,6 +52,13 @@ final readonly class PushTitles
                 $this->externalIds->remember($activity->id, $target->name(), $result->externalId);
             }
             $outcome = $result->outcome;
+            $tooLate = $now >= $activity->startedAt->modify(self::COPY_MAY_TURN_UP_WITHIN);
+            if ($outcome === PushOutcome::NotThereYet && $tooLate) {
+                // Not uploaded there, and it will not be any more: nothing to rename.
+                $this->pushes->done($due->activity, $due->target);
+                $givenUp++;
+                continue;
+            }
             match ($outcome) {
                 PushOutcome::Pushed => $this->pushes->done($due->activity, $due->target),
                 PushOutcome::NotThereYet, PushOutcome::Failed, PushOutcome::NotConnected => $this->pushes->retryAfter(
@@ -62,7 +73,7 @@ final readonly class PushTitles
             $failed += in_array($outcome, [PushOutcome::Failed, PushOutcome::NotConnected], true) ? 1 : 0;
         }
 
-        return new PushReport($pushed, $notThereYet, $failed);
+        return new PushReport($pushed, $notThereYet, $givenUp, $failed);
     }
 
     /** How long to wait before the given attempt: 15 minutes, doubling, at most 6 hours. */

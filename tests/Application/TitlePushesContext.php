@@ -101,6 +101,13 @@ final class TitlePushesContext implements Context
         $this->send();
     }
 
+    #[When('it is :hours hours later and the names owed are sent')]
+    public function hoursLater(int $hours): void
+    {
+        $this->clock->setTo($this->clock->now()->modify("+$hours hours"));
+        $this->send();
+    }
+
     #[Then('Strava has activity :garminId named :name')]
     public function stravaHas(string $garminId, string $name): void
     {

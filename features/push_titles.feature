@@ -2,7 +2,8 @@ Feature: Push names to Strava and Ride with GPS
   Names owed are sent every 15 minutes. Each place finds its own copy of the activity by its start
   time (Garmin uploads there by itself) and renames it. When the copy is not there yet, or the place
   fails, it is tried again later: after 15 minutes, then waiting twice as long each time, at most 6
-  hours.
+  hours. A copy still not there a day after the activity started was never uploaded there: that name
+  is no longer owed to that place.
 
   Background:
     Given it is "2026-12-12 12:00" now
@@ -40,3 +41,21 @@ Feature: Push names to Strava and Ride with GPS
     Given the owner connected Strava
     When it is 15 minutes later and the names owed are sent
     Then Strava has activity 101 named "Coffee ride"
+
+  Scenario: Still not on Strava a day after the activity: no longer owed there
+    Given Strava does not have the activity yet
+    When the names owed are sent
+    Then activity 101's name is still owed to Strava
+    When it is 19 hours later and the names owed are sent
+    Then activity 101's name is still owed to Strava
+    When it is 1 hours later and the names owed are sent
+    Then activity 101's name is owed nowhere
+    And Strava has not been sent activity 101
+
+  Scenario: An old activity renamed that is not on Strava: no longer owed there at once
+    Given the hub has activity 102 "Budapest Walking" started "2025-05-01 08:00"
+    And the owner renamed activity 102 in the hub to "Spring walk"
+    And Strava does not have the activity yet
+    When the names owed are sent
+    Then Ride with GPS has activity 102 named "Spring walk"
+    And activity 102's name is owed nowhere

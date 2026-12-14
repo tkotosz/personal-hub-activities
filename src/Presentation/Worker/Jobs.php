@@ -65,7 +65,7 @@ final readonly class Jobs
     public function push(PushTitlesRequested $job): void
     {
         $report = $this->push->run($this->clock->now());
-        if ($report->pushed + $report->notThereYet + $report->failed > 0) {
+        if ($report->pushed + $report->notThereYet + $report->givenUp + $report->failed > 0) {
             $this->logger->info('Title pushes sent.', (array) $report);
         }
     }
