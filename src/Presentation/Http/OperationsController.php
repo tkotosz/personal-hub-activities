@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Presentation\Http;
 
+use App\Application\UnlinkedActivities;
 use App\Domain\SyncStatus;
 use Artprima\PrometheusMetricsBundle\Metrics\Renderer;
 use Doctrine\DBAL\Connection;
@@ -28,6 +29,7 @@ final readonly class OperationsController
         private CollectorRegistry $metrics,
         private Renderer $renderer,
         private SyncStatus $syncStatus,
+        private UnlinkedActivities $unlinked,
         private ClockInterface $clock,
         private string $messageBrokerHost,
     ) {
@@ -57,7 +59,9 @@ final readonly class OperationsController
      * Request metrics come from the bundle; the gauges are read at scrape time. For alerts: the
      * hours since the last sync and whether it failed, the pushes owed to Strava and Ride with GPS
      * and how long the oldest of them has waited (a push is sent or dropped within a day, unless
-     * the target keeps failing or is not connected).
+     * the target keeps failing or is not connected), and per target the activities over a day old
+     * it takes that have no link there (Garmin uploads within minutes: a rise means a link or an
+     * upload is missing).
      */
     #[Route('/metrics', methods: ['GET'])]
     public function metrics(): Response
@@ -71,6 +75,15 @@ final readonly class OperationsController
             ->set($this->number(
                 'SELECT coalesce(extract(epoch FROM now() - min(owed_at)) / 3600, 0) FROM title_pushes',
             ));
+        $unlinked = $this->metrics->getOrRegisterGauge(
+            'activities',
+            'unlinked',
+            'Activities over a day old that a target takes but have no link there.',
+            ['target'],
+        );
+        foreach ($this->unlinked->countsStartedBefore($now->modify('-1 day')) as $target => $count) {
+            $unlinked->set($count, [$target]);
+        }
         $last = $this->syncStatus->last();
         if ($last !== null) {
             $this->gauge('last_sync_age_hours', 'Hours since the last Garmin sync.')

@@ -77,6 +77,38 @@ final class ServiceTest extends TestCase
         $kernel->shutdown();
     }
 
+    public function testCountsPerTargetTheActivitiesOverADayOldItTakesWithoutALink(): void
+    {
+        $db = TestDatabase::emptied();
+        $db->executeStatement(<<<'SQL'
+            INSERT INTO activities (id, source, garmin_id, sport, started_at, duration_seconds,
+                distance_meters, elevation_gain_meters, name, description, garmin_name, garmin_description,
+                file_path, created_at, updated_at)
+            VALUES
+                ('01a26975-4fbd-754c-92e2-b9c344f9c801', 'garmin', '1', 'cycling', '2026-12-01 08:00:00+00',
+                    3600, 20000, 150, 'Linked', '', 'Linked', NULL, NULL, now(), now()),
+                ('01a26975-4fbd-754c-92e2-b9c344f9c802', 'garmin', '2', 'cycling', '2026-12-02 08:00:00+00',
+                    3600, 20000, 150, 'Unlinked', '', 'Unlinked', NULL, NULL, now(), now()),
+                ('01a26975-4fbd-754c-92e2-b9c344f9c803', 'garmin', '3', 'virtual_ride', '2026-12-03 08:00:00+00',
+                    3600, 20000, 150, 'Indoor', '', 'Indoor', NULL, NULL, now(), now()),
+                ('01a26975-4fbd-754c-92e2-b9c344f9c804', 'garmin', '4', 'cycling', now() - interval '1 hour',
+                    3600, 20000, 150, 'Just now', '', 'Just now', NULL, NULL, now(), now())
+            SQL);
+        $db->executeStatement(<<<'SQL'
+            INSERT INTO external_ids (activity_id, target, external_id)
+            VALUES ('01a26975-4fbd-754c-92e2-b9c344f9c801', 'strava', '555'),
+                ('01a26975-4fbd-754c-92e2-b9c344f9c801', 'ridewithgps', '77')
+            SQL);
+        $kernel = new Kernel('test', false);
+
+        $metrics = $this->metrics($kernel);
+
+        // Not the recent one; the virtual ride only on Strava (Ride with GPS does not take it).
+        self::assertStringContainsString('activities_unlinked{target="ridewithgps"} 1' . "\n", $metrics);
+        self::assertStringContainsString('activities_unlinked{target="strava"} 2' . "\n", $metrics);
+        $kernel->shutdown();
+    }
+
     public function testTheSyncCommandSaysWhyItCannotRunWithoutTheKey(): void
     {
         TestDatabase::emptied();

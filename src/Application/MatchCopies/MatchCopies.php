@@ -6,8 +6,7 @@ namespace App\Application\MatchCopies;
 
 use App\Application\MatchCopies\Data\MatchReport;
 use App\Application\TitleTargets;
-use App\Domain\Activities;
-use App\Domain\Activity;
+use App\Application\UnlinkedActivities;
 use App\Domain\CopyPairs;
 use App\Domain\ExternalIds;
 use App\Domain\ListedCopy;
@@ -18,7 +17,7 @@ use App\Domain\Transaction;
 /**
  * Links the copies on the listed title targets (Ride with GPS) to the hub's activities: the target's
  * whole list is read, and its copies no activity holds are paired with the activities it takes that
- * have no id there, by start time (CopyPairs: within ten minutes of each other, closest first, one
+ * have no id there (UnlinkedActivities), by start time (CopyPairs: within ten minutes of each other, closest first, one
  * to one). Each new link owes the activity's name to that target, so the hub's name and description
  * land there whatever the copy was called.
  *
@@ -33,7 +32,7 @@ final readonly class MatchCopies
 
     public function __construct(
         private TitleTargets $targets,
-        private Activities $activities,
+        private UnlinkedActivities $unlinked,
         private ExternalIds $externalIds,
         private TitlePushes $pushes,
         private Transaction $transaction,
@@ -49,12 +48,8 @@ final readonly class MatchCopies
                 $failed += $listing->outcome === ListingOutcome::Failed ? 1 : 0;
                 continue;
             }
-            $held = $this->externalIds->onTarget($target->name());
-            $heldIds = array_flip($held);
-            $unlinked = array_values(array_filter(
-                $this->activities->all(),
-                static fn (Activity $a): bool => !isset($held[$a->id->asString()]) && $target->takes($a),
-            ));
+            $unlinked = $this->unlinked->on($target);
+            $heldIds = array_flip($this->externalIds->onTarget($target->name()));
             $free = array_values(array_filter(
                 $listing->copies,
                 static fn (ListedCopy $c): bool => !isset($heldIds[$c->externalId]),
