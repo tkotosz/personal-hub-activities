@@ -19,4 +19,9 @@ final readonly class OutboxEvents implements Events
     {
         $this->recorder->record($type, $subject->asString(), $data);
     }
+
+    public function recordAbout(string $type, string $subject, array $data): void
+    {
+        $this->recorder->record($type, $subject, $data);
+    }
 }

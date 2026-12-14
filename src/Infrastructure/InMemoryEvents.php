@@ -16,4 +16,9 @@ final class InMemoryEvents implements Events
     {
         $this->recorded[] = ['type' => $type, 'subject' => $subject->asString(), 'data' => $data];
     }
+
+    public function recordAbout(string $type, string $subject, array $data): void
+    {
+        $this->recorded[] = ['type' => $type, 'subject' => $subject, 'data' => $data];
+    }
 }
