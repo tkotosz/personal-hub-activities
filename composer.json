@@ -36,7 +36,7 @@
         "tkotosz/cloudevents-outbox": "0.1.1",
         "tkotosz/graphql-federation": "0.1.1",
         "tkotosz/personal-hub-flysystem": "^0.1",
-        "tkotosz/personal-hub-sdk": "dev-connections-client",
+        "tkotosz/personal-hub-sdk": "0.2.0",
         "webonyx/graphql-php": "^15.39"
     },
     "require-dev": {
@@ -97,11 +97,5 @@
         "runtime": {
             "disable_dotenv": true
         }
-    },
-    "repositories": [
-        {
-            "type": "vcs",
-            "url": "https://github.com/tkotosz/personal-hub-sdk"
-        }
-    ]
+    }
 }

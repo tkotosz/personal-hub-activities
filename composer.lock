@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "52a97010754229db6180c55c34245341",
+    "content-hash": "23487c9218ec1b76711d3322529fb81a",
     "packages": [
         {
             "name": "artprima/prometheus-metrics-bundle",
@@ -6535,16 +6535,16 @@
         },
         {
             "name": "tkotosz/personal-hub-sdk",
-            "version": "dev-connections-client",
+            "version": "0.2.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/tkotosz/personal-hub-sdk.git",
-                "reference": "a59ed0d5367733aafa334272052e289bf64c73f8"
+                "reference": "9bb2d9bcace3e184ed33893648d4ba4b1988992b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/tkotosz/personal-hub-sdk/zipball/a59ed0d5367733aafa334272052e289bf64c73f8",
-                "reference": "a59ed0d5367733aafa334272052e289bf64c73f8",
+                "url": "https://api.github.com/repos/tkotosz/personal-hub-sdk/zipball/9bb2d9bcace3e184ed33893648d4ba4b1988992b",
+                "reference": "9bb2d9bcace3e184ed33893648d4ba4b1988992b",
                 "shasum": ""
             },
             "require": {
@@ -6578,11 +6578,7 @@
                     "PersonalHub\\Sdk\\": "src/"
                 }
             },
-            "autoload-dev": {
-                "psr-4": {
-                    "PersonalHub\\Sdk\\Tests\\": "tests/"
-                }
-            },
+            "notification-url": "https://packagist.org/downloads/",
             "license": [
                 "MIT"
             ],
@@ -6596,10 +6592,11 @@
                 "symfony"
             ],
             "support": {
-                "source": "https://github.com/tkotosz/personal-hub-sdk/tree/connections-client",
-                "issues": "https://github.com/tkotosz/personal-hub-sdk/issues"
+                "issues": "https://github.com/tkotosz/personal-hub-sdk/issues",
+                "source": "https://github.com/tkotosz/personal-hub-sdk/tree/0.2.0"
             },
-            "time": "2026-12-14T15:34:07+00:00"
+            "time": "2026-12-14T16:38:13+00:00",
+            "published-time": "2026-12-14T16:38:26+00:00"
         },
         {
             "name": "webonyx/graphql-php",
@@ -9963,9 +9960,7 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {
-        "tkotosz/personal-hub-sdk": 20
-    },
+    "stability-flags": {},
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
