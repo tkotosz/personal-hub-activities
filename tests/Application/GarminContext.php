@@ -51,6 +51,18 @@ final class GarminContext implements Context
         $this->garmin->rename($garminId, $name);
     }
 
+    #[Given('the owner wrote the description :description for activity :garminId in Garmin Connect')]
+    public function describedInGarmin(string $description, string $garminId): void
+    {
+        $this->garmin->describe($garminId, $description);
+    }
+
+    #[Given('the owner cleared the description of activity :garminId in Garmin Connect')]
+    public function clearedInGarmin(string $garminId): void
+    {
+        $this->garmin->describe($garminId, null);
+    }
+
     #[Given('Garmin cannot be read: :reason')]
     public function cannotBeRead(string $reason): void
     {

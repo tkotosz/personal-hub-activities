@@ -30,8 +30,9 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  *   longer has (404) is searched for again. Nothing else from Strava is kept or read into the hub.
  * - **Links:** the same search without a rename (locate), for activities whose copy the hub does
  *   not know yet (FindLinks, a few an hour, well under Strava's read limits).
- * - **Renaming:** `PUT /api/v3/activities/{id}` with `name`, and `description` when the hub's is
- *   not empty (an empty one in the hub leaves Strava's alone).
+ * - **Renaming:** `PUT /api/v3/activities/{id}` with `name`, and `description` when the activity
+ *   sends it (Activity::sendsDescription: it has text, or the owner cleared it in Garmin Connect,
+ *   which empties Strava's too); any other empty one in the hub leaves Strava's alone.
  * - **Tokens:** from personal-hub's connections service (`public/connections.yaml`: scopes
  *   `activity:read_all`, to find "Only Me" activities too, and `activity:write`); it refreshes
  *   them. A 401 asks connections anew next time.
@@ -114,11 +115,11 @@ final readonly class StravaApi implements SearchedCopies, TitleTargetAccount
         }
     }
 
-    /** Sets the name (and the description, unless the hub's is empty) on Strava's copy; the status. */
+    /** Sets the name (and the description, when the activity sends it) on Strava's copy; the status. */
     private function rename(string $token, string $id, Activity $activity): int
     {
         $fields = ['name' => $activity->name->asString()];
-        if ($activity->description->asString() !== '') {
+        if ($activity->sendsDescription()) {
             $fields['description'] = $activity->description->asString();
         }
 

@@ -59,7 +59,10 @@ final readonly class Activity
     /**
      * Garmin was read again. A name (or description) that differs from the last one seen there is
      * a rename in Garmin Connect, and becomes the hub's; one that did not change there leaves the
-     * hub's alone. A missing description (null) says nothing.
+     * hub's alone. Garmin lists no description when an activity has none: a missing one says
+     * nothing, unless Garmin had one the last time, in which case the owner cleared it there. The
+     * hub's description becomes empty then, and the Garmin description seen is kept as empty text
+     * (not null), which sendsDescription() reads.
      *
      * @return array{self, bool} the activity, and whether its name or description changed
      */
@@ -73,15 +76,30 @@ final readonly class Activity
         if ($garminDescription !== null && $this->garminDescription !== $garminDescription->asString()) {
             $description = $garminDescription;
         }
+        $cleared = $garminDescription === null && $this->garminDescription !== null && $this->garminDescription !== '';
+        if ($cleared) {
+            $description = Description::empty();
+        }
         $changed = !$name->equals($this->name) || !$description->equals($this->description);
         $seen = $this->with(
             name: $name,
             description: $description,
             garminName: $garminName->asString(),
-            garminDescription: $garminDescription?->asString() ?? $this->garminDescription,
+            garminDescription: $cleared ? '' : ($garminDescription?->asString() ?? $this->garminDescription),
         );
 
         return [$seen, $changed];
+    }
+
+    /**
+     * Whether the description goes to the title targets with the name: when it has text, or when
+     * it is empty because the owner cleared it in Garmin Connect. An empty one otherwise means none
+     * was ever written in the hub or in Garmin, and must not wipe a note written on the target.
+     */
+    public function sendsDescription(): bool
+    {
+        return $this->description->asString() !== ''
+            || ($this->garminDescription === '' && $this->garminName !== null);
     }
 
     /**

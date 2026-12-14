@@ -31,8 +31,9 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  *   `departed_at` are held in memory for the match; the hub keeps only the ids it links.
  * - **Renaming:** by the trip's id only, `PUT /api/v1/trips/{id}.json` with
  *   `{"trip": {"name", "description"}}`; only the fields sent change, and the description is sent
- *   only when the hub's is not empty. With no id linked yet, nothing is sent: the match links the
- *   trip and owes the name anew. A 404 means the trip is gone there.
+ *   only when the activity sends it (Activity::sendsDescription: text, or cleared in Garmin).
+ *   With no id linked yet, nothing is sent: the match links the trip and owes the name anew. A
+ *   404 means the trip is gone there.
  * - **What goes there:** Garmin uploads every activity to Ride with GPS except virtual rides
  *   (`virtual_ride`, checked against the owner's account on 2026-12-14): those are never owed a
  *   push there nor matched.
@@ -167,11 +168,11 @@ final readonly class RideWithGpsApi implements ListedCopies, TitleTargetAccount
         }
     }
 
-    /** Sets the name (and the description, unless the hub's is empty) on the trip; the status. */
+    /** Sets the name (and the description, when the activity sends it) on the trip; the status. */
     private function rename(string $token, string $id, Activity $activity): int
     {
         $fields = ['name' => $activity->name->asString()];
-        if ($activity->description->asString() !== '') {
+        if ($activity->sendsDescription()) {
             $fields['description'] = $activity->description->asString();
         }
         $this->pacer->wait();

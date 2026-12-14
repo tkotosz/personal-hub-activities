@@ -188,6 +188,22 @@ final class RideWithGpsApiTest extends TestCase
         self::assertSame(['trip' => ['name' => 'Lake loop']], $sent);
     }
 
+    public function testADescriptionClearedInGarminEmptiesTheTrips(): void
+    {
+        $this->connected();
+        $sent = null;
+        $api = $this->api(function (string $method, string $url, array $options) use (&$sent): MockResponse {
+            $sent = json_decode(is_string($options['body'] ?? null) ? $options['body'] : '', true);
+
+            return new MockResponse('{"trip": {}}');
+        });
+
+        $cleared = TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'Lake loop', garminDescription: '');
+        $api->push($cleared, '77');
+
+        self::assertSame(['trip' => ['name' => 'Lake loop', 'description' => '']], $sent);
+    }
+
     public function testATripNotLinkedYetIsNotSearchedFor(): void
     {
         $this->connected();
