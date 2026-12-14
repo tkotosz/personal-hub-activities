@@ -17,6 +17,7 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
+use RuntimeException;
 use Safe\Exceptions\FilesystemException;
 use Safe\Exceptions\JsonException;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
@@ -162,7 +163,15 @@ final class HttpGarmin implements Garmin
         if ($this->token !== null && $this->tokenExpiresAt - $now > self::TOKEN_MARGIN_SECONDS) {
             return $this->token;
         }
-        $key = $this->key->current() ?? throw GarminUnavailable::noKey();
+        try {
+            $key = $this->key->current() ?? throw GarminUnavailable::noKey();
+        } catch (RuntimeException $e) {
+            if ($e instanceof GarminUnavailable) {
+                throw $e;
+            }
+            // the connections service did not answer: the next run tries again
+            throw new GarminUnavailable('The Garmin key could not be read now: ' . $e->getMessage(), 0, $e);
+        }
         try {
             $response = $this->http->request('POST', $this->garminBaseUrl . self::TOKEN_PATH, [
                 'headers' => ['Authorization' => 'ApiKey ' . $key, 'Accept' => '*/*'],

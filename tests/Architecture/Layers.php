@@ -73,6 +73,8 @@ final class Layers
                 Selector::classname('Psr\Log\LoggerInterface'),
                 Selector::inNamespace('Tkotosz\CloudEventsOutbox'),
                 Selector::inNamespace('PersonalHub\Sdk\Correlation'),
+                // the outside credentials, from the platform's connections service
+                Selector::inNamespace('PersonalHub\Sdk\Connections'),
                 Selector::classname(ZipArchive::class),
                 // GPX and TCX files: streamed, each point expanded into a DOM element
                 Selector::classname(XMLReader::class),

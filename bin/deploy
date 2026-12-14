@@ -9,10 +9,9 @@
 # DRY_RUN=1 bin/deploy prints what would run on the server instead of running it.
 #
 # The settings live in /opt/services/activities/.env on the server. The first deploy writes
-# APP_SECRET (also encrypts the Garmin key and the Strava and Ride with GPS tokens) and
-# FILES_URL, and bin/add-service adds DATABASE_URL, MESSAGE_BROKER_URL and SERVICE_TOKEN. The
-# optional STRAVA_CLIENT_ID / _SECRET and RIDEWITHGPS_CLIENT_ID / _SECRET (see the README) are
-# added there by hand; `docker compose up -d` in that folder picks them up.
+# APP_SECRET and FILES_URL, and bin/add-service adds DATABASE_URL, MESSAGE_BROKER_URL and
+# SERVICE_TOKEN. The Garmin key and the Strava and Ride with GPS tokens come from the platform's
+# connections service (the Connections screen), never from this file.
 set -eu
 cd "$(dirname "$0")/.."
 platform=${PLATFORM_DIR:-../personal-hub}

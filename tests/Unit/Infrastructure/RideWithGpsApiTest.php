@@ -7,10 +7,10 @@ namespace App\Tests\Unit\Infrastructure;
 use App\Domain\Activity;
 use App\Domain\LocateOutcome;
 use App\Domain\PushOutcome;
-use App\Infrastructure\EncryptedTokens;
-use App\Infrastructure\InMemorySettings;
+use App\Infrastructure\ConnectionTokens;
 use App\Infrastructure\RequestPacer;
 use App\Infrastructure\RideWithGpsApi;
+use App\Tests\Fakes\ConnectionsStandIn;
 use App\Tests\TestActivity;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -31,11 +31,19 @@ final class RideWithGpsApiTest extends TestCase
 
     /** @var list<string> */
     private array $requests = [];
-    private InMemorySettings $settings;
+    private ConnectionsStandIn $connections;
 
     protected function setUp(): void
     {
-        $this->settings = new InMemorySettings();
+        $this->connections = new ConnectionsStandIn();
+    }
+
+    public function testConnectionsNotAnsweringIsTriedAgainLater(): void
+    {
+        $this->connections->down('ride-with-gps');
+        $api = $this->api(static fn (): MockResponse => self::fail('no request'));
+
+        self::assertSame(PushOutcome::Failed, $api->push(self::ride('R'))->outcome);
     }
 
     public function testLocateFindsTheTripWithoutRenamingIt(): void
@@ -143,51 +151,8 @@ final class RideWithGpsApiTest extends TestCase
         self::assertSame(PushOutcome::NotConnected, $api->push(self::ride('R'))->outcome);
     }
 
-    public function testConnectingExchangesTheCodeWithTheRedirectAddress(): void
-    {
-        $api = $this->api(function (string $method, string $url, array $options): MockResponse {
-            self::assertSame(self::BASE . '/oauth/token.json', $url);
-            self::assertSame([
-                'grant_type' => 'authorization_code',
-                'code' => 'the-code',
-                'client_id' => 'client',
-                'client_secret' => 'secret',
-                'redirect_uri' => 'https://admin.test/ridewithgps/callback',
-            ], json_decode(is_string($options['body'] ?? null) ? $options['body'] : '', true));
 
-            return new MockResponse(json_encode(['access_token' => 'tok', 'token_type' => 'Bearer']));
-        });
 
-        self::assertNull($api->connect('the-code', 'https://admin.test/ridewithgps/callback'));
-        self::assertTrue($api->connected());
-    }
-
-    public function testTheAuthorizationCarriesTheState(): void
-    {
-        $url = $this->api(static fn (): MockResponse => new MockResponse())
-            ->authorizeUrl('https://admin.test/ridewithgps/callback', 's1');
-        self::assertIsString($url);
-        $query = parse_url($url, PHP_URL_QUERY);
-        parse_str(is_string($query) ? $query : '', $params);
-
-        self::assertSame([
-            'client_id' => 'client',
-            'redirect_uri' => 'https://admin.test/ridewithgps/callback',
-            'response_type' => 'code',
-            'state' => 's1',
-        ], $params);
-    }
-
-    public function testDisconnectingRevokesAndForgets(): void
-    {
-        $this->connected();
-        $api = $this->api(static fn (): MockResponse => new MockResponse('{}'));
-
-        $api->disconnect();
-
-        self::assertSame(['POST /oauth/revoke.json '], $this->requests);
-        self::assertFalse($api->connected());
-    }
 
     /** @param callable(string, string, array<mixed>): MockResponse $answer */
     private function api(callable $answer): RideWithGpsApi
@@ -207,10 +172,8 @@ final class RideWithGpsApiTest extends TestCase
 
         return new RideWithGpsApi(
             new MockHttpClient($record),
-            new EncryptedTokens($this->settings, 'app-secret', 'ridewithgps'),
+            new ConnectionTokens($this->connections->client(), new NullLogger()),
             new NullLogger(),
-            'client',
-            'secret',
             self::BASE,
             new RequestPacer(0),
         );
@@ -218,7 +181,10 @@ final class RideWithGpsApiTest extends TestCase
 
     private function connected(): void
     {
-        (new EncryptedTokens($this->settings, 'app-secret', 'ridewithgps'))->set(['access' => 'tok']);
+        $this->connections->credential(
+            'ride-with-gps',
+            ['kind' => 'oauth2', 'accessToken' => 'tok', 'expiresAt' => null],
+        );
     }
 
     /** @return array<string, mixed> */

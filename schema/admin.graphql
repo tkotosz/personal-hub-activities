@@ -50,9 +50,7 @@ type File @key(fields: "id", resolvable: false) {
 type TitleTarget {
   "strava or ridewithgps."
   name: String!
-  "Whether this hub has the target's API client (its id and secret are set)."
-  configured: Boolean!
-  "Whether the owner has connected it; changes owed while it is not wait and go out once it is."
+  "Whether activities gets a token for it (connected and granted on the Connections screen); changes owed while it does not wait and go out once it does."
   connected: Boolean!
 }
 
@@ -121,7 +119,7 @@ enum TotalsGroup {
   ALL
 }
 
-"The Garmin connection: the Personal API key and the last sync."
+"The Garmin connection: the Personal API key (entered on the Connections screen) and the last sync."
 type GarminStatus {
   keySet: Boolean!
   "When the key expires, as entered with it: renew it in Garmin Connect before then."
@@ -141,8 +139,6 @@ type Query {
   activityTotals(groupBy: TotalsGroup!, from: DateTime, to: DateTime, sport: String): [ActivityTotals!]!
   garminStatus: GarminStatus!
   titleTargets: [TitleTarget!]!
-  "Where the owner approves connecting a title target, to come back to redirectUri with a code and state; null when the target is not configured. Ride with GPS is connected from the admin app; Strava with the console command (its app accepts only localhost besides its own domain)."
-  titleTargetAuthorizeUrl(target: String!, redirectUri: String!, state: String!): String
 }
 
 type Mutation {
@@ -154,23 +150,6 @@ type Mutation {
   importStravaExport(path: String!): JobPayload!
   "Starts importing a Garmin account export ZIP the owner uploaded to the hub's files (its path there): the activities the hub does not have yet, with their FIT files; ones it has from Garmin are left alone, ones it has from a Strava export are linked to their Garmin id."
   importGarminExport(path: String!): JobPayload!
-  "Keeps the owner's Garmin Personal API key (encrypted)."
-  setGarminKey(input: SetGarminKeyInput!): GarminKeyPayload!
-  "The code the title target sent back (with the same redirectUri as in the authorization) is exchanged for its tokens."
-  connectTitleTarget(input: ConnectTitleTargetInput!): TitleTargetPayload!
-  "Revokes the tokens at the title target and forgets them."
-  disconnectTitleTarget(target: String!): TitleTargetPayload!
-}
-
-input ConnectTitleTargetInput {
-  target: String!
-  code: String!
-  redirectUri: String!
-}
-
-type TitleTargetPayload {
-  titleTarget: TitleTarget
-  userErrors: [UserError!]!
 }
 
 input RenameActivityInput {
@@ -178,12 +157,6 @@ input RenameActivityInput {
   name: String!
   "Left out: the description stays as it is."
   description: String
-}
-
-input SetGarminKeyInput {
-  key: String!
-  "When the key expires (as chosen in Garmin Connect)."
-  expiresAt: DateTime
 }
 
 type ActivityPayload {
@@ -196,7 +169,3 @@ type JobPayload {
   userErrors: [UserError!]!
 }
 
-type GarminKeyPayload {
-  garminStatus: GarminStatus
-  userErrors: [UserError!]!
-}

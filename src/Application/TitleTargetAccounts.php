@@ -6,7 +6,7 @@ namespace App\Application;
 
 use App\Domain\TitleTargetAccount;
 
-/** The owner's connections to the title targets configured for this hub. */
+/** The owner's accounts at the title targets (through the connections service). */
 final readonly class TitleTargetAccounts
 {
     /** @param iterable<TitleTargetAccount> $accounts */

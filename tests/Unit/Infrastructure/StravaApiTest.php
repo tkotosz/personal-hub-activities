@@ -7,10 +7,9 @@ namespace App\Tests\Unit\Infrastructure;
 use App\Domain\Activity;
 use App\Domain\LocateOutcome;
 use App\Domain\PushOutcome;
-use App\Infrastructure\EncryptedTokens;
-use App\Infrastructure\InMemorySettings;
+use App\Infrastructure\ConnectionTokens;
 use App\Infrastructure\StravaApi;
-use App\Tests\Fakes\FrozenClock;
+use App\Tests\Fakes\ConnectionsStandIn;
 use App\Tests\TestActivity;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -23,7 +22,7 @@ use function Safe\parse_url;
 
 /**
  * Strava's API as its reference describes it (https://developers.strava.com/docs/reference/), in
- * made-up answers: find the copy by start time, rename it, renew the token, connect, disconnect.
+ * made-up answers: find the copy by start time, rename it; the token from a stand-in connections.
  */
 final class StravaApiTest extends TestCase
 {
@@ -33,11 +32,31 @@ final class StravaApiTest extends TestCase
 
     /** @var list<string> */
     private array $requests = [];
-    private InMemorySettings $settings;
+    private ConnectionsStandIn $connections;
 
     protected function setUp(): void
     {
-        $this->settings = new InMemorySettings();
+        $this->connections = new ConnectionsStandIn();
+    }
+
+    public function testARefusedTokenIsNotConnectedAndAskedAnewNextTime(): void
+    {
+        $this->connectedWith(expiresAt: self::NOW + 3600);
+        $strava = $this->strava(static fn (): MockResponse => new MockResponse('{}', ['http_code' => 401]));
+
+        self::assertSame(PushOutcome::NotConnected, $strava->push(self::ride('R'), '42')->outcome);
+        $strava->push(self::ride('R'), '42');
+        self::assertSame(2, $this->connections->asked);
+    }
+
+    public function testConnectionsNotAnsweringIsTriedAgainLater(): void
+    {
+        $this->connections->down('strava');
+        $strava = $this->strava(static fn (): MockResponse => new MockResponse('{}'));
+
+        self::assertSame(PushOutcome::Failed, $strava->push(self::ride('R'))->outcome);
+        self::assertFalse($strava->connected());
+        self::assertSame([], $this->requests);
     }
 
     public function testRenamesTheCopyThatStartedAtTheSameTime(): void
@@ -102,43 +121,7 @@ final class StravaApiTest extends TestCase
         );
     }
 
-    public function testRenewsATokenAboutToRunOutAndKeepsTheNewRefreshToken(): void
-    {
-        $this->connectedWith(expiresAt: self::NOW + 60);
-        $strava = $this->strava(function (string $method, string $url, array $options): MockResponse {
-            if (str_ends_with($url, '/oauth/token')) {
-                self::assertIsString($options['body'] ?? null);
-                parse_str($options['body'], $form);
-                self::assertSame('refresh_token', $form['grant_type'] ?? null);
-                self::assertSame('refresh-1', $form['refresh_token'] ?? null);
 
-                return new MockResponse(json_encode([
-                    'access_token' => 'access-2',
-                    'refresh_token' => 'refresh-2',
-                    'expires_at' => self::NOW + 21600,
-                ]));
-            }
-            self::assertSame('Bearer access-2', self::header($options, 'Authorization'));
-
-            return new MockResponse($method === 'GET'
-                ? json_encode([['id' => 9, 'start_date' => '2026-12-01T08:00:00Z']])
-                : '{}');
-        });
-
-        self::assertSame(PushOutcome::Pushed, $strava->push(self::ride('Ride'))->outcome);
-        self::assertSame(
-            ['access' => 'access-2', 'refresh' => 'refresh-2', 'expiresAt' => self::NOW + 21600],
-            $this->tokens()->get(),
-        );
-    }
-
-    public function testARefusedRenewalMeansNotConnected(): void
-    {
-        $this->connectedWith(expiresAt: self::NOW - 10);
-        $strava = $this->strava(static fn (): MockResponse => new MockResponse('{}', ['http_code' => 400]));
-
-        self::assertSame(PushOutcome::NotConnected, $strava->push(self::ride('R'))->outcome);
-    }
 
     public function testLocateFindsTheCopyWithoutRenamingIt(): void
     {
@@ -238,86 +221,10 @@ final class StravaApiTest extends TestCase
         self::assertSame(PushOutcome::Failed, $strava->push(self::ride('R'))->outcome);
     }
 
-    public function testWithoutItsApiClientItIsNotConfigured(): void
-    {
-        $strava = new StravaApi(
-            new MockHttpClient(),
-            $this->tokens(),
-            new FrozenClock(),
-            new NullLogger(),
-            '',
-            '',
-            self::BASE,
-        );
 
-        self::assertFalse($strava->configured());
-        self::assertNull($strava->authorizeUrl('http://localhost/strava-callback', 'state'));
-    }
 
-    public function testTheAuthorizationAsksForReadingAllAndWriting(): void
-    {
-        $url = $this->strava(static fn (): MockResponse => new MockResponse())
-            ->authorizeUrl('http://localhost/strava-callback', 'the-state');
-        self::assertIsString($url);
-        $query = parse_url($url, PHP_URL_QUERY);
-        parse_str(is_string($query) ? $query : '', $params);
 
-        self::assertStringStartsWith(self::BASE . '/oauth/authorize?', $url);
-        self::assertSame([
-            'client_id' => 'client',
-            'redirect_uri' => 'http://localhost/strava-callback',
-            'response_type' => 'code',
-            'approval_prompt' => 'force',
-            'scope' => 'activity:read_all,activity:write',
-            'state' => 'the-state',
-        ], $params);
-    }
 
-    public function testConnectingKeepsTheTokensEncrypted(): void
-    {
-        $strava = $this->strava(function (string $method, string $url, array $options): MockResponse {
-            self::assertIsString($options['body'] ?? null);
-            parse_str($options['body'], $form);
-            self::assertSame(
-                [
-                    'client_id' => 'client',
-                    'client_secret' => 'secret',
-                    'code' => 'the-code',
-                    'grant_type' => 'authorization_code',
-                ],
-                $form,
-            );
-
-            return new MockResponse(json_encode([
-                'access_token' => 'a',
-                'refresh_token' => 'r',
-                'expires_at' => self::NOW + 21600,
-            ]));
-        });
-
-        self::assertNull($strava->connect('the-code', 'http://localhost/strava-callback'));
-        self::assertTrue($strava->connected());
-        self::assertStringNotContainsString('"r"', (string) $this->settings->get('strava.tokens'));
-    }
-
-    public function testARefusedCodeSaysSo(): void
-    {
-        $strava = $this->strava(static fn (): MockResponse => new MockResponse('{}', ['http_code' => 400]));
-
-        self::assertSame('Strava refused the code (400).', $strava->connect('bad', 'http://localhost/x'));
-        self::assertFalse($strava->connected());
-    }
-
-    public function testDisconnectingDeauthorizesAndForgets(): void
-    {
-        $this->connectedWith(expiresAt: self::NOW + 3600);
-        $strava = $this->strava(static fn (): MockResponse => new MockResponse('{}'));
-
-        $strava->disconnect();
-
-        self::assertSame(['POST /oauth/deauthorize '], $this->requests);
-        self::assertFalse($strava->connected());
-    }
 
     /** @param callable(string, string, array<mixed>): MockResponse $answer */
     private function strava(callable $answer): StravaApi
@@ -337,23 +244,20 @@ final class StravaApiTest extends TestCase
 
         return new StravaApi(
             new MockHttpClient($record),
-            $this->tokens(),
-            new FrozenClock(),
+            new ConnectionTokens($this->connections->client(), new NullLogger()),
             new NullLogger(),
-            'client',
-            'secret',
             self::BASE,
         );
     }
 
-    private function tokens(): EncryptedTokens
-    {
-        return new EncryptedTokens($this->settings, 'app-secret', 'strava');
-    }
-
     private function connectedWith(int $expiresAt): void
     {
-        $this->tokens()->set(['access' => 'access-1', 'refresh' => 'refresh-1', 'expiresAt' => $expiresAt]);
+        $this->connections->credential('strava', [
+            'kind' => 'oauth2',
+            'accessToken' => 'access-1',
+            'expiresAt' => gmdate('Y-m-d\\TH:i:s.000\\Z', $expiresAt),
+            'scopes' => ['activity:read_all', 'activity:write'],
+        ]);
     }
 
     /** @param array<mixed> $options */

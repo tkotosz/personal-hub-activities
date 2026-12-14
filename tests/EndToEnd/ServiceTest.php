@@ -51,14 +51,15 @@ final class ServiceTest extends TestCase
         $kernel->shutdown();
     }
 
-    public function testTheSyncCommandSaysTheKeyIsMissing(): void
+    public function testTheSyncCommandSaysWhyItCannotRunWithoutTheKey(): void
     {
         TestDatabase::emptied();
         $kernel = new Kernel('test', false);
         $sync = new CommandTester(new Application($kernel)->find('activities:sync'));
 
         self::assertSame(1, $sync->execute([]));
-        self::assertStringContainsString('No Garmin Personal API key is set.', $sync->getDisplay());
+        // no connections service here: the key cannot be read, and the sync says so instead of failing
+        self::assertStringContainsString('The Garmin key could not be read now', $sync->getDisplay());
         $kernel->shutdown();
     }
 }

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Presentation\Http;
 
-use App\Domain\GarminKey;
 use App\Domain\SyncStatus;
 use Artprima\PrometheusMetricsBundle\Metrics\Renderer;
 use Doctrine\DBAL\Connection;
@@ -28,7 +27,6 @@ final readonly class OperationsController
         private Connection $db,
         private CollectorRegistry $metrics,
         private Renderer $renderer,
-        private GarminKey $garminKey,
         private SyncStatus $syncStatus,
         private ClockInterface $clock,
         private string $messageBrokerHost,
@@ -57,7 +55,7 @@ final readonly class OperationsController
 
     /**
      * Request metrics come from the bundle; the gauges are read at scrape time. For alerts: the
-     * Garmin key's days left, the hours since the last sync and whether it failed, the pushes
+     * hours since the last sync and whether it failed, the pushes
      * owed to Strava and Ride with GPS.
      */
     #[Route('/metrics', methods: ['GET'])]
@@ -68,11 +66,6 @@ final readonly class OperationsController
             ->set($this->count('SELECT count(*) FROM activities'));
         $this->gauge('title_pushes_pending', 'Name changes not yet sent to Strava or Ride with GPS.')
             ->set($this->count('SELECT count(*) FROM title_pushes'));
-        $expires = $this->garminKey->expiresAt();
-        if ($expires !== null) {
-            $this->gauge('garmin_key_days_left', 'Days until the Garmin Personal API key expires.')
-                ->set(round(($expires->getTimestamp() - $now->getTimestamp()) / 86400, 1));
-        }
         $last = $this->syncStatus->last();
         if ($last !== null) {
             $this->gauge('last_sync_age_hours', 'Hours since the last Garmin sync.')

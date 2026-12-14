@@ -13,8 +13,8 @@ use App\Domain\TitleTarget;
 use App\Domain\TitleTargetAccount;
 use DateTimeImmutable;
 use Exception;
+use PersonalHub\Sdk\Connections\ConnectionsUnavailable;
 use Psr\Log\LoggerInterface;
-use SensitiveParameter;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -33,8 +33,8 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  *   fields sent change, and the description is sent only when the hub's is not empty.
  * - **Pace:** at most one request a second (RequestPacer), so hundreds of names owed after an import
  *   reach Ride with GPS steadily; its API terms ask clients not to disrupt the service.
- * - **Tokens:** OAuth with the hub's own API client; the access token does not expire (revoked on
- *   disconnect). Connected from the admin app.
+ * - **Tokens:** from personal-hub's connections service (`public/connections.yaml`); Ride with
+ *   GPS's access token does not expire. A 401 asks connections anew next time.
  */
 final readonly class RideWithGpsApi implements TitleTarget, TitleTargetAccount
 {
@@ -46,10 +46,8 @@ final readonly class RideWithGpsApi implements TitleTarget, TitleTargetAccount
 
     public function __construct(
         private HttpClientInterface $http,
-        private EncryptedTokens $tokens,
+        private ConnectionTokens $tokens,
         private LoggerInterface $logger,
-        private string $clientId,
-        #[SensitiveParameter] private string $clientSecret,
         string $baseUrl,
         private RequestPacer $pacer,
     ) {
@@ -61,82 +59,18 @@ final readonly class RideWithGpsApi implements TitleTarget, TitleTargetAccount
         return 'ridewithgps';
     }
 
-    public function configured(): bool
-    {
-        return $this->clientId !== '' && $this->clientSecret !== '';
-    }
-
     public function connected(): bool
     {
-        return $this->token() !== null;
-    }
-
-    public function authorizeUrl(string $redirectUri, string $state): ?string
-    {
-        if (!$this->configured()) {
-            return null;
-        }
-
-        return $this->baseUrl . '/oauth/authorize?' . http_build_query([
-            'client_id' => $this->clientId,
-            'redirect_uri' => $redirectUri,
-            'response_type' => 'code',
-            'state' => $state,
-        ]);
-    }
-
-    public function connect(string $code, string $redirectUri): ?string
-    {
-        try {
-            $answer = $this->http->request('POST', $this->baseUrl . '/oauth/token.json', ['json' => [
-                'grant_type' => 'authorization_code',
-                'code' => $code,
-                'client_id' => $this->clientId,
-                'client_secret' => $this->clientSecret,
-                'redirect_uri' => $redirectUri,
-            ]]);
-            if ($answer->getStatusCode() !== 200) {
-                return sprintf('Ride with GPS refused the code (%d).', $answer->getStatusCode());
-            }
-            $token = $answer->toArray(false)['access_token'] ?? null;
-        } catch (ExceptionInterface $e) {
-            return 'Ride with GPS did not answer: ' . $e->getMessage();
-        }
-        if (!is_string($token) || $token === '') {
-            return 'Ride with GPS answered without a token.';
-        }
-        $this->tokens->set(['access' => $token]);
-
-        return null;
-    }
-
-    public function disconnect(): void
-    {
-        $token = $this->token();
-        if ($token !== null) {
-            try {
-                $this->http->request('POST', $this->baseUrl . '/oauth/revoke.json', ['json' => [
-                    'client_id' => $this->clientId,
-                    'client_secret' => $this->clientSecret,
-                    'token' => $token,
-                ]])->getStatusCode();
-            } catch (ExceptionInterface $e) {
-                $this->logger->warning(
-                    'Ride with GPS did not answer the revocation: {error}',
-                    ['error' => $e->getMessage()],
-                );
-            }
-        }
-        $this->tokens->forget();
+        return $this->tokens->available('ride-with-gps');
     }
 
     public function push(Activity $activity, ?string $knownId = null): PushResult
     {
-        $token = $this->token();
-        if (!$this->configured() || $token === null) {
-            return new PushResult(PushOutcome::NotConnected);
-        }
         try {
+            $token = $this->token();
+            if ($token === null) {
+                return new PushResult(PushOutcome::NotConnected);
+            }
             if ($knownId !== null) {
                 $status = $this->rename($token, $knownId, $activity);
                 if ($status !== 404) {
@@ -150,7 +84,7 @@ final readonly class RideWithGpsApi implements TitleTarget, TitleTargetAccount
             }
 
             return $this->result($this->rename($token, $id, $activity), $id, $activity);
-        } catch (ExceptionInterface $e) {
+        } catch (ExceptionInterface | ConnectionsUnavailable $e) {
             $this->logger->warning('Ride with GPS did not answer: {error}', ['error' => $e->getMessage()]);
 
             return new PushResult(PushOutcome::Failed);
@@ -159,17 +93,17 @@ final readonly class RideWithGpsApi implements TitleTarget, TitleTargetAccount
 
     public function locate(Activity $activity): LocateResult
     {
-        $token = $this->token();
-        if (!$this->configured() || $token === null) {
-            return new LocateResult(LocateOutcome::NotConnected);
-        }
         try {
+            $token = $this->token();
+            if ($token === null) {
+                return new LocateResult(LocateOutcome::NotConnected);
+            }
             $id = $this->find($token, $activity->startedAt);
 
             return $id === null
                 ? new LocateResult(LocateOutcome::NotFound)
                 : new LocateResult(LocateOutcome::Found, $id);
-        } catch (ExceptionInterface $e) {
+        } catch (ExceptionInterface | ConnectionsUnavailable $e) {
             $this->logger->warning('Ride with GPS did not answer: {error}', ['error' => $e->getMessage()]);
 
             return new LocateResult(LocateOutcome::Failed);
@@ -201,14 +135,17 @@ final readonly class RideWithGpsApi implements TitleTarget, TitleTargetAccount
             'status' => $status,
         ]);
 
+        if ($status === 401) {
+            $this->tokens->refused('ride-with-gps');
+        }
+
         return new PushResult($status === 401 ? PushOutcome::NotConnected : PushOutcome::Failed);
     }
 
+    /** @throws ConnectionsUnavailable */
     private function token(): ?string
     {
-        $token = $this->tokens->get()['access'] ?? null;
-
-        return is_string($token) && $token !== '' ? $token : null;
+        return $this->tokens->accessToken('ride-with-gps');
     }
 
     /** The id of the trip that departed at $start, or null. */
