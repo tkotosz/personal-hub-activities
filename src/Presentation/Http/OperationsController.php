@@ -55,8 +55,9 @@ final readonly class OperationsController
 
     /**
      * Request metrics come from the bundle; the gauges are read at scrape time. For alerts: the
-     * hours since the last sync and whether it failed, the pushes
-     * owed to Strava and Ride with GPS.
+     * hours since the last sync and whether it failed, the pushes owed to Strava and Ride with GPS
+     * and how long the oldest of them has waited (a push is sent or dropped within a day, unless
+     * the target keeps failing or is not connected).
      */
     #[Route('/metrics', methods: ['GET'])]
     public function metrics(): Response
@@ -66,6 +67,10 @@ final readonly class OperationsController
             ->set($this->count('SELECT count(*) FROM activities'));
         $this->gauge('title_pushes_pending', 'Name changes not yet sent to Strava or Ride with GPS.')
             ->set($this->count('SELECT count(*) FROM title_pushes'));
+        $this->gauge('title_pushes_oldest_hours', 'Hours the oldest name change not yet sent has waited (0: none).')
+            ->set($this->number(
+                'SELECT coalesce(extract(epoch FROM now() - min(owed_at)) / 3600, 0) FROM title_pushes',
+            ));
         $last = $this->syncStatus->last();
         if ($last !== null) {
             $this->gauge('last_sync_age_hours', 'Hours since the last Garmin sync.')
@@ -93,6 +98,13 @@ final readonly class OperationsController
         $count = $this->db->fetchOne($sql);
 
         return is_int($count) || is_string($count) ? (int) $count : 0;
+    }
+
+    private function number(string $sql): float
+    {
+        $number = $this->db->fetchOne($sql);
+
+        return is_numeric($number) ? round((float) $number, 2) : 0.0;
     }
 
     private function check(callable $probe): string
