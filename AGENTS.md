@@ -24,13 +24,13 @@ project (`compose.test.yaml`: a PostgreSQL of their own, port 58432) apart from 
 - `src/Domain/`: the model (activities, names, tracks) and the interfaces of what it needs
   (the store, Garmin, the files, the title targets, events, a transaction).
 - `src/Application/<UseCase>/`: SyncActivities, RenameActivity, PushTitles, ImportStravaExport,
-  SetGarminKey, ListActivities, ActivityTotals, GetTrack; `Jobs/` the messages the worker runs.
+  ListActivities, ActivityTotals, GetTrack; `Jobs/` the messages the worker runs.
 - `src/Infrastructure/`: PostgreSQL (DBAL) and in-memory adapters, Flysystem files with a cache
   (`FilesChoice`: the hub's files service, or a local folder), Garmin's Personal API
   (`HttpGarmin`), Strava and Ride with GPS for renames (`StravaApi`, `RideWithGpsApi`, each a
-  title target and the owner's OAuth connection), the activity file readers (FIT, GPX, TCX:
-  `FileReaderByFormat`), Strava export ZIPs, encrypted secrets (`SecretBox`: the Garmin key, the
-  tokens).
+  title target and the owner's account), the activity file readers (FIT, GPX, TCX:
+  `FileReaderByFormat`), Strava export ZIPs, the outside credentials from the platform's
+  connections service (`ConnectionTokens`, `ConnectionsGarminKey`; `public/connections.yaml`).
 - `src/Presentation/`: `Http/` (GraphQL, health, metrics), `Cli/` (console), `Worker/` (jobs,
   hourly schedule). They do not use each other.
 - `schema/admin.graphql`: the subgraph. `features/`: the business rules (Behat).
@@ -53,4 +53,6 @@ project (`compose.test.yaml`: a PostgreSQL of their own, port 58432) apart from 
 - Every change others may care about is an event recorded in the change's transaction.
 - Real activity data never goes into git; test data is made up (tests/TestFit.php, TestGpx.php
   and TestTcx.php build the files).
-- Configuration comes from environment variables only; secrets never go into git.
+- Configuration comes from environment variables only; secrets never go into git. Outside
+  credentials (the Garmin key, Strava and Ride with GPS tokens) are never kept here: they come
+  from the connections service, held in memory only, never logged.

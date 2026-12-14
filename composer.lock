@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "5b013ff8f977afb61ac4d6dbd5491771",
+    "content-hash": "52a97010754229db6180c55c34245341",
     "packages": [
         {
             "name": "artprima/prometheus-metrics-bundle",
@@ -4404,7 +4404,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-10-04T15:04:25+00:00"
+            "time": "2026-10-04T15:04:25+00:00",
+            "published-time": "2026-11-04T11:25:37+00:00"
         },
         {
             "name": "symfony/http-foundation",
@@ -6534,16 +6535,16 @@
         },
         {
             "name": "tkotosz/personal-hub-sdk",
-            "version": "0.1.0",
+            "version": "dev-connections-client",
             "source": {
                 "type": "git",
                 "url": "https://github.com/tkotosz/personal-hub-sdk.git",
-                "reference": "619d263c2777fcd4a550a0a4ff28978853e2b664"
+                "reference": "a59ed0d5367733aafa334272052e289bf64c73f8"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/tkotosz/personal-hub-sdk/zipball/619d263c2777fcd4a550a0a4ff28978853e2b664",
-                "reference": "619d263c2777fcd4a550a0a4ff28978853e2b664",
+                "url": "https://api.github.com/repos/tkotosz/personal-hub-sdk/zipball/a59ed0d5367733aafa334272052e289bf64c73f8",
+                "reference": "a59ed0d5367733aafa334272052e289bf64c73f8",
                 "shasum": ""
             },
             "require": {
@@ -6555,12 +6556,14 @@
                 "psr/http-server-handler": "^1.0",
                 "psr/http-server-middleware": "^1.0",
                 "psr/log": "^2.0 || ^3.0",
-                "symfony/console": "^7.4 || ^8.0"
+                "symfony/console": "^7.4 || ^8.0",
+                "symfony/http-client-contracts": "^3.5"
             },
             "require-dev": {
                 "nyholm/psr7": "^1.8.2",
                 "phpstan/phpstan": "^2.4",
                 "phpunit/phpunit": "^13.5",
+                "symfony/http-client": "^7.4 || ^8.0",
                 "symfony/http-kernel": "^7.4 || ^8.0",
                 "symfony/polyfill-php83": "^1.30",
                 "symfony/scheduler": "^7.4 || ^8.0"
@@ -6575,7 +6578,11 @@
                     "PersonalHub\\Sdk\\": "src/"
                 }
             },
-            "notification-url": "https://packagist.org/downloads/",
+            "autoload-dev": {
+                "psr-4": {
+                    "PersonalHub\\Sdk\\Tests\\": "tests/"
+                }
+            },
             "license": [
                 "MIT"
             ],
@@ -6589,10 +6596,10 @@
                 "symfony"
             ],
             "support": {
-                "issues": "https://github.com/tkotosz/personal-hub-sdk/issues",
-                "source": "https://github.com/tkotosz/personal-hub-sdk/tree/0.1.0"
+                "source": "https://github.com/tkotosz/personal-hub-sdk/tree/connections-client",
+                "issues": "https://github.com/tkotosz/personal-hub-sdk/issues"
             },
-            "time": "2026-12-11T16:15:44+00:00"
+            "time": "2026-12-14T15:34:07+00:00"
         },
         {
             "name": "webonyx/graphql-php",
@@ -9956,16 +9963,17 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {},
+    "stability-flags": {
+        "tkotosz/personal-hub-sdk": 20
+    },
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
         "php": ">=8.5",
         "ext-ctype": "*",
         "ext-iconv": "*",
-        "ext-sodium": "*",
         "ext-zip": "*"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }

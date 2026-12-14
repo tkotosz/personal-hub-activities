@@ -6,9 +6,9 @@ namespace App\Tests\Unit\Infrastructure;
 
 use App\Domain\GarminActivityId;
 use App\Domain\GarminUnavailable;
-use App\Infrastructure\EncryptedGarminKey;
+use App\Infrastructure\ConnectionsGarminKey;
 use App\Infrastructure\HttpGarmin;
-use App\Infrastructure\InMemorySettings;
+use App\Tests\Fakes\ConnectionsStandIn;
 use App\Tests\Fakes\FrozenClock;
 use App\Tests\TestZip;
 use PHPUnit\Framework\TestCase;
@@ -85,7 +85,7 @@ final class HttpGarminTest extends TestCase
     {
         $garmin = new HttpGarmin(
             new MockHttpClient(),
-            new EncryptedGarminKey(new InMemorySettings(), 'secret'),
+            new ConnectionsGarminKey(new ConnectionsStandIn()->missing('garmin')->client()),
             new FrozenClock(),
             new NullLogger(),
             self::BASE,
@@ -127,8 +127,11 @@ final class HttpGarminTest extends TestCase
 
     private function garmin(MockHttpClient $http): HttpGarmin
     {
-        $key = new EncryptedGarminKey(new InMemorySettings(), 'secret');
-        $key->set('the-key', null);
+        $key = new ConnectionsGarminKey(new ConnectionsStandIn()->credential('garmin', [
+            'kind' => 'fields',
+            'fields' => ['key' => 'the-key'],
+            'expiresAt' => '2027-12-10T00:00:00.000Z',
+        ])->client());
 
         return new HttpGarmin($http, $key, new FrozenClock(), new NullLogger(), self::BASE);
     }

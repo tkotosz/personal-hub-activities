@@ -7,8 +7,6 @@ namespace App\Presentation\Http;
 use App\Application\ActivityTotals\ActivityTotals;
 use App\Application\ActivityTotals\ReadModel\TotalsGroup;
 use App\Application\ActivityTotals\ReadModel\TotalsRow;
-use App\Application\ConnectTitleTarget\ConnectTitleTarget;
-use App\Application\DisconnectTitleTarget\DisconnectTitleTarget;
 use App\Application\GetTrack\Error\NoTrack;
 use App\Application\GetTrack\GetTrack;
 use App\Application\Jobs\GarminImportRequested;
@@ -20,7 +18,6 @@ use App\Application\ListActivities\ReadModel\ActivityView;
 use App\Application\RenameActivity\Data\RenameCommand;
 use App\Application\RenameActivity\Error\ActivityNotFound;
 use App\Application\RenameActivity\RenameActivity;
-use App\Application\SetGarminKey\SetGarminKey;
 use App\Application\TitleTargetAccounts;
 use App\Domain\Activity;
 use App\Domain\ActivityId;
@@ -37,6 +34,7 @@ use DateTimeInterface;
 use Exception;
 use PersonalHub\Sdk\GraphQL\Connection;
 use Psr\Log\LoggerInterface;
+use RuntimeException;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Tkotosz\GraphQLFederation\Subgraph;
 
@@ -55,13 +53,10 @@ final readonly class ActivitiesSchema
         private ActivityTotals $totals,
         private GetTrack $track,
         private RenameActivity $rename,
-        private SetGarminKey $setGarminKey,
         private TitlePushes $pushes,
         private GarminKey $garminKey,
         private SyncStatus $syncStatus,
         private TitleTargetAccounts $accounts,
-        private ConnectTitleTarget $connect,
-        private DisconnectTitleTarget $disconnect,
         private FileReferences $fileReferences,
         private MessageBusInterface $bus,
         private LoggerInterface $logger,
@@ -77,7 +72,6 @@ final readonly class ActivitiesSchema
             'Query.activityTotals' => $this->activityTotals(...),
             'Query.garminStatus' => $this->garminStatus(...),
             'Query.titleTargets' => fn (): array => array_map(self::target(...), $this->accounts->all()),
-            'Query.titleTargetAuthorizeUrl' => $this->authorizeUrl(...),
             'Activity.file' => $this->fileOf(...),
             'Activity.track' => $this->trackOf(...),
             'Activity.pendingTitlePushes' => $this->pendingOf(...),
@@ -85,9 +79,6 @@ final readonly class ActivitiesSchema
             'Mutation.syncActivities' => fn (): array => $this->start(new SyncRequested()),
             'Mutation.importStravaExport' => $this->importStravaExport(...),
             'Mutation.importGarminExport' => $this->importGarminExport(...),
-            'Mutation.setGarminKey' => $this->setGarminKey(...),
-            'Mutation.connectTitleTarget' => $this->connectTitleTarget(...),
-            'Mutation.disconnectTitleTarget' => $this->disconnectTitleTarget(...),
         ], [
             'Activity' => $this->reference(...),
         ], $this->logger);
@@ -239,35 +230,6 @@ final readonly class ActivitiesSchema
         };
     }
 
-    /**
-     * @param array<string, mixed> $args
-     * @return array<string, mixed>
-     */
-    private function setGarminKey(mixed $root, array $args): array
-    {
-        $input = self::input($args);
-        $expiresAt = is_string($input['expiresAt'] ?? null) ? self::parseTime($input['expiresAt']) : null;
-        if (is_string($input['expiresAt'] ?? null) && $expiresAt === null) {
-            return ['garminStatus' => null, 'userErrors' => [
-                ['path' => ['input', 'expiresAt'], 'code' => 'INVALID_TIME', 'message' => 'Not a time (ISO 8601).'],
-            ]];
-        }
-        $error = $this->setGarminKey->run(self::string($input, 'key'), $expiresAt);
-
-        return $error === null
-            ? ['garminStatus' => $this->garminStatus(), 'userErrors' => []]
-            : ['garminStatus' => null, 'userErrors' => [
-                ['path' => ['input', $error->field], 'code' => $error->code, 'message' => $error->message],
-            ]];
-    }
-
-    /** @param array<string, mixed> $args */
-    private function authorizeUrl(mixed $root, array $args): ?string
-    {
-        return $this->accounts->find(self::string($args, 'target'))
-            ?->authorizeUrl(self::string($args, 'redirectUri'), self::string($args, 'state'));
-    }
-
     /** @return ?array{id: string} */
     private function fileOf(mixed $activity): ?array
     {
@@ -277,51 +239,11 @@ final readonly class ActivitiesSchema
         return $id === null ? null : ['id' => $id];
     }
 
-    /**
-     * @param array<string, mixed> $args
-     * @return array<string, mixed>
-     */
-    private function connectTitleTarget(mixed $root, array $args): array
-    {
-        $input = self::input($args);
-        $target = self::string($input, 'target');
-        $error = $this->connect->run($target, self::string($input, 'code'), self::string($input, 'redirectUri'));
-
-        return $this->targetPayload($target, $error);
-    }
-
-    /**
-     * @param array<string, mixed> $args
-     * @return array<string, mixed>
-     */
-    private function disconnectTitleTarget(mixed $root, array $args): array
-    {
-        $target = self::string($args, 'target');
-
-        return $this->targetPayload($target, $this->disconnect->run($target), path: []);
-    }
-
-    /**
-     * @param list<string> $path
-     * @return array<string, mixed>
-     */
-    private function targetPayload(string $target, ?InvalidValue $error, array $path = ['input']): array
-    {
-        $account = $this->accounts->find($target);
-
-        return $error === null
-            ? ['titleTarget' => $account === null ? null : self::target($account), 'userErrors' => []]
-            : ['titleTarget' => null, 'userErrors' => [
-                ['path' => [...$path, $error->field], 'code' => $error->code, 'message' => $error->message],
-            ]];
-    }
-
     /** @return array<string, mixed> */
     private static function target(TitleTargetAccount $account): array
     {
         return [
             'name' => $account->name(),
-            'configured' => $account->configured(),
             'connected' => $account->connected(),
         ];
     }
@@ -339,9 +261,15 @@ final readonly class ActivitiesSchema
     {
         $last = $this->syncStatus->last();
         $expires = $this->garminKey->expiresAt();
+        try {
+            $keySet = $this->garminKey->current() !== null;
+        } catch (RuntimeException) {
+            // connections did not answer: shown as not set, the sync says why
+            $keySet = false;
+        }
 
         return [
-            'keySet' => $this->garminKey->current() !== null,
+            'keySet' => $keySet,
             'keyExpiresAt' => $expires === null ? null : self::time($expires),
             'lastSyncAt' => $last === null ? null : self::time($last['at']),
             'lastSyncAdded' => $last['added'] ?? null,

@@ -36,20 +36,27 @@ prints what would run on the server instead.
 
 Settings, in `/opt/services/activities/.env` on the server:
 
-- `APP_SECRET` (written by the first deploy; it also encrypts the Garmin key and the Strava
-  and Ride with GPS tokens, so changing it means entering the key and connecting them again),
-  `FILES_URL=http://files:8080` (written by the first deploy), and `DATABASE_URL`,
-  `MESSAGE_BROKER_URL`, `SERVICE_TOKEN` (written by the platform's `bin/add-service`).
-- Optional, added by hand for renames: `STRAVA_CLIENT_ID` / `STRAVA_CLIENT_SECRET` and
-  `RIDEWITHGPS_CLIENT_ID` / `RIDEWITHGPS_CLIENT_SECRET` (see the sections below); then
-  `docker compose up -d` in `/opt/services/activities`.
+- `APP_SECRET` and `FILES_URL=http://files:8080` (written by the first deploy), and
+  `DATABASE_URL`, `MESSAGE_BROKER_URL`, `SERVICE_TOKEN` (written by the platform's
+  `bin/add-service`). No outside credential: those come from the platform's connections service.
 - Before the first deploy the platform must run files (activities keeps its activity files there).
 
-## Connecting Garmin
+## Connecting Garmin, Strava and Ride with GPS
 
-In the admin app (Activities → Garmin): the Personal API key, created in Garmin Connect, and
-when it expires. Or on the console: `bin/console activities:set-garmin-key --expires-at=<date>`
-with the key on standard input.
+All three come from personal-hub's connections service (its `contract/connections.md`):
+`public/connections.yaml` says what activities needs and how to reach each, and the owner, on the
+admin app's Connections screen,
+
+- enters the Garmin Personal API key (created in Garmin Connect) with its expiry date; connections
+  reminds the owner 14 and 2 days before it expires;
+- enters each app's client (Strava: the owner's one API app, the Wornways app; Ride with GPS: the
+  hub's own API client, https://ridewithgps.com/api/api_clients), whose redirect address is
+  `https://admin.<domain>/connections/callback`, connects, and grants the connections to
+  activities. Strava needs `activity:read_all` (to find "Only Me" activities too) and
+  `activity:write`.
+
+activities keeps none of them: it asks connections when it calls (the SDK's `Connections`, kept
+in memory for at most 5 minutes). Without a key or a token the sync and the names owed wait.
 
 ## The history
 
@@ -120,31 +127,3 @@ a merged-away duplicate sends `activities.searchDocument.deleted`. When search a
 every activity's document is sent again, at most 200 a second, then
 `activities.searchReindex.completed`.
 
-## Connecting Strava (renames)
-
-Strava allows one API app per account, and the owner's account has one: the Wornways app. Its
-sign-ins for Wornways ask only to read; only this hub's connection asks for `activity:write`
-(and `activity:read_all`, to find "Only Me" activities too).
-
-1. Put the app's client id and secret (strava.com → Settings → My API Application) into this
-   service's `.env` on the server (`/opt/services/activities/.env`): `STRAVA_CLIENT_ID`,
-   `STRAVA_CLIENT_SECRET`; then `docker compose up -d` there. They are never copied from the
-   Wornways repository's secret files.
-2. `docker compose exec activities bin/console activities:connect-strava` on the server (or
-   locally next to the local platform).
-3. Open the address it prints, in a browser logged in to Strava, keep both permissions ticked,
-   approve. Strava sends the browser to `http://localhost/strava-callback?...`, a page that does
-   not load: copy that whole address and paste it into the command. (Strava always accepts
-   `localhost`, so the app's callback domain stays the Wornways one.)
-
-The tokens are kept encrypted (with `APP_SECRET`); the access token is renewed by itself.
-Disconnect from the admin app or with the `disconnectTitleTarget` mutation.
-
-## Connecting Ride with GPS (renames)
-
-1. On https://ridewithgps.com/api/api_clients, create an API client for this hub, with the
-   redirect URI `https://admin.<domain>/ridewithgps/callback` (and
-   `https://admin.localhost/ridewithgps/callback` to try it locally).
-2. Put its OAuth client id and secret into this service's `.env`: `RIDEWITHGPS_CLIENT_ID`,
-   `RIDEWITHGPS_CLIENT_SECRET`; `docker compose up -d`.
-3. In the admin app: Activities → Ride with GPS → Connect, and authorize.

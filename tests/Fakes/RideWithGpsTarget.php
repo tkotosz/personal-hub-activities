@@ -27,8 +27,6 @@ final class RideWithGpsTarget implements TitleTarget, TitleTargetAccount
     public bool $failing = false;
     /** @var array<string, int> activity id => how many times its copy was looked up */
     public array $lookups = [];
-    /** @var list<string> the codes it was connected with */
-    public array $codes = [];
 
     public function name(): string
     {
@@ -68,36 +66,9 @@ final class RideWithGpsTarget implements TitleTarget, TitleTargetAccount
             : new LocateResult(LocateOutcome::Found, $copy);
     }
 
-    public function configured(): bool
-    {
-        return true;
-    }
 
     public function connected(): bool
     {
         return $this->connected;
-    }
-
-    public function authorizeUrl(string $redirectUri, string $state): string
-    {
-        $query = http_build_query(['redirect_uri' => $redirectUri, 'state' => $state]);
-
-        return 'https://' . $this->name() . '.test/authorize?' . $query;
-    }
-
-    public function connect(string $code, string $redirectUri): ?string
-    {
-        if ($code === 'refused') {
-            return 'The target refused the code.';
-        }
-        $this->codes[] = $code;
-        $this->connected = true;
-
-        return null;
-    }
-
-    public function disconnect(): void
-    {
-        $this->connected = false;
     }
 }

@@ -13,9 +13,8 @@ use App\Domain\TitleTarget;
 use App\Domain\TitleTargetAccount;
 use DateTimeImmutable;
 use Exception;
-use Psr\Clock\ClockInterface;
+use PersonalHub\Sdk\Connections\ConnectionsUnavailable;
 use Psr\Log\LoggerInterface;
-use SensitiveParameter;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -33,29 +32,21 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  *   not know yet (FindLinks, a few an hour, well under Strava's read limits).
  * - **Renaming:** `PUT /api/v3/activities/{id}` with `name`, and `description` when the hub's is
  *   not empty (an empty one in the hub leaves Strava's alone).
- * - **Tokens:** OAuth (https://developers.strava.com/docs/authentication/): access tokens last six
- *   hours and are renewed with the refresh token, which may change on every renewal; scopes
- *   `activity:read_all` (to find "Only Me" activities too) and `activity:write`. Connected once
- *   with `bin/console strava:connect` (Strava always accepts a localhost redirect, so the app's
- *   callback domain stays the Wornways one), the tokens kept encrypted.
+ * - **Tokens:** from personal-hub's connections service (`public/connections.yaml`: scopes
+ *   `activity:read_all`, to find "Only Me" activities too, and `activity:write`); it refreshes
+ *   them. A 401 asks connections anew next time.
  */
 final readonly class StravaApi implements TitleTarget, TitleTargetAccount
 {
-    public const string SCOPE = 'activity:read_all,activity:write';
     private const int WINDOW_SECONDS = 120;
     private const int MATCH_SECONDS = 90;
-    /** Renew the access token when it has less than this left. */
-    private const int TOKEN_MARGIN_SECONDS = 300;
 
     private string $baseUrl;
 
     public function __construct(
         private HttpClientInterface $http,
-        private EncryptedTokens $tokens,
-        private ClockInterface $clock,
+        private ConnectionTokens $tokens,
         private LoggerInterface $logger,
-        private string $clientId,
-        #[SensitiveParameter] private string $clientSecret,
         string $baseUrl,
     ) {
         $this->baseUrl = rtrim($baseUrl, '/');
@@ -66,81 +57,15 @@ final readonly class StravaApi implements TitleTarget, TitleTargetAccount
         return 'strava';
     }
 
-    public function configured(): bool
-    {
-        return $this->clientId !== '' && $this->clientSecret !== '';
-    }
-
     public function connected(): bool
     {
-        return $this->tokens->get() !== null;
-    }
-
-    public function authorizeUrl(string $redirectUri, string $state): ?string
-    {
-        if (!$this->configured()) {
-            return null;
-        }
-
-        return $this->baseUrl . '/oauth/authorize?' . http_build_query([
-            'client_id' => $this->clientId,
-            'redirect_uri' => $redirectUri,
-            'response_type' => 'code',
-            'approval_prompt' => 'force',
-            'scope' => self::SCOPE,
-            'state' => $state,
-        ]);
-    }
-
-    public function connect(string $code, string $redirectUri): ?string
-    {
-        try {
-            $answer = $this->http->request('POST', $this->baseUrl . '/oauth/token', ['body' => [
-                'client_id' => $this->clientId,
-                'client_secret' => $this->clientSecret,
-                'code' => $code,
-                'grant_type' => 'authorization_code',
-            ]]);
-            if ($answer->getStatusCode() !== 200) {
-                return sprintf('Strava refused the code (%d).', $answer->getStatusCode());
-            }
-            $tokens = self::tokensFrom($answer->toArray(false));
-        } catch (ExceptionInterface $e) {
-            return 'Strava did not answer: ' . $e->getMessage();
-        }
-        if ($tokens === null) {
-            return 'Strava answered without tokens.';
-        }
-        $this->tokens->set($tokens);
-
-        return null;
-    }
-
-    public function disconnect(): void
-    {
-        $tokens = $this->tokens->get();
-        if ($tokens !== null && is_string($tokens['access'] ?? null)) {
-            try {
-                $this->http->request('POST', $this->baseUrl . '/oauth/deauthorize', [
-                    'body' => ['access_token' => $tokens['access']],
-                ])->getStatusCode();
-            } catch (ExceptionInterface $e) {
-                $this->logger->warning(
-                    'Strava did not answer the deauthorization: {error}',
-                    ['error' => $e->getMessage()],
-                );
-            }
-        }
-        $this->tokens->forget();
+        return $this->tokens->available('strava');
     }
 
     public function push(Activity $activity, ?string $knownId = null): PushResult
     {
-        if (!$this->configured() || !$this->connected()) {
-            return new PushResult(PushOutcome::NotConnected);
-        }
         try {
-            $token = $this->accessToken();
+            $token = $this->tokens->accessToken('strava');
             if ($token === null) {
                 return new PushResult(PushOutcome::NotConnected);
             }
@@ -157,7 +82,7 @@ final readonly class StravaApi implements TitleTarget, TitleTargetAccount
             }
 
             return $this->result($this->rename($token, $id, $activity), $id, $activity);
-        } catch (ExceptionInterface $e) {
+        } catch (ExceptionInterface | ConnectionsUnavailable $e) {
             $this->logger->warning('Strava did not answer: {error}', ['error' => $e->getMessage()]);
 
             return new PushResult(PushOutcome::Failed);
@@ -166,11 +91,8 @@ final readonly class StravaApi implements TitleTarget, TitleTargetAccount
 
     public function locate(Activity $activity): LocateResult
     {
-        if (!$this->configured() || !$this->connected()) {
-            return new LocateResult(LocateOutcome::NotConnected);
-        }
         try {
-            $token = $this->accessToken();
+            $token = $this->tokens->accessToken('strava');
             if ($token === null) {
                 return new LocateResult(LocateOutcome::NotConnected);
             }
@@ -179,7 +101,7 @@ final readonly class StravaApi implements TitleTarget, TitleTargetAccount
             return $id === null
                 ? new LocateResult(LocateOutcome::NotFound)
                 : new LocateResult(LocateOutcome::Found, $id);
-        } catch (ExceptionInterface $e) {
+        } catch (ExceptionInterface | ConnectionsUnavailable $e) {
             $this->logger->warning('Strava did not answer: {error}', ['error' => $e->getMessage()]);
 
             return new LocateResult(LocateOutcome::Failed);
@@ -210,40 +132,11 @@ final readonly class StravaApi implements TitleTarget, TitleTargetAccount
             'status' => $status,
         ]);
 
+        if ($status === 401) {
+            $this->tokens->refused('strava');
+        }
+
         return new PushResult($status === 401 ? PushOutcome::NotConnected : PushOutcome::Failed);
-    }
-
-    /** The access token, renewed first when it is about to run out; null when Strava refuses. */
-    private function accessToken(): ?string
-    {
-        $tokens = $this->tokens->get();
-        if ($tokens === null || !is_string($tokens['access'] ?? null) || !is_string($tokens['refresh'] ?? null)) {
-            return null;
-        }
-        $expiresAt = is_int($tokens['expiresAt'] ?? null) ? $tokens['expiresAt'] : 0;
-        if ($expiresAt - $this->clock->now()->getTimestamp() > self::TOKEN_MARGIN_SECONDS) {
-            return $tokens['access'];
-        }
-        $answer = $this->http->request('POST', $this->baseUrl . '/oauth/token', ['body' => [
-            'client_id' => $this->clientId,
-            'client_secret' => $this->clientSecret,
-            'grant_type' => 'refresh_token',
-            'refresh_token' => $tokens['refresh'],
-        ]]);
-        if ($answer->getStatusCode() !== 200) {
-            $this->logger->warning('Strava refused to renew the token ({status}): connect again.', [
-                'status' => $answer->getStatusCode(),
-            ]);
-
-            return null;
-        }
-        $renewed = self::tokensFrom($answer->toArray(false));
-        if ($renewed === null) {
-            return null;
-        }
-        $this->tokens->set($renewed);
-
-        return $renewed['access'];
     }
 
     /** The id of Strava's copy of the activity that started at $start, or null. */
@@ -276,21 +169,5 @@ final readonly class StravaApi implements TitleTarget, TitleTargetAccount
         }
 
         return $best;
-    }
-
-    /**
-     * @param array<mixed> $answer
-     * @return ?array{access: string, refresh: string, expiresAt: int}
-     */
-    private static function tokensFrom(array $answer): ?array
-    {
-        $access = $answer['access_token'] ?? null;
-        $refresh = $answer['refresh_token'] ?? null;
-        $expiresAt = $answer['expires_at'] ?? null;
-        if (!is_string($access) || !is_string($refresh) || !is_int($expiresAt)) {
-            return null;
-        }
-
-        return ['access' => $access, 'refresh' => $refresh, 'expiresAt' => $expiresAt];
     }
 }

@@ -17,11 +17,9 @@ x-environment: &environment
   FILES_URL: ${FILES_URL:-http://files:8080}
   SERVICE_TOKEN: ${SERVICE_TOKEN}
   FILES_LOCAL_DIR: /data/files
-  # Renames on Strava and Ride with GPS (empty: the names owed wait).
-  STRAVA_CLIENT_ID: ${STRAVA_CLIENT_ID:-}
-  STRAVA_CLIENT_SECRET: ${STRAVA_CLIENT_SECRET:-}
-  RIDEWITHGPS_CLIENT_ID: ${RIDEWITHGPS_CLIENT_ID:-}
-  RIDEWITHGPS_CLIENT_SECRET: ${RIDEWITHGPS_CLIENT_SECRET:-}
+  # The Garmin key and the Strava and Ride with GPS tokens: from the platform's connections
+  # service (public/connections.yaml), asked for with SERVICE_TOKEN.
+  CONNECTIONS_URL: ${CONNECTIONS_URL:-http://connections:8080}
   ACTIVITIES_CACHE_DIR: /cache
   OTEL_PHP_AUTOLOAD_ENABLED: "true"
   OTEL_SERVICE_NAME: activities

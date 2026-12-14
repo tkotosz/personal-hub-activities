@@ -1,6 +1,6 @@
-# The activities service's tools for Claude: what the admin app's Activities screen does, apart
-# from entering the Garmin key and connecting Strava or Ride with GPS (the owner does those in
-# the admin app or on the server). `{ADMIN_URL}` is the admin app's address.
+# The activities service's tools for Claude: what the admin app's Activities screen does. The
+# Garmin key and the Strava and Ride with GPS connections are the owner's, on the Connections
+# screen (personal-hub's connections service). `{ADMIN_URL}` is the admin app's address.
 
 query ActivitiesList($first: Int = 20, $after: String, $from: DateTime, $to: DateTime, $sport: String)
 @mcpTool(name: "activities_list", description: "Lists the owner's activities (synced from Garmin), newest first. Filter by start time (`from` inclusive, `to` exclusive, ISO 8601) and sport (Garmin's keys: cycling, running, walking, hiking, …). Distances and climbing in meters, durations in seconds; `links` are its addresses on Garmin Connect, Strava and Ride with GPS. Page with `after` = the previous page's endCursor. An activity opens in the admin app at {ADMIN_URL}/activities?activity=<id>.") {
@@ -48,9 +48,9 @@ mutation ActivitiesSync
 }
 
 query ActivitiesStatus
-@mcpTool(name: "activities_status", description: "Whether the Garmin key is set and when it expires, how the last sync went, and whether Strava and Ride with GPS are connected for renames. The owner sets the key and connects Ride with GPS at {ADMIN_URL}/activities; Strava is connected on the server (activities' README).") {
+@mcpTool(name: "activities_status", description: "Whether the Garmin key is set and when it expires, how the last sync went, and whether Strava and Ride with GPS are connected for renames. The owner enters the key and connects Strava and Ride with GPS (and grants them to activities) on the Connections screen, {ADMIN_URL}/connections.") {
   garminStatus { keySet keyExpiresAt lastSyncAt lastSyncAdded lastSyncRenamed lastSyncError }
-  titleTargets { name configured connected }
+  titleTargets { name connected }
 }
 
 mutation ActivitiesImportStravaExport($path: String!)

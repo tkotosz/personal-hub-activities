@@ -3,6 +3,7 @@ parameters:
     garmin_base_url: 'https://personal.connectapi.garmin.com'
     strava_base_url: 'https://www.strava.com'
     ridewithgps_base_url: 'https://ridewithgps.com'
+    connections_url: 'http://connections:8080'
     empty: ''
     files_local_dir: '%kernel.project_dir%/var/files'
     cache_dir: '%kernel.project_dir%/var/cache-files'
@@ -41,7 +42,7 @@ services:
     App\Domain\Events: '@App\Infrastructure\OutboxEvents'
     App\Domain\Transaction: '@App\Infrastructure\DbalTransaction'
     App\Domain\SyncStatus: '@App\Infrastructure\SettingsSyncStatus'
-    App\Domain\GarminKey: '@App\Infrastructure\EncryptedGarminKey'
+    App\Domain\GarminKey: '@App\Infrastructure\ConnectionsGarminKey'
     App\Domain\Garmin: '@App\Infrastructure\HttpGarmin'
     App\Domain\ActivityFileReader: '@App\Infrastructure\FileReaderByFormat'
     App\Domain\StravaExports: '@App\Infrastructure\ZipStravaExports'
@@ -51,9 +52,17 @@ services:
     App\Application\ActivityTotals\ReadModel\Totals: '@App\Infrastructure\DbalTotals'
     App\Infrastructure\Settings: '@App\Infrastructure\DbalSettings'
 
-    App\Infrastructure\EncryptedGarminKey:
+    # The owner's outside credentials (the Garmin key, the Strava and Ride with GPS tokens) from
+    # personal-hub's connections service (public/connections.yaml), asked for with this service's
+    # SERVICE_TOKEN; an HTTP client without a logger, so no answer is ever logged.
+    activities.connections_http:
+        class: Symfony\Contracts\HttpClient\HttpClientInterface
+        factory: ['Symfony\Component\HttpClient\HttpClient', 'create']
+    PersonalHub\Sdk\Connections\Connections:
         arguments:
-            $appSecret: '%env(APP_SECRET)%'
+            $http: '@activities.connections_http'
+            $serviceToken: '%env(default:empty:SERVICE_TOKEN)%'
+            $baseUrl: '%env(default:connections_url:CONNECTIONS_URL)%'
     App\Infrastructure\HttpGarmin:
         arguments:
             $garminBaseUrl: '%env(default:garmin_base_url:GARMIN_API_BASE_URL)%'
@@ -90,27 +99,14 @@ services:
         arguments: ['@activities.files']
 
     # --- Title targets (Strava, Ride with GPS): names and descriptions are kept the same there.
-    # Each is a target (pushes) and an account (the owner's OAuth connection). Without its API
-    # client's id and secret a target is listed but not configured: pushes owed to it wait.
+    # Each is a target (pushes) and an account (the owner's connection, through connections):
+    # without a token granted to activities, pushes owed to it wait.
     App\Application\TitleTargets:
         arguments: [!tagged_iterator activities.title_target]
     App\Application\TitleTargetAccounts:
         arguments: [!tagged_iterator activities.title_target_account]
-    activities.strava_tokens:
-        class: App\Infrastructure\EncryptedTokens
-        arguments:
-            $appSecret: '%env(APP_SECRET)%'
-            $target: 'strava'
-    activities.ridewithgps_tokens:
-        class: App\Infrastructure\EncryptedTokens
-        arguments:
-            $appSecret: '%env(APP_SECRET)%'
-            $target: 'ridewithgps'
     App\Infrastructure\StravaApi:
         arguments:
-            $tokens: '@activities.strava_tokens'
-            $clientId: '%env(default:empty:STRAVA_CLIENT_ID)%'
-            $clientSecret: '%env(default:empty:STRAVA_CLIENT_SECRET)%'
             $baseUrl: '%env(default:strava_base_url:STRAVA_BASE_URL)%'
         tags: [activities.title_target, activities.title_target_account]
     activities.ridewithgps_pacer:
@@ -120,9 +116,6 @@ services:
     App\Infrastructure\RideWithGpsApi:
         arguments:
             $pacer: '@activities.ridewithgps_pacer'
-            $tokens: '@activities.ridewithgps_tokens'
-            $clientId: '%env(default:empty:RIDEWITHGPS_CLIENT_ID)%'
-            $clientSecret: '%env(default:empty:RIDEWITHGPS_CLIENT_SECRET)%'
             $baseUrl: '%env(default:ridewithgps_base_url:RIDEWITHGPS_BASE_URL)%'
         tags: [activities.title_target, activities.title_target_account]
 
@@ -176,6 +169,7 @@ when@memory:
         App\Infrastructure\InMemoryActivityViews: ~
         App\Infrastructure\InMemoryTotals: ~
         App\Tests\Fakes\FakeGarmin: ~
+        App\Tests\Fakes\FakeGarminKey: ~
         App\Tests\Fakes\FrozenClock: ~
         App\Tests\Fakes\FakeStravaExports: ~
         App\Tests\Fakes\FakeGarminExports: ~
@@ -203,6 +197,7 @@ when@memory:
         App\Domain\Events: '@App\Infrastructure\InMemoryEvents'
         App\Domain\Transaction: '@App\Infrastructure\ImmediateTransaction'
         App\Domain\Garmin: '@App\Tests\Fakes\FakeGarmin'
+        App\Domain\GarminKey: '@App\Tests\Fakes\FakeGarminKey'
         App\Domain\ActivityFiles: '@App\Infrastructure\FlysystemActivityFiles'
         App\Domain\StravaExports: '@App\Tests\Fakes\FakeStravaExports'
         App\Domain\GarminExports: '@App\Tests\Fakes\FakeGarminExports'
