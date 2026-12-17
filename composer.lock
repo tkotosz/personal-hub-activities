@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "9cff3863a87e27e80fd7a58c46acc23f",
+    "content-hash": "8f0ab8057b1dba7f2251b478d1fe5ef6",
     "packages": [
         {
             "name": "artprima/prometheus-metrics-bundle",
@@ -6372,16 +6372,16 @@
         },
         {
             "name": "tkotosz/cloudevents-outbox",
-            "version": "0.1.2",
+            "version": "0.2.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/tkotosz/cloudevents-outbox.git",
-                "reference": "b4ff13ec2b0bd91e2cfc3dd082555c37497a4bd7"
+                "reference": "88e286357b9cf0e53240c3b46e1502f342f60386"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/tkotosz/cloudevents-outbox/zipball/b4ff13ec2b0bd91e2cfc3dd082555c37497a4bd7",
-                "reference": "b4ff13ec2b0bd91e2cfc3dd082555c37497a4bd7",
+                "url": "https://api.github.com/repos/tkotosz/cloudevents-outbox/zipball/88e286357b9cf0e53240c3b46e1502f342f60386",
+                "reference": "88e286357b9cf0e53240c3b46e1502f342f60386",
                 "shasum": ""
             },
             "require": {
@@ -6389,7 +6389,8 @@
                 "open-telemetry/api": "^1.1",
                 "open-telemetry/context": "^1.1",
                 "php": ">=8.4",
-                "psr/clock": "^1.0"
+                "psr/clock": "^1.0",
+                "thecodingmachine/safe": "^3.5"
             },
             "require-dev": {
                 "doctrine/dbal": "^4.0",
@@ -6404,11 +6405,12 @@
                 "squizlabs/php_codesniffer": "^4.0",
                 "symfony/amqp-messenger": "^7.4 || ^8.0",
                 "symfony/messenger": "^7.4 || ^8.0",
-                "thecodingmachine/phpstan-safe-rule": "^1.5",
-                "thecodingmachine/safe": "^3.5"
+                "thecodingmachine/phpstan-safe-rule": "^1.5"
             },
             "suggest": {
                 "doctrine/dbal": "For MessengerOutbox to refuse events recorded outside a database transaction",
+                "ext-amqp": "For the AMQP adapter (Tkotosz\\CloudEventsOutbox\\Amqp): publishing to and consuming from RabbitMQ",
+                "ext-pdo": "For the PDO adapter (Tkotosz\\CloudEventsOutbox\\Pdo): the outbox in the application's own database, its relay, deduplication",
                 "symfony/amqp-messenger": "For ForwardToBroker: the event type as the AMQP routing key",
                 "symfony/messenger": "For the Messenger adapter (Tkotosz\\CloudEventsOutbox\\Messenger): the outbox, the serializer and ForwardToBroker"
             },
@@ -6433,9 +6435,9 @@
             ],
             "support": {
                 "issues": "https://github.com/tkotosz/cloudevents-outbox/issues",
-                "source": "https://github.com/tkotosz/cloudevents-outbox/tree/0.1.2"
+                "source": "https://github.com/tkotosz/cloudevents-outbox/tree/0.2.0"
             },
-            "time": "2026-12-12T08:50:03+00:00"
+            "time": "2026-12-14T13:07:05+00:00"
         },
         {
             "name": "tkotosz/graphql-federation",
