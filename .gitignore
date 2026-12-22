@@ -15,10 +15,9 @@
 ###< phpunit/phpunit ###
 /config/reference.php
 
-# Local settings (see .env.example)
+# Local settings
 /.env
 /.env.*
-!/.env.example
 
 # Dependencies of the shared PHP code and the end-to-end check
 /var/fit-cache/

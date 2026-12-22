@@ -18,8 +18,7 @@ framework:
                 options:
                     exchange: { name: events, type: topic }
                     queues: []
-                    # The broker user may use only `events` and names starting with `activities.`
-                    # (the platform's bin/add-service).
+                    # The broker user may use only `events` and names starting with `activities.`.
                     delay:
                         exchange_name: activities.delays
                         queue_name_pattern: 'activities.delay_%%exchange_name%%_%%routing_key%%_%%delay%%'

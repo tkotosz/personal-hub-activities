@@ -7,43 +7,34 @@ with GPS; a GraphQL subgraph with lists, totals and tracks.
 
 See `AGENTS.md` for how it is built and tested.
 
-## Running it next to the platform
+## The image
 
-`make up` (with personal-hub running beside this repository, or `PLATFORM_DIR=…`): creates `.env`
-(an app secret; the database, broker user and `SERVICE_TOKEN` from the platform's
-`bin/add-service`), builds and starts the service, and composes the gateways' schemas. The files
-service must run too (`FILES_URL`, default `http://files:8080`); with `FILES_URL` empty the
-original files go to a local folder instead.
+`tkotosz/personal-hub-activities:X.Y.Z`, published by the release `vX.Y.Z` (`release.yml`; the repository secret
+`DOCKERHUB_TOKEN`, a Docker Hub token with Read & Write) once the checks passed. Dependabot's grouped
+updates merge on their own once CI passes. HTTP on port 8080: `/graphql/admin`, `/mcp-tools/admin.graphql`,
+`/connections.yaml`, `/health`, `/metrics`.
 
-## CI and the image
+| Setting | What it is |
+| --- | --- |
+| `APP_SECRET` | Symfony's secret, any random string |
+| `DATABASE_URL` | PostgreSQL, `postgresql://user:password@host:5432/database` |
+| `MESSAGE_BROKER_DSN` | RabbitMQ with the events exchange, `amqp://user:password@host:5672/%2f/events` |
+| `MESSAGE_BROKER_HOST` | The broker's host name |
+| `SERVICE_TOKEN` | Its identity towards files and connections |
+| `FILES_URL` | The hub's files, which keep the original files; empty: `FILES_LOCAL_DIR` |
+| `FILES_LOCAL_DIR` | A local folder for the original files, used without `FILES_URL` |
+| `CONNECTIONS_URL` | The hub's connections, which keep the outside credentials |
+| `ACTIVITIES_CACHE_DIR` | Copies of files read or written; may be emptied at any time |
+| `OTEL_*` | OpenTelemetry's own settings; off without `OTEL_PHP_AUTOLOAD_ENABLED=true` |
 
-GitHub Actions runs `make check`'s steps on every pull request and push to `main` (`ci.yml`), and
-publishes `tkotosz/personal-hub-activities:<commit>` (and `:latest`) to Docker Hub on every push
-to `main` (`image.yml`; the repository secret `DOCKERHUB_TOKEN`, a Docker Hub token with Read &
-Write). Dependabot's grouped updates merge on their own once CI passes.
+| Command | When |
+| --- | --- |
+| (the image's own) | The HTTP server |
+| `sh -c 'bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration && bin/console messenger:setup-transports events && bin/console messenger:setup-transports search'` | Once before each new version starts: migrations, the exchange and the queue |
+| `bin/console messenger:consume outbox jobs search scheduler_activities --no-interaction` | Always running: the events, the jobs, the hourly sync |
 
-
-## Deploying
-
-`make deploy` deploys the latest commit on GitHub's `main` to the server, as hello does: it waits
-for that commit's image on Docker Hub (and starts the image build when the commit has none, as
-after a Dependabot auto-merge, which starts no workflow), creates the service's database, broker
-user and service token on the first deploy (`bin/add-service`), copies `compose.yaml` to
-`/opt/services/activities/`, starts it on the platform's network and composes the gateways' schemas.
-It reads the server's address and the deploy key from personal-hub's `.env.production`
-(`PLATFORM_DIR`, default `../personal-hub`) and needs `gh` logged in. `DRY_RUN=1 bin/deploy`
-prints what would run on the server instead.
-Before anything changes on the server, personal-hub's `bin/schema-check` has the schema registry
-check the commit's `schema/` and `mcp-tools/` files against the live APIs, and a refusal (a breaking
-change, or one that breaks a tool or a public operation) stops the deploy; `ACCEPT_BREAKING=1 make
-deploy` lets breaking changes through on purpose.
-
-Settings, in `/opt/services/activities/.env` on the server:
-
-- `APP_SECRET` and `FILES_URL=http://files:8080` (written by the first deploy), and
-  `DATABASE_URL`, `MESSAGE_BROKER_URL`, `SERVICE_TOKEN` (written by the platform's
-  `bin/add-service`). No outside credential: those come from the platform's connections service.
-- Before the first deploy the platform must run files (activities keeps its activity files there).
+It writes to `/tmp`, `/cache` and `/data/files`, the folders for the cache and the local files. To run a checkout on a local
+personal-hub: `make dev service=activities` there.
 
 ## Connecting Garmin, Strava and Ride with GPS
 
@@ -87,8 +78,8 @@ it; for a Strava export line, the start comes from its file (FIT, GPX or TCX; St
 Date" can be minutes off on long activities), and the sport is not compared (Strava and Garmin
 name sports differently). A name taken from a Strava export is owed to Ride with GPS only: Strava has it.
 
-Imports before 2026-12-13 matched on Strava's date and owed Strava too. Once, in
-`/opt/services/activities` (both are safe to repeat and print counts only):
+Imports before 2026-12-13 matched on Strava's date and owed Strava too. Once, where it
+runs (both are safe to repeat and print counts only):
 
 ```sh
 docker compose exec activities bin/console activities:merge-duplicates
