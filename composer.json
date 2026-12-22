@@ -36,7 +36,7 @@
         "tkotosz/cloudevents-outbox": "0.2.0",
         "tkotosz/graphql-federation": "0.1.2",
         "tkotosz/personal-hub-flysystem": "^0.1",
-        "tkotosz/personal-hub-sdk": "0.2.0",
+        "tkotosz/personal-hub-sdk": "0.3.0",
         "webonyx/graphql-php": "^15.39"
     },
     "require-dev": {

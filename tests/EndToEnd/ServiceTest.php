@@ -51,6 +51,35 @@ final class ServiceTest extends TestCase
         $kernel->shutdown();
     }
 
+    public function testTheEventOfAChangeNamesWhoDidIt(): void
+    {
+        $db = TestDatabase::emptied();
+        $db->executeStatement(<<<'SQL'
+            INSERT INTO activities (id, source, garmin_id, sport, started_at, duration_seconds,
+                distance_meters, elevation_gain_meters, name, description, garmin_name, garmin_description,
+                file_path, created_at, updated_at)
+            VALUES ('01a26975-4fbd-754c-92e2-b9c344f9c8bd', 'garmin', '7', 'cycling', '2026-12-01 08:00:00+00',
+                3600, 20000, 150, 'Ride', '', 'Ride', NULL, NULL, now(), now())
+            SQL);
+        $kernel = new Kernel('test', false);
+        foreach (['admin-app' => 'One', 'claude' => 'Two', '' => 'Three'] as $client => $name) {
+            $request = Request::create(
+                '/graphql/admin',
+                'POST',
+                server: ['CONTENT_TYPE' => 'application/json', 'HTTP_X_HUB_CLIENT' => $client],
+                content: json_encode(['query' => 'mutation { renameActivity(input: { '
+                    . "id: \"01a26975-4fbd-754c-92e2-b9c344f9c8bd\", name: \"$name\" }) { activity { name } } }"]),
+            );
+            $kernel->terminate($request, $kernel->handle($request));
+        }
+
+        self::assertSame(['owner', 'claude', null], $db->fetchFirstColumn(<<<'SQL'
+            SELECT body::jsonb->>'actor' FROM messenger_messages
+            WHERE queue_name = 'outbox' AND body::jsonb->>'type' = 'activities.activity.renamed' ORDER BY id
+            SQL));
+        $kernel->shutdown();
+    }
+
     public function testTellsHowLongTheOldestNameChangeHasWaited(): void
     {
         $db = TestDatabase::emptied();
