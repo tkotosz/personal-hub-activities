@@ -16,8 +16,15 @@ project (`compose.test.yaml`: a PostgreSQL of their own, port 58432) apart from 
 - `make test`: PHPUnit (unit, ports, contract, end to end) and Behat (application).
 - `make lint`: PHPStan (level max, phpat layer rules, Safe) and PHP_CodeSniffer (PSR-12).
 - `make check`: both, plus `composer validate` and `composer audit`.
-- `make up` / `make stop`: run it next to a running personal-hub (`../personal-hub`, or
-  `PLATFORM_DIR`).
+
+This repository builds a Docker image and knows nothing of where or how it runs. What the image accepts is
+in the README ("The image"): keep it in step with the code. Which version runs, with which settings,
+containers, labels and volumes, is decided in personal-hub (`services/activities.yaml`), and so is running this
+checkout on the local hub (there: `make dev service=activities`).
+
+**A release** is a GitHub release `vX.Y.Z` on `main` (`gh release create v1.2.3 --generate-notes`): it runs the
+checks and publishes `tkotosz/personal-hub-activities:X.Y.Z`, once; the tag is the only version. Its notes say
+when a release needs a new setting, container or event label, which then changes in personal-hub with the version.
 
 ## Layout
 

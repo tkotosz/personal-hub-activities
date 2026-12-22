@@ -15,7 +15,8 @@ RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-pr
 COPY . .
 RUN composer dump-autoload --no-dev --classmap-authoritative \
  && bin/console cache:warmup \
- && chown -R www-data:www-data var /data/caddy /config/caddy
+ && mkdir -p /cache /data/files \
+ && chown -R www-data:www-data var /data/caddy /config/caddy /cache /data/files
 COPY Caddyfile /etc/frankenphp/Caddyfile
 USER www-data
 EXPOSE 8080
