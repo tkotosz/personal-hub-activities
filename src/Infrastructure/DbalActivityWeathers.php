@@ -1,0 +1,90 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Infrastructure;
+
+use App\Domain\ActivityId;
+use App\Domain\ActivityWeather;
+use App\Domain\ActivityWeathers;
+use DateTimeImmutable;
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
+
+/**
+ * The weather in PostgreSQL (table `activity_weather`): a row for each activity looked up, without
+ * values when none is known; `retry_at` is set while the source failed.
+ */
+final readonly class DbalActivityWeathers implements ActivityWeathers
+{
+    public function __construct(private Connection $db)
+    {
+    }
+
+    public function due(array $sportsLeftOut, DateTimeImmutable $now, int $limit): array
+    {
+        $ids = $this->db->fetchFirstColumn(
+            'SELECT a.id FROM activities a LEFT JOIN activity_weather w ON w.activity_id = a.id'
+            . ' WHERE a.file_path IS NOT NULL AND a.sport NOT IN (:sports)'
+            . ' AND (w.activity_id IS NULL OR w.retry_at <= :now)'
+            . ' ORDER BY a.started_at DESC LIMIT :limit',
+            // never an empty list, which would leave out every sport
+            ['sports' => [...$sportsLeftOut, ''], 'now' => $now->format(DATE_ATOM), 'limit' => $limit],
+            ['sports' => ArrayParameterType::STRING, 'limit' => ParameterType::INTEGER],
+        );
+
+        return array_map(static fn (mixed $id): ActivityId => ActivityId::fromStored(is_string($id) ? $id : ''), $ids);
+    }
+
+    public function record(ActivityId $activity, ?ActivityWeather $weather): void
+    {
+        $this->write($activity, $weather, null);
+    }
+
+    public function retryAfter(ActivityId $activity, DateTimeImmutable $next): void
+    {
+        $this->write($activity, null, $next);
+    }
+
+    public function of(ActivityId $activity): ?ActivityWeather
+    {
+        $row = $this->db->fetchAssociative(
+            'SELECT * FROM activity_weather WHERE activity_id = ?::uuid AND temperature IS NOT NULL',
+            [$activity->asString()],
+        );
+
+        return $row === false ? null : new ActivityWeather(
+            Row::float($row, 'temperature'),
+            Row::float($row, 'lowest'),
+            Row::float($row, 'highest'),
+            Row::float($row, 'feels_like'),
+            Row::float($row, 'wind'),
+            Row::float($row, 'gusts'),
+            Row::int($row, 'wind_direction'),
+        );
+    }
+
+    private function write(ActivityId $activity, ?ActivityWeather $weather, ?DateTimeImmutable $retryAt): void
+    {
+        $this->db->executeStatement(
+            'INSERT INTO activity_weather (activity_id, looked_up_at, retry_at, temperature, lowest, highest,'
+            . ' feels_like, wind, gusts, wind_direction) VALUES (?::uuid, now(), ?, ?, ?, ?, ?, ?, ?, ?)'
+            . ' ON CONFLICT (activity_id) DO UPDATE SET looked_up_at = excluded.looked_up_at,'
+            . ' retry_at = excluded.retry_at, temperature = excluded.temperature, lowest = excluded.lowest,'
+            . ' highest = excluded.highest, feels_like = excluded.feels_like, wind = excluded.wind,'
+            . ' gusts = excluded.gusts, wind_direction = excluded.wind_direction',
+            [
+                $activity->asString(),
+                $retryAt?->format(DATE_ATOM),
+                $weather?->temperature,
+                $weather?->lowest,
+                $weather?->highest,
+                $weather?->feelsLike,
+                $weather?->wind,
+                $weather?->gusts,
+                $weather?->windDirection,
+            ],
+        );
+    }
+}

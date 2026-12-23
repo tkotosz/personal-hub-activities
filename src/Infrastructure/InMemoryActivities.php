@@ -67,6 +67,11 @@ final class InMemoryActivities implements Activities
         return $this->closest($time, $withinSeconds, true);
     }
 
+    public function startedFrom(DateTimeImmutable $time): array
+    {
+        return array_values(array_filter($this->all(), static fn (Activity $a): bool => $a->startedAt >= $time));
+    }
+
     public function fromStravaExport(): array
     {
         return array_values(array_reverse(array_filter(

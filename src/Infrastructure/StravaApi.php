@@ -30,9 +30,8 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  *   longer has (404) is searched for again. Nothing else from Strava is kept or read into the hub.
  * - **Links:** the same search without a rename (locate), for activities whose copy the hub does
  *   not know yet (FindLinks, a few an hour, well under Strava's read limits).
- * - **Renaming:** `PUT /api/v3/activities/{id}` with `name`, and `description` when the activity
- *   sends it (Activity::sendsDescription: it has text, or the owner cleared it in Garmin Connect,
- *   which empties Strava's too); any other empty one in the hub leaves Strava's alone.
+ * - **Renaming:** `PUT /api/v3/activities/{id}` with `name`, and `description` when there is one to
+ *   send (HubLines: the owner's text and the hub's lines); otherwise Strava's is left alone.
  * - **Tokens:** from personal-hub's connections service (`public/connections.yaml`: scopes
  *   `activity:read_all`, to find "Only Me" activities too, and `activity:write`); it refreshes
  *   them. A 401 asks connections anew next time.
@@ -69,7 +68,7 @@ final readonly class StravaApi implements SearchedCopies, TitleTargetAccount
         return true;
     }
 
-    public function push(Activity $activity, ?string $knownId = null): PushResult
+    public function push(Activity $activity, ?string $description, ?string $knownId = null): PushResult
     {
         try {
             $token = $this->tokens->accessToken('strava');
@@ -77,7 +76,7 @@ final readonly class StravaApi implements SearchedCopies, TitleTargetAccount
                 return new PushResult(PushOutcome::NotConnected);
             }
             if ($knownId !== null) {
-                $status = $this->rename($token, $knownId, $activity);
+                $status = $this->rename($token, $knownId, $activity, $description);
                 if ($status !== 404) {
                     return $this->result($status, $knownId, $activity);
                 }
@@ -88,7 +87,7 @@ final readonly class StravaApi implements SearchedCopies, TitleTargetAccount
                 return new PushResult(PushOutcome::NotThereYet);
             }
 
-            return $this->result($this->rename($token, $id, $activity), $id, $activity);
+            return $this->result($this->rename($token, $id, $activity, $description), $id, $activity);
         } catch (ExceptionInterface | ConnectionsUnavailable $e) {
             $this->logger->warning('Strava did not answer: {error}', ['error' => $e->getMessage()]);
 
@@ -115,12 +114,12 @@ final readonly class StravaApi implements SearchedCopies, TitleTargetAccount
         }
     }
 
-    /** Sets the name (and the description, when the activity sends it) on Strava's copy; the status. */
-    private function rename(string $token, string $id, Activity $activity): int
+    /** Sets the name (and the description, when there is one to send) on Strava's copy; the status. */
+    private function rename(string $token, string $id, Activity $activity, ?string $description): int
     {
         $fields = ['name' => $activity->name->asString()];
-        if ($activity->sendsDescription()) {
-            $fields['description'] = $activity->description->asString();
+        if ($description !== null) {
+            $fields['description'] = $description;
         }
 
         return $this->http->request('PUT', $this->baseUrl . '/api/v3/activities/' . rawurlencode($id), [

@@ -32,7 +32,7 @@ when a release needs a new setting, container or event label, which then changes
   (the store, Garmin, the files, the title targets, events, a transaction).
 - `src/Application/<UseCase>/`: SyncActivities, RenameActivity, PushTitles, FindLinks (Strava),
   MatchCopies (Ride with GPS), ImportStravaExport, ListActivities, ActivityTotals, GetTrack, RefreshPeaks (OpenStreetMap),
-  FindSummits, ListSummits; `Jobs/`
+  FindSummits, ListSummits, FindWeather (Open-Meteo), HubLines (what the hub adds on Strava); `Jobs/`
   the messages the worker runs.
 - `src/Infrastructure/`: PostgreSQL (DBAL) and in-memory adapters, Flysystem files with a cache
   (`FilesChoice`: the hub's files service, or a local folder), Garmin's Personal API
@@ -50,8 +50,11 @@ when a release needs a new setting, container or event label, which then changes
 
 ## Rules that are easy to break
 
-- Where the owner was is never sent out: peaks are asked for by whole country, and which countries is a setting of the
-  server, not written in this repository.
+- Where the owner was is not sent out: peaks are asked for by whole country, and which countries is a setting of the
+  server, not written in this repository. The one exception is Open-Meteo, for the weather: places rounded to about a
+  kilometer, through an HTTP client that logs nothing.
+- The hub's lines on Strava are joined to the description only when it is sent (`HubLines`), never kept in it: it would
+  come back as the owner's text and be added twice.
 - No login code: the platform's gateways check the token.
 - Read-only towards Garmin. Never read data from Strava's API into the hub (its terms forbid
   exposing it through AI tools): the only Strava call is the rename, after finding the activity
@@ -61,7 +64,7 @@ when a release needs a new setting, container or event label, which then changes
   paths `activities/…`), otherwise a local folder.
 - Towards Strava and Ride with GPS only the rename: find the copy by start time (Strava's by a
   search in a time window; Ride with GPS's by matching its whole trip list, `MatchCopies`), set
-  name and description (the description only when the hub's is not empty), keep nothing read there
+  name and description (the description only when `HubLines` has one to send), keep nothing read there
   but the copy's id. Virtual rides never go to Ride with GPS (Garmin does not upload them there).
   The adapters are tested against made-up answers only, never the owner's accounts.
 - Every change others may care about is an event recorded in the change's transaction.

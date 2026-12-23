@@ -1,0 +1,145 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Unit\Infrastructure;
+
+use App\Domain\Position;
+use App\Domain\WeatherPoint;
+use App\Domain\WeatherUnavailable;
+use App\Infrastructure\OpenMeteoHistory;
+use DateTimeImmutable;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
+
+use function Safe\json_encode;
+use function Safe\parse_url;
+
+/** Open-Meteo's answers as it gives them (tried 2026-12-23), with made-up values. */
+final class OpenMeteoHistoryTest extends TestCase
+{
+    public function testTakesTheClosestHourAtEachPlace(): void
+    {
+        $asked = [];
+        $http = new MockHttpClient(static function (string $method, string $url) use (&$asked): MockResponse {
+            parse_str((string) parse_url($url, PHP_URL_QUERY), $asked);
+
+            return new MockResponse(json_encode([
+                self::place('2026-12-01', 48, ['temperature_2m' => [23 => 4.5]]),
+                self::place('2026-12-01', 48, ['temperature_2m' => [24 => -2]]),
+            ]));
+        });
+
+        $weather = self::history($http)->at([
+            self::point(10.12345, 20.98765, '2026-12-01T22:40:00Z'),
+            self::point(10.2, -21.0, '2026-12-01T23:40:00Z'),
+        ]);
+
+        self::assertSame([4.5, -2.0], [$weather[0]->temperature, $weather[1]->temperature]);
+        self::assertSame(
+            [1.0, 3.6, 8.3, 325.0],
+            [$weather[0]->feelsLike, $weather[0]->wind, $weather[0]->gusts, $weather[0]->windDirection],
+        );
+        self::assertSame([
+            'latitude' => '10.12,10.20',
+            'longitude' => '20.99,-21.00',
+            'start_date' => '2026-12-01',
+            'end_date' => '2026-12-02',
+            'hourly' => 'temperature_2m,apparent_temperature,wind_speed_10m,wind_gusts_10m,wind_direction_10m',
+            'timeformat' => 'unixtime',
+            'wind_speed_unit' => 'ms',
+        ], $asked);
+    }
+
+    public function testOnePlaceIsAnsweredByItself(): void
+    {
+        $http = new MockHttpClient(new MockResponse(json_encode(self::place('2026-12-01', 24, []))));
+
+        self::assertCount(1, self::history($http)->at([self::point(10.0, 20.0, '2026-12-01T08:00:00Z')]));
+    }
+
+    public function testAnHourWithoutAValueIsNotKnown(): void
+    {
+        $http = new MockHttpClient(new MockResponse(json_encode([
+            self::place('2026-12-01', 24, ['wind_gusts_10m' => [8 => null]]),
+            self::place('2026-12-01', 24, []),
+        ])));
+
+        self::assertCount(1, self::history($http)->at([
+            self::point(10.0, 20.0, '2026-12-01T08:00:00Z'),
+            self::point(10.0, 20.0, '2026-12-01T09:00:00Z'),
+        ]));
+    }
+
+    public function testNothingIsAskedFromBeforeItsRecords(): void
+    {
+        $http = new MockHttpClient(static fn () => self::fail('no request'));
+
+        self::assertSame([], self::history($http)->at([self::point(10.0, 20.0, '2015-12-01T08:00:00Z')]));
+    }
+
+    /** @return iterable<string, array{MockResponse}> */
+    public static function badAnswers(): iterable
+    {
+        yield 'over the limit' => [new MockResponse('{"error":true}', ['http_code' => 429])];
+        yield 'down' => [new MockResponse('', ['error' => 'no route'])];
+        yield 'not JSON' => [new MockResponse('<html>')];
+        yield 'no weather' => [new MockResponse('{"latitude": 10}')];
+        yield 'not a place' => [new MockResponse('"sunny"')];
+        yield 'too few places' => [new MockResponse('[]')];
+    }
+
+    #[DataProvider('badAnswers')]
+    public function testAnythingElseIsUnavailable(MockResponse $answer): void
+    {
+        $this->expectException(WeatherUnavailable::class);
+
+        self::history(new MockHttpClient($answer))->at([self::point(10.0, 20.0, '2026-12-01T08:00:00Z')]);
+    }
+
+    public function testAFailureDoesNotTellThePlace(): void
+    {
+        $http = new MockHttpClient(new MockResponse('', ['error' => 'no route to latitude=10.00']));
+        try {
+            self::history($http)->at([self::point(10.0, 20.0, '2026-12-01T08:00:00Z')]);
+            self::fail('unavailable');
+        } catch (WeatherUnavailable $e) {
+            self::assertSame('Open-Meteo did not answer.', $e->getMessage());
+            self::assertNull($e->getPrevious());
+        }
+    }
+
+    private static function history(MockHttpClient $http): OpenMeteoHistory
+    {
+        return new OpenMeteoHistory($http, 'https://weather.test/v1/forecast');
+    }
+
+    private static function point(float $latitude, float $longitude, string $time): WeatherPoint
+    {
+        return new WeatherPoint(Position::fromTrusted($latitude, $longitude), new DateTimeImmutable($time));
+    }
+
+    /**
+     * @param array<string, array<int, float|int|null>> $but values that differ, by name and hour
+     * @return array<string, mixed>
+     */
+    private static function place(string $day, int $hours, array $but): array
+    {
+        $start = new DateTimeImmutable($day . 'T00:00:00Z')->getTimestamp();
+        $usual = [
+            'temperature_2m' => 7.5,
+            'apparent_temperature' => 1,
+            'wind_speed_10m' => 3.6,
+            'wind_gusts_10m' => 8.3,
+            'wind_direction_10m' => 325,
+        ];
+        $hourly = ['time' => array_map(static fn (int $h): int => $start + $h * 3600, range(0, $hours - 1))];
+        foreach ($usual as $name => $value) {
+            $hourly[$name] = array_replace(array_fill(0, $hours, $value), $but[$name] ?? []);
+        }
+
+        return ['latitude' => 10.1, 'longitude' => 20.9, 'hourly' => $hourly];
+    }
+}

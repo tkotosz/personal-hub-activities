@@ -19,6 +19,9 @@ interface TitleTarget
      * owed a push for, nor asked about, an activity it does not take. */
     public function takes(Activity $activity): bool;
 
-    /** @param ?string $knownId the target's id of the activity, when the hub has it */
-    public function push(Activity $activity, ?string $knownId = null): PushResult;
+    /**
+     * @param ?string $description what to send with the activity's name; null leaves the target's alone
+     * @param ?string $knownId the target's id of the activity, when the hub has it
+     */
+    public function push(Activity $activity, ?string $description, ?string $knownId = null): PushResult;
 }

@@ -23,6 +23,8 @@ final class RideWithGpsTarget implements ListedCopies, TitleTargetAccount
     public PushOutcome $answer = PushOutcome::Pushed;
     /** @var array<string, string> activity id => the name pushed */
     public array $names = [];
+    /** @var array<string, string> activity id => the description pushed; none when it was left alone */
+    public array $descriptions = [];
     /** @var array<int|string, DateTimeImmutable> trip id ("77" becomes an int key) => when it departed */
     public array $trips = [];
     /** @var array<string, ?string> activity id => the id the hub gave with the push */
@@ -44,7 +46,7 @@ final class RideWithGpsTarget implements ListedCopies, TitleTargetAccount
         return $activity->sport->asString() !== RideWithGpsApi::NOT_UPLOADED_SPORT;
     }
 
-    public function push(Activity $activity, ?string $knownId = null): PushResult
+    public function push(Activity $activity, ?string $description, ?string $knownId = null): PushResult
     {
         $this->knownIds[$activity->id->asString()] = $knownId;
         if ($knownId === null) {
@@ -57,6 +59,9 @@ final class RideWithGpsTarget implements ListedCopies, TitleTargetAccount
             return new PushResult(PushOutcome::Gone);
         }
         $this->names[$activity->id->asString()] = $activity->name->asString();
+        if ($description !== null) {
+            $this->descriptions[$activity->id->asString()] = $description;
+        }
 
         return new PushResult(PushOutcome::Pushed, $knownId);
     }

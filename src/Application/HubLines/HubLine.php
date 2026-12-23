@@ -1,0 +1,20 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\HubLines;
+
+use App\Domain\Activity;
+
+/** One line the hub adds below the owner's description on Strava. */
+interface HubLine
+{
+    /**
+     * The activity's line; null when it has none. It must not change by itself: a changed line of a
+     * recent activity is sent again.
+     */
+    public function of(Activity $activity): ?string;
+
+    /** Whether a line of a description read back (a Strava export) is one of these. */
+    public function recognizes(string $line): bool;
+}

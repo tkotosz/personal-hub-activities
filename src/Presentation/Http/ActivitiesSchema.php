@@ -25,6 +25,7 @@ use App\Application\RenameActivity\RenameActivity;
 use App\Application\TitleTargetAccounts;
 use App\Domain\Activity;
 use App\Domain\ActivityId;
+use App\Domain\ActivityWeathers;
 use App\Domain\FileReferences;
 use App\Domain\GarminKey;
 use App\Domain\InvalidValue;
@@ -57,6 +58,7 @@ final readonly class ActivitiesSchema
         private ActivityTotals $totals,
         private GetTrack $track,
         private ListSummits $summits,
+        private ActivityWeathers $weathers,
         private RenameActivity $rename,
         private TitlePushes $pushes,
         private GarminKey $garminKey,
@@ -83,6 +85,7 @@ final readonly class ActivitiesSchema
             'Query.summits' => fn (): array => array_map(self::summit(...), $this->summits->all()),
             'Query.summitsStatus' => $this->summitsStatus(...),
             'Activity.summits' => $this->summitsOf(...),
+            'Activity.weather' => $this->weatherOf(...),
             'Summit.visits' => $this->visitsTo(...),
             'Mutation.renameActivity' => $this->renameActivity(...),
             'Mutation.syncActivities' => fn (): array => $this->start(new SyncRequested()),
@@ -197,6 +200,25 @@ final readonly class ActivitiesSchema
         $id = is_array($activity) && is_string($activity['id'] ?? null) ? $activity['id'] : '';
 
         return array_map(self::visit(...), $this->summits->ofActivity($id));
+    }
+
+    /** @return ?array<string, mixed> */
+    private function weatherOf(mixed $activity): ?array
+    {
+        $id = ActivityId::from(is_array($activity) && is_string($activity['id'] ?? null) ? $activity['id'] : '');
+        $weather = $id instanceof InvalidValue ? null : $this->weathers->of($id);
+
+        return $weather === null ? null : [
+            'temperatureCelsius' => $weather->temperature,
+            'lowestCelsius' => $weather->lowest,
+            'highestCelsius' => $weather->highest,
+            'feelsLikeCelsius' => $weather->feelsLike,
+            'wind' => [
+                'metersPerSecond' => $weather->wind,
+                'gustsMetersPerSecond' => $weather->gusts,
+                'directionDegrees' => $weather->windDirection,
+            ],
+        ];
     }
 
     /** @return list<array<string, mixed>> */

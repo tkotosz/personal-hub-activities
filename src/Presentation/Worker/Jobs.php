@@ -6,10 +6,12 @@ namespace App\Presentation\Worker;
 
 use App\Application\FindLinks\FindLinks;
 use App\Application\FindSummits\FindSummits;
+use App\Application\FindWeather\FindWeather;
 use App\Application\ImportGarminExport\ImportGarminExport;
 use App\Application\ImportStravaExport\ImportStravaExport;
 use App\Application\Jobs\FindLinksRequested;
 use App\Application\Jobs\FindSummitsRequested;
+use App\Application\Jobs\FindWeatherRequested;
 use App\Application\Jobs\GarminImportRequested;
 use App\Application\Jobs\ImportRequested;
 use App\Application\Jobs\PushTitlesRequested;
@@ -34,6 +36,9 @@ final readonly class Jobs
      * to Strava and Ride with GPS with a delay. */
     public const int LINKS_AFTER_SYNC_MILLISECONDS = 600_000;
 
+    /** A batch of weather a minute: the source allows 600 places a minute, and a batch has at most 120. */
+    public const int WEATHER_PAUSE_MILLISECONDS = 60_000;
+
     public function __construct(
         private SyncActivities $sync,
         private PushTitles $push,
@@ -43,6 +48,7 @@ final readonly class Jobs
         private MatchCopies $matchCopies,
         private RefreshPeaks $refreshPeaks,
         private FindSummits $findSummits,
+        private FindWeather $findWeather,
         private MessageBusInterface $bus,
         private ClockInterface $clock,
         private LoggerInterface $logger,
@@ -62,6 +68,7 @@ final readonly class Jobs
         ]);
         if ($report->added > 0) {
             $this->bus->dispatch(new FindSummitsRequested());
+            $this->bus->dispatch(new FindWeatherRequested());
         }
         if ($report->catchUp()) {
             // a history is coming in: the next batch after a short pause, not at the next hourly run
@@ -118,6 +125,22 @@ final readonly class Jobs
         if ($report->more) {
             // the history, or a country added: batch by batch, other jobs in between
             $this->bus->dispatch(new FindSummitsRequested(), [new DelayStamp(self::CATCH_UP_PAUSE_MILLISECONDS)]);
+        }
+    }
+
+    #[AsMessageHandler]
+    public function findWeather(FindWeatherRequested $job): void
+    {
+        $report = $this->findWeather->run($this->clock->now());
+        if ($report->error !== null) {
+            $this->logger->warning('Weather not looked up: {error}', ['error' => $report->error]);
+        }
+        if ($report->found + $report->without > 0) {
+            $this->logger->info('Weather looked up.', (array) $report);
+        }
+        if ($report->more) {
+            // the history: batch by batch
+            $this->bus->dispatch(new FindWeatherRequested(), [new DelayStamp(self::WEATHER_PAUSE_MILLISECONDS)]);
         }
     }
 

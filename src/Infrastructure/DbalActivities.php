@@ -111,6 +111,16 @@ final readonly class DbalActivities implements Activities
         return array_map(self::activity(...), $rows);
     }
 
+    public function startedFrom(DateTimeImmutable $time): array
+    {
+        $rows = $this->db->fetchAllAssociative(
+            'SELECT ' . self::COLUMNS . ' FROM activities WHERE started_at >= ? ORDER BY started_at DESC',
+            [$time->format(DATE_ATOM)],
+        );
+
+        return array_map(self::activity(...), $rows);
+    }
+
     public function fromStravaExport(): array
     {
         $rows = $this->db->fetchAllAssociative(

@@ -18,6 +18,10 @@ final class StravaTarget implements SearchedCopies, TitleTargetAccount
     public PushOutcome $answer = PushOutcome::Pushed;
     /** @var array<string, string> activity id => the name pushed */
     public array $names = [];
+    /** @var array<string, string> activity id => the description pushed; none when it was left alone */
+    public array $descriptions = [];
+    /** @var array<string, int> activity id => how many times it was pushed */
+    public array $pushes = [];
     /** @var array<string, string> activity id => the target's id of its copy, as the target finds it */
     public array $copies = [];
     /** @var array<string, ?string> activity id => the id the hub gave with the push */
@@ -38,13 +42,17 @@ final class StravaTarget implements SearchedCopies, TitleTargetAccount
         return true;
     }
 
-    public function push(Activity $activity, ?string $knownId = null): PushResult
+    public function push(Activity $activity, ?string $description, ?string $knownId = null): PushResult
     {
         $this->knownIds[$activity->id->asString()] = $knownId;
         if ($this->answer !== PushOutcome::Pushed) {
             return new PushResult($this->answer);
         }
+        $this->pushes[$activity->id->asString()] = ($this->pushes[$activity->id->asString()] ?? 0) + 1;
         $this->names[$activity->id->asString()] = $activity->name->asString();
+        if ($description !== null) {
+            $this->descriptions[$activity->id->asString()] = $description;
+        }
 
         return new PushResult(
             PushOutcome::Pushed,
