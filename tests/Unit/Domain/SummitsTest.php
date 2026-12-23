@@ -41,19 +41,27 @@ final class SummitsTest extends TestCase
         }
     }
 
-    public function testNoLineIsDrawnOverAGap(): void
+    public function testNoLineIsDrawnOverAPauseInTheRecording(): void
     {
         $peak = TestPeak::of('Kettle Hill', 47.5, 19.0);
 
-        // 400 meters apart: a line; 600: a gap
+        // 400 meters apart: a line within two minutes, a pause when it took longer
         self::assertCount(1, new Summits([$peak])->reachedBy(
             self::track([0, 47.4982, 19.0], [60, 47.5018, 19.0]),
         ));
         self::assertSame([], new Summits([$peak])->reachedBy(
-            self::track([0, 47.4973, 19.0], [60, 47.5027, 19.0]),
+            self::track([0, 47.4982, 19.0], [121, 47.5018, 19.0]),
         ));
-        // the point after the gap still counts by itself
-        self::assertCount(1, new Summits([$peak])->reachedBy(self::track([0, 47.4, 19.0], [60, 47.5, 19.0])));
+        // 190 meters apart: a line, however long it took
+        self::assertCount(1, new Summits([$peak])->reachedBy(
+            self::track([0, 47.49915, 19.0], [3600, 47.50085, 19.0]),
+        ));
+        // more than a kilometer apart: never a line
+        self::assertSame([], new Summits([$peak])->reachedBy(
+            self::track([0, 47.4950, 19.0], [60, 47.5050, 19.0]),
+        ));
+        // the point after a pause still counts by itself
+        self::assertCount(1, new Summits([$peak])->reachedBy(self::track([0, 47.4, 19.0], [3600, 47.5, 19.0])));
     }
 
     public function testAVisitIsTheClosestMomentAndCountsOnce(): void

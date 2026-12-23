@@ -123,8 +123,8 @@ links nothing. A renamed trip that is gone there (404) loses its link.
 ## Summits
 
 The hub finds the named peaks and passes an activity reached: those its track came within 70 meters of (`Summits`).
-No line is drawn over a gap of more than 500 meters between two recorded points. Virtual rides and skiing on slopes
-are left out.
+No line is drawn over a pause in the recording (two points more than 200 meters and two minutes apart), nor over more
+than a kilometer. Virtual rides and skiing on slopes are left out.
 
 - **The peaks** come from OpenStreetMap, through a public Overpass API server, for the countries of `PEAK_COUNTRIES`:
   each read whole, and again after 30 days. Only the country's code is sent. The server is often busy; the hourly run
