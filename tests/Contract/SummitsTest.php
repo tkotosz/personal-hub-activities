@@ -164,10 +164,15 @@ final class SummitsTest extends TestCase
             ], $views->all()),
         );
         self::assertSame([['B', 3.0], ['A', 70.0]], self::reached($views, $second));
+        self::assertEquals([
+            self::visit($b, '2026-12-02T09:00:00Z', 3.0),
+            self::visit($a, '2026-12-02T10:00:00Z', 70.0),
+        ], $visits->of($second->id));
         self::assertSame(
             [$second->id->asString(), $first->id->asString()],
             array_map(static fn (SummitVisitView $v): string => $v->activityId, $views->toSummit($a->id)),
         );
+        self::assertNull($visits->of(TestActivity::fromGarmin('9', '2026-12-09T08:00:00Z', 'Not checked')->id));
         self::assertSame([], $views->ofActivity('nope'));
         self::assertSame([], $views->toSummit('node/0'));
 

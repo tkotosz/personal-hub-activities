@@ -26,4 +26,7 @@ interface SummitVisits
      * @param list<SummitVisit> $visits
      */
     public function record(ActivityId $activity, ?Area $area, array $visits, DateTimeImmutable $now): void;
+
+    /** @return ?list<SummitVisit> in the order they were reached; null when it was not checked yet */
+    public function of(ActivityId $activity): ?array;
 }

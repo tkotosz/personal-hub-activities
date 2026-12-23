@@ -153,8 +153,13 @@ and activities without positions have none.
 
 ## The hub's own lines on Strava
 
-Below the owner's description the hub can add lines of its own (`HubLines`): the weather. They go to Strava only, and the
-hub's description stays the owner's text.
+Below the owner's description the hub can add lines of its own (`HubLines`): the summits and the weather. They go to
+Strava only, and the hub's description stays the owner's text.
+
+- **The summits** (`SummitLine`): `⛰️ Kettle Hill (1,204 m) • ⛰️ Lantern Rock`, in the order they were reached. Without one,
+  the climbing of the year so far, up to and with the activity: `🚴⬆️ 2026 = 86,917 m` for rides, `🦶⬆️ …` for walks, hikes
+  and runs.
+- **The weather** (`WeatherLine`): `🌡️ 7 °C (feels like 4 °C) • 💨 13 km/h NW, gusts 30 km/h`.
 
 - **Off** until `STRAVA_LINES_FROM` is set. Strava takes a whole description, never an addition, so set it to the day on
   which no other app writes there any more; activities from before keep what they have.

@@ -7,11 +7,18 @@ namespace App\Tests\Application;
 use App\Domain\ActivityId;
 use App\Domain\ActivityWeather;
 use App\Domain\ActivityWeathers;
+use App\Domain\Area;
+use App\Domain\Peaks;
+use App\Domain\SummitVisit;
+use App\Domain\SummitVisits;
 use App\Infrastructure\InMemoryActivities;
+use App\Tests\Fakes\FrozenClock;
 use App\Tests\Fakes\RideWithGpsTarget;
 use App\Tests\Fakes\StravaTarget;
+use App\Tests\TestPeak;
 use Behat\Behat\Context\Context;
 use Behat\Gherkin\Node\PyStringNode;
+use Behat\Gherkin\Node\TableNode;
 use Behat\Step\Given;
 use Behat\Step\Then;
 use Behat\Step\When;
@@ -23,6 +30,9 @@ final class HubLinesContext implements Context
     public function __construct(
         private readonly InMemoryActivities $activities,
         private readonly ActivityWeathers $weathers,
+        private readonly SummitVisits $visits,
+        private readonly Peaks $peaks,
+        private readonly FrozenClock $clock,
         private readonly StravaTarget $strava,
         private readonly RideWithGpsTarget $rideWithGps,
     ) {
@@ -43,6 +53,33 @@ final class HubLinesContext implements Context
             $this->idOf($garminId),
             new ActivityWeather($average, $lowest, $highest, $average - 3, 3.6, 8.3, 325),
         );
+    }
+
+    #[Given('activity :garminId reached the summits:')]
+    public function reached(string $garminId, TableNode $summits): void
+    {
+        $activity = Find::activity($this->activities, $garminId);
+        $peaks = $visits = [];
+        foreach ($summits->getHash() as $i => $row) {
+            $height = $row['height'] === '' ? null : (int) $row['height'];
+            $peaks[] = $peak = TestPeak::of($row['name'], 47.5 + $i / 100, 19.0, $height);
+            $visits[] = new SummitVisit($peak, $activity->startedAt->modify(sprintf('+%d minutes', $i + 10)), 5.0);
+        }
+        $this->peaks->refresh('HU', $peaks, $this->clock->now());
+        $this->visits->record($activity->id, new Area(47.4, 47.6, 18.9, 19.1), $visits, $this->clock->now());
+    }
+
+    #[Given('activity :garminId reached no summits')]
+    public function reachedNone(string $garminId): void
+    {
+        $this->visits->record($this->idOf($garminId), null, [], $this->clock->now());
+    }
+
+    #[Then('activity :garminId is described as:')]
+    public function isDescribedAs(string $garminId, PyStringNode $description): void
+    {
+        $activity = Find::activity($this->activities, $garminId);
+        Assert::same($activity->description->asString(), $description->getRaw());
     }
 
     #[When('activity :garminId\'s weather turns out to be unknown')]

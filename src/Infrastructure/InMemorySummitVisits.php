@@ -52,6 +52,16 @@ final class InMemorySummitVisits implements SummitVisits
         $this->checks[$id] = ['at' => $now, 'area' => $area];
     }
 
+    public function of(ActivityId $activity): ?array
+    {
+        $visits = $this->visits[$activity->asString()] ?? null;
+        if ($visits !== null) {
+            usort($visits, static fn (SummitVisit $a, SummitVisit $b): int => $a->reachedAt <=> $b->reachedAt);
+        }
+
+        return $visits;
+    }
+
     /** @return array<string, list<SummitVisit>> by activity id, of the activities the hub still has */
     public function all(): array
     {
