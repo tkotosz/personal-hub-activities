@@ -15,6 +15,10 @@ use App\Application\Jobs\SyncRequested;
 use App\Application\ListActivities\ListActivities;
 use App\Application\ListActivities\ReadModel\ActivityFilter;
 use App\Application\ListActivities\ReadModel\ActivityView;
+use App\Application\ListSummits\ListSummits;
+use App\Application\ListSummits\ReadModel\PeakCountryView;
+use App\Application\ListSummits\ReadModel\SummitView;
+use App\Application\ListSummits\ReadModel\SummitVisitView;
 use App\Application\RenameActivity\Data\RenameCommand;
 use App\Application\RenameActivity\Error\ActivityNotFound;
 use App\Application\RenameActivity\RenameActivity;
@@ -52,6 +56,7 @@ final readonly class ActivitiesSchema
         private ListActivities $list,
         private ActivityTotals $totals,
         private GetTrack $track,
+        private ListSummits $summits,
         private RenameActivity $rename,
         private TitlePushes $pushes,
         private GarminKey $garminKey,
@@ -75,6 +80,10 @@ final readonly class ActivitiesSchema
             'Activity.file' => $this->fileOf(...),
             'Activity.track' => $this->trackOf(...),
             'Activity.pendingTitlePushes' => $this->pendingOf(...),
+            'Query.summits' => fn (): array => array_map(self::summit(...), $this->summits->all()),
+            'Query.summitsStatus' => $this->summitsStatus(...),
+            'Activity.summits' => $this->summitsOf(...),
+            'Summit.visits' => $this->visitsTo(...),
             'Mutation.renameActivity' => $this->renameActivity(...),
             'Mutation.syncActivities' => fn (): array => $this->start(new SyncRequested()),
             'Mutation.importStravaExport' => $this->importStravaExport(...),
@@ -180,6 +189,68 @@ final readonly class ActivitiesSchema
             'power' => $p->power,
             'cadence' => $p->cadence,
         ], $track->points)];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function summitsOf(mixed $activity): array
+    {
+        $id = is_array($activity) && is_string($activity['id'] ?? null) ? $activity['id'] : '';
+
+        return array_map(self::visit(...), $this->summits->ofActivity($id));
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function visitsTo(mixed $summit): array
+    {
+        $id = is_array($summit) && is_string($summit['id'] ?? null) ? $summit['id'] : '';
+
+        return array_map(fn (SummitVisitView $v): array => [
+            ...self::visit($v),
+            'activity' => self::activityOrNull($this->list->one($v->activityId)),
+        ], $this->summits->toSummit($id));
+    }
+
+    /** @return array<string, mixed> */
+    private function summitsStatus(): array
+    {
+        return [
+            'countries' => array_map(static fn (PeakCountryView $c): array => [
+                'country' => $c->country,
+                'peaks' => $c->peaks,
+                'refreshedAt' => self::time($c->refreshedAt),
+            ], $this->summits->countries()),
+            'activitiesWithoutPeaksAround' => array_values(array_filter(array_map(
+                fn (string $id): ?array => self::activityOrNull($this->list->one($id)),
+                $this->summits->withoutPeaksAround(),
+            ), static fn (?array $activity): bool => $activity !== null)),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private static function visit(SummitVisitView $v): array
+    {
+        return [
+            'summit' => self::summit($v->summit),
+            'reachedAt' => self::time($v->reachedAt),
+            'distanceMeters' => $v->distanceMeters,
+            'isFirst' => $v->reachedAt->getTimestamp() === $v->summit->firstVisitAt->getTimestamp(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private static function summit(SummitView $s): array
+    {
+        return [
+            'id' => $s->id,
+            'kind' => strtoupper($s->kind),
+            'name' => $s->name,
+            'elevationMeters' => $s->elevationMeters,
+            'latitude' => $s->latitude,
+            'longitude' => $s->longitude,
+            'visitCount' => $s->visitCount,
+            'firstVisitAt' => self::time($s->firstVisitAt),
+            'lastVisitAt' => self::time($s->lastVisitAt),
+        ];
     }
 
     /** @return list<array<string, mixed>> */

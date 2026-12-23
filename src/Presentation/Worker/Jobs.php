@@ -5,15 +5,19 @@ declare(strict_types=1);
 namespace App\Presentation\Worker;
 
 use App\Application\FindLinks\FindLinks;
+use App\Application\FindSummits\FindSummits;
 use App\Application\ImportGarminExport\ImportGarminExport;
 use App\Application\ImportStravaExport\ImportStravaExport;
 use App\Application\Jobs\FindLinksRequested;
+use App\Application\Jobs\FindSummitsRequested;
 use App\Application\Jobs\GarminImportRequested;
 use App\Application\Jobs\ImportRequested;
 use App\Application\Jobs\PushTitlesRequested;
+use App\Application\Jobs\RefreshPeaksRequested;
 use App\Application\Jobs\SyncRequested;
 use App\Application\MatchCopies\MatchCopies;
 use App\Application\PushTitles\PushTitles;
+use App\Application\RefreshPeaks\RefreshPeaks;
 use App\Application\SyncActivities\SyncActivities;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
@@ -37,6 +41,8 @@ final readonly class Jobs
         private ImportGarminExport $garminImport,
         private FindLinks $findLinks,
         private MatchCopies $matchCopies,
+        private RefreshPeaks $refreshPeaks,
+        private FindSummits $findSummits,
         private MessageBusInterface $bus,
         private ClockInterface $clock,
         private LoggerInterface $logger,
@@ -54,6 +60,9 @@ final readonly class Jobs
             'leftForLater' => $report->leftForLater,
             'error' => $report->error,
         ]);
+        if ($report->added > 0) {
+            $this->bus->dispatch(new FindSummitsRequested());
+        }
         if ($report->catchUp()) {
             // a history is coming in: the next batch after a short pause, not at the next hourly run
             $this->bus->dispatch(new SyncRequested(), [new DelayStamp(self::CATCH_UP_PAUSE_MILLISECONDS)]);
@@ -83,6 +92,32 @@ final readonly class Jobs
         $matched = $this->matchCopies->run();
         if ($matched->linked + $matched->failed > 0) {
             $this->logger->info('Copies matched.', (array) $matched);
+        }
+    }
+
+    #[AsMessageHandler]
+    public function refreshPeaks(RefreshPeaksRequested $job): void
+    {
+        $report = $this->refreshPeaks->run($this->clock->now());
+        if ($report->error !== null) {
+            $this->logger->warning('Peaks not refreshed: {error}', ['error' => $report->error]);
+        }
+        if ($report->refreshed !== []) {
+            $this->logger->info('Peaks refreshed.', ['countries' => implode(', ', $report->refreshed)]);
+            $this->bus->dispatch(new FindSummitsRequested());
+        }
+    }
+
+    #[AsMessageHandler]
+    public function findSummits(FindSummitsRequested $job): void
+    {
+        $report = $this->findSummits->run($this->clock->now());
+        if ($report->checked > 0 || $report->error !== null) {
+            $this->logger->info('Summits looked for.', (array) $report);
+        }
+        if ($report->more) {
+            // the history, or a country added: batch by batch, other jobs in between
+            $this->bus->dispatch(new FindSummitsRequested(), [new DelayStamp(self::CATCH_UP_PAUSE_MILLISECONDS)]);
         }
     }
 

@@ -30,6 +30,8 @@ type Activity @key(fields: "id") {
   track(maxPoints: Int = 2000): Track
   "Name and description changes still to be sent to Strava or Ride with GPS."
   pendingTitlePushes: [PendingTitlePush!]!
+  "The peaks and passes its track came within 70 meters of, in the order reached; none for virtual rides and skiing."
+  summits: [ActivitySummit!]!
   "The activity on Garmin Connect, Strava and Ride with GPS, where the hub knows its id there."
   links: ActivityLinks!
 }
@@ -75,6 +77,64 @@ type TrackPoint {
   power: Int
   "Revolutions or steps per minute."
   cadence: Int
+}
+
+enum SummitKind {
+  PEAK
+  PASS
+}
+
+"A named peak or pass the owner reached. The data is from OpenStreetMap (ODbL): whoever shows it names '© OpenStreetMap contributors'."
+type Summit {
+  "OpenStreetMap's id of it, e.g. node/123."
+  id: ID!
+  kind: SummitKind!
+  name: String!
+  "Meters above sea level; null when OpenStreetMap does not say."
+  elevationMeters: Int
+  latitude: Float!
+  longitude: Float!
+  "Activities that reached it."
+  visitCount: Int!
+  firstVisitAt: DateTime!
+  lastVisitAt: DateTime!
+  "Newest first."
+  visits: [SummitVisit!]!
+}
+
+"A summit an activity reached."
+type ActivitySummit {
+  summit: Summit!
+  reachedAt: DateTime!
+  "How close the track came, meters."
+  distanceMeters: Float!
+  "Whether the owner had not reached it before."
+  isFirst: Boolean!
+}
+
+"An activity that reached a summit."
+type SummitVisit {
+  activity: Activity!
+  reachedAt: DateTime!
+  "How close the track came, meters."
+  distanceMeters: Float!
+  isFirst: Boolean!
+}
+
+"What the hub knows of OpenStreetMap's peaks."
+type SummitsStatus {
+  "The countries whose peaks were read (the setting PEAK_COUNTRIES), refreshed every 30 days."
+  countries: [PeakCountry!]!
+  "Activities with no known peak within about 50 km: their country is probably missing from the setting."
+  activitiesWithoutPeaksAround: [Activity!]!
+}
+
+type PeakCountry {
+  "ISO code, e.g. HU."
+  country: String!
+  "Named peaks and passes."
+  peaks: Int!
+  refreshedAt: DateTime!
 }
 
 type PendingTitlePush {
@@ -138,6 +198,9 @@ type Query {
   "Count, distance, time and climbing by year, month, week, sport or all."
   activityTotals(groupBy: TotalsGroup!, from: DateTime, to: DateTime, sport: String): [ActivityTotals!]!
   garminStatus: GarminStatus!
+  "Every summit reached, the one reached first most recently at the top."
+  summits: [Summit!]!
+  summitsStatus: SummitsStatus!
   titleTargets: [TitleTarget!]!
 }
 

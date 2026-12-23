@@ -7,7 +7,12 @@ namespace App\Tests\Ports\Http;
 use App\Application\Jobs\ImportRequested;
 use App\Application\Jobs\SyncRequested;
 use App\Domain\ActivityFiles;
+use App\Domain\Area;
 use App\Domain\ExternalIds;
+use App\Domain\PeakKind;
+use App\Domain\Peaks;
+use App\Domain\SummitVisit;
+use App\Domain\SummitVisits;
 use App\Infrastructure\InMemoryActivities;
 use App\Kernel;
 use App\Tests\Fakes\FakeGarminKey;
@@ -15,6 +20,7 @@ use App\Tests\Fakes\StravaTarget;
 use App\Tests\TestActivity;
 use App\Tests\TestContainer;
 use App\Tests\TestFit;
+use App\Tests\TestPeak;
 use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
@@ -128,6 +134,55 @@ final class GraphQLTest extends TestCase
             ['time' => '2026-12-01T08:00:00.000+00:00', 'latitude' => 47.5, 'heartRate' => 90, 'power' => null],
             ['time' => '2026-12-01T08:00:02.000+00:00', 'latitude' => 47.7, 'heartRate' => 92, 'power' => null],
         ], self::at($answer, 'data', 'activity', 'track', 'points'));
+    }
+
+    public function testShowsTheSummits(): void
+    {
+        $activity = TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'Hike');
+        $this->activities()->add($activity);
+        $peaks = $this->container->get(Peaks::class);
+        $visits = $this->container->get(SummitVisits::class);
+        self::assertInstanceOf(Peaks::class, $peaks);
+        self::assertInstanceOf(SummitVisits::class, $visits);
+        $peak = TestPeak::of('Kettle Hill', 47.5, 19.0, 437, 'node/1', PeakKind::Pass);
+        $at = new DateTimeImmutable('2026-12-01T09:00:00Z');
+        $peaks->refresh('HU', [$peak], $at);
+        $visits->record($activity->id, new Area(47.4, 47.6, 18.9, 19.1), [new SummitVisit($peak, $at, 12.5)], $at);
+
+        $answer = $this->query('{ summits { id kind name elevationMeters latitude longitude visitCount firstVisitAt'
+            . ' lastVisitAt visits { activity { name } distanceMeters isFirst } }'
+            . ' summitsStatus { countries { country peaks refreshedAt } activitiesWithoutPeaksAround { name } }'
+            . ' activities { nodes { summits { summit { name } reachedAt distanceMeters isFirst } } } }');
+
+        $time = '2026-12-01T09:00:00.000+00:00';
+        self::assertSame([[
+            'id' => 'node/1',
+            'kind' => 'PASS',
+            'name' => 'Kettle Hill',
+            'elevationMeters' => 437,
+            'latitude' => 47.5,
+            'longitude' => 19,
+            'visitCount' => 1,
+            'firstVisitAt' => $time,
+            'lastVisitAt' => $time,
+            'visits' => [['activity' => ['name' => 'Hike'], 'distanceMeters' => 12.5, 'isFirst' => true]],
+        ]], self::at($answer, 'data', 'summits'));
+        self::assertSame(
+            [
+                'countries' => [['country' => 'HU', 'peaks' => 1, 'refreshedAt' => $time]],
+                'activitiesWithoutPeaksAround' => [],
+            ],
+            self::at($answer, 'data', 'summitsStatus'),
+        );
+        self::assertSame(
+            [[
+                'summit' => ['name' => 'Kettle Hill'],
+                'reachedAt' => $time,
+                'distanceMeters' => 12.5,
+                'isFirst' => true,
+            ]],
+            self::at($answer, 'data', 'activities', 'nodes', 0, 'summits'),
+        );
     }
 
     public function testHandsLongWorkToTheWorker(): void
