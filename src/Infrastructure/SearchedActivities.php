@@ -67,6 +67,11 @@ final readonly class SearchedActivities implements Activities
         return $this->inner->all();
     }
 
+    public function startedFrom(DateTimeImmutable $time): array
+    {
+        return $this->inner->startedFrom($time);
+    }
+
     public function fromStravaExport(): array
     {
         return $this->inner->fromStravaExport();

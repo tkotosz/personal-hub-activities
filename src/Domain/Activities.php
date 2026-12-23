@@ -38,6 +38,9 @@ interface Activities
     /** @return list<Activity> every activity, newest first */
     public function all(): array;
 
+    /** @return list<Activity> the activities that started at the given time or later, newest first */
+    public function startedFrom(DateTimeImmutable $time): array;
+
     /** @return list<Activity> the activities that came from a Strava export, oldest first */
     public function fromStravaExport(): array;
 

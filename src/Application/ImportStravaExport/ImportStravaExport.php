@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\ImportStravaExport;
 
+use App\Application\HubLines\HubLines;
 use App\Application\ImportStravaExport\Data\ExportFile;
 use App\Application\ImportStravaExport\Data\ImportReport;
 use App\Application\TitleTargets;
@@ -32,6 +33,8 @@ use function Safe\preg_replace;
  * history and must not undo a rename made since (Activity::namedByExport()). A name taken from the
  * export is owed to the title targets except Strava, which has it already. Each line's Strava
  * activity id is kept for the activity it matched or added (ExternalIds), for links and renames.
+ * The lines the hub itself added to a description there (HubLines) are left out: they are not the
+ * owner's text, and would be added a second time.
  */
 final readonly class ImportStravaExport
 {
@@ -45,6 +48,7 @@ final readonly class ImportStravaExport
         private Events $events,
         private Transaction $transaction,
         private ExternalIds $externalIds,
+        private HubLines $hubLines,
     ) {
     }
 
@@ -79,7 +83,7 @@ final readonly class ImportStravaExport
     private function name(Activity $known, StravaExportRow $row): string
     {
         $this->rememberStravaId($known, $row);
-        [$named, $changed] = $known->namedByExport($row->name, $row->description);
+        [$named, $changed] = $known->namedByExport($row->name, $this->hubLines->withoutLines($row->description));
         if (!$changed) {
             return 'skipped';
         }
@@ -123,7 +127,7 @@ final readonly class ImportStravaExport
             $recording->distanceMeters ?? $row->distanceMeters ?? 0.0,
             $recording->elevationGainMeters ?? $row->elevationGainMeters,
             $row->name,
-            $row->description,
+            $this->hubLines->withoutLines($row->description),
             null,
             null,
             $path,

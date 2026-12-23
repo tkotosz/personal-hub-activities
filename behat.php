@@ -7,7 +7,9 @@ use App\Tests\Application\ActivityLinksContext;
 use App\Tests\Application\ActivityTotalsContext;
 use App\Tests\Application\ClockContext;
 use App\Tests\Application\FindSummitsContext;
+use App\Tests\Application\FindWeatherContext;
 use App\Tests\Application\GarminContext;
+use App\Tests\Application\HubLinesContext;
 use App\Tests\Application\ImportGarminExportContext;
 use App\Tests\Application\ImportStravaExportContext;
 use App\Tests\Application\MatchCopiesContext;
@@ -47,6 +49,8 @@ return new Config()->withProfile(
             ResendSearchDocumentsContext::class,
             PeaksContext::class,
             FindSummitsContext::class,
+            FindWeatherContext::class,
+            HubLinesContext::class,
         ),
     ),
 );

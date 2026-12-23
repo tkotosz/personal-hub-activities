@@ -27,6 +27,8 @@ updates merge on their own once CI passes. HTTP on port 8080: `/graphql/admin`, 
 | `ACTIVITIES_CACHE_DIR` | Copies of files read or written; may be emptied at any time |
 | `PEAK_COUNTRIES` | The countries whose peaks are read from OpenStreetMap, ISO codes (`HU,AT`); empty: no summits |
 | `OVERPASS_URL` | The Overpass API server asked for them; empty: overpass-api.de |
+| `STRAVA_LINES_FROM` | Activities that started then or later get the hub's lines on Strava, a date such as `2027-01-01T00:00:00+01:00`; empty: none do |
+| `OPEN_METEO_URL` | The source of past weather; empty: Open-Meteo |
 | `OTEL_*` | OpenTelemetry's own settings; off without `OTEL_PHP_AUTOLOAD_ENABLED=true` |
 
 | Command | When |
@@ -136,6 +138,31 @@ than a kilometer. Virtual rides and skiing on slopes are left out.
   peak within about 50 km: their country is probably missing from the setting.
 
 The data is under the ODbL: whoever shows it names "© OpenStreetMap contributors".
+
+## Weather
+
+Each activity gets the weather it had, once: temperature, feels like, wind and the strongest gust. It is asked for where
+the owner was at the start, every half an hour and at the end, at most 12 times, and made into averages. Virtual rides
+and activities without positions have none.
+
+- **The source** is Open-Meteo's Historical Forecast API, free for private use up to 10,000 places a day, with data since
+  2017. It is sent the places, rounded to about a kilometer, and the days.
+- **When:** right after a sync that added activities, and every hour; a history goes in batches of 10 a minute. When
+  Open-Meteo does not answer, that activity is tried again an hour later.
+- `Activity.weather` shows it. The data is under CC BY 4.0: whoever shows it names "Weather data by Open-Meteo.com".
+
+## The hub's own lines on Strava
+
+Below the owner's description the hub can add lines of its own (`HubLines`): the weather. They go to Strava only, and the
+hub's description stays the owner's text.
+
+- **Off** until `STRAVA_LINES_FROM` is set. Strava takes a whole description, never an addition, so set it to the day on
+  which no other app writes there any more; activities from before keep what they have.
+- **A text typed on Strava** is not known here and is replaced: write descriptions in Garmin Connect or in the hub.
+- A name does not wait for the lines. Lines that come later, change or go away are sent with the next pushes, for
+  activities of the last 30 days.
+- An import of a Strava export leaves these lines out of the descriptions.
+- **One more line:** a class with `HubLine`, added to `HubLines` in `config/services.yaml`, in the order they are written.
 
 ## Search
 

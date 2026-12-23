@@ -44,7 +44,7 @@ final class RideWithGpsApiTest extends TestCase
         $this->connections->down('ride-with-gps');
         $api = $this->api(static fn (): MockResponse => self::fail('no request'));
 
-        self::assertSame(PushOutcome::Failed, $api->push(self::ride('R'), '77')->outcome);
+        self::assertSame(PushOutcome::Failed, $api->push(self::ride('R'), null, '77')->outcome);
         self::assertSame(ListingOutcome::Failed, $api->copies()->outcome);
     }
 
@@ -163,7 +163,8 @@ final class RideWithGpsApiTest extends TestCase
         });
 
         $result = $api->push(
-            TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'Lake loop', description: 'Windy'),
+            self::ride('Lake loop'),
+            'Windy',
             '77',
         );
 
@@ -173,7 +174,7 @@ final class RideWithGpsApiTest extends TestCase
         self::assertSame(['trip' => ['name' => 'Lake loop', 'description' => 'Windy']], $sent);
     }
 
-    public function testAnEmptyDescriptionIsNotSent(): void
+    public function testWithoutADescriptionTheTripsIsLeftAlone(): void
     {
         $this->connected();
         $sent = null;
@@ -183,12 +184,12 @@ final class RideWithGpsApiTest extends TestCase
             return new MockResponse('{"trip": {}}');
         });
 
-        $api->push(self::ride('Lake loop'), '77');
+        $api->push(self::ride('Lake loop'), null, '77');
 
         self::assertSame(['trip' => ['name' => 'Lake loop']], $sent);
     }
 
-    public function testADescriptionClearedInGarminEmptiesTheTrips(): void
+    public function testAnEmptyDescriptionEmptiesTheTrips(): void
     {
         $this->connected();
         $sent = null;
@@ -198,8 +199,7 @@ final class RideWithGpsApiTest extends TestCase
             return new MockResponse('{"trip": {}}');
         });
 
-        $cleared = TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'Lake loop', garminDescription: '');
-        $api->push($cleared, '77');
+        $api->push(self::ride('Lake loop'), '', '77');
 
         self::assertSame(['trip' => ['name' => 'Lake loop', 'description' => '']], $sent);
     }
@@ -209,7 +209,7 @@ final class RideWithGpsApiTest extends TestCase
         $this->connected();
         $api = $this->api(static fn (): MockResponse => self::fail('no request'));
 
-        self::assertSame(PushOutcome::NotThereYet, $api->push(self::ride('R'))->outcome);
+        self::assertSame(PushOutcome::NotThereYet, $api->push(self::ride('R'), null)->outcome);
     }
 
     public function testALinkedTripGoneThereIsGone(): void
@@ -217,7 +217,7 @@ final class RideWithGpsApiTest extends TestCase
         $this->connected();
         $api = $this->api(static fn (): MockResponse => new MockResponse('', ['http_code' => 404]));
 
-        $result = $api->push(self::ride('R'), '77');
+        $result = $api->push(self::ride('R'), null, '77');
 
         self::assertSame(PushOutcome::Gone, $result->outcome);
         self::assertNull($result->externalId);
@@ -227,7 +227,7 @@ final class RideWithGpsApiTest extends TestCase
     {
         $api = $this->api(static fn (): MockResponse => self::fail('no request'));
 
-        self::assertSame(PushOutcome::NotConnected, $api->push(self::ride('R'), '77')->outcome);
+        self::assertSame(PushOutcome::NotConnected, $api->push(self::ride('R'), null, '77')->outcome);
     }
 
     public function testARevokedTokenMeansNotConnected(): void
@@ -235,7 +235,7 @@ final class RideWithGpsApiTest extends TestCase
         $this->connected();
         $api = $this->api(static fn (): MockResponse => new MockResponse('', ['http_code' => 401]));
 
-        self::assertSame(PushOutcome::NotConnected, $api->push(self::ride('R'), '77')->outcome);
+        self::assertSame(PushOutcome::NotConnected, $api->push(self::ride('R'), null, '77')->outcome);
     }
 
     public function testAnotherRefusalIsAFailure(): void
@@ -243,7 +243,7 @@ final class RideWithGpsApiTest extends TestCase
         $this->connected();
         $api = $this->api(static fn (): MockResponse => new MockResponse('', ['http_code' => 422]));
 
-        self::assertSame(PushOutcome::Failed, $api->push(self::ride('R'), '77')->outcome);
+        self::assertSame(PushOutcome::Failed, $api->push(self::ride('R'), null, '77')->outcome);
     }
 
     /** @param callable(string, string, array<mixed>): MockResponse $answer */

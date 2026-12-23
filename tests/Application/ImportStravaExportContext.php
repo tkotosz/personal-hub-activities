@@ -16,6 +16,7 @@ use App\Tests\TestFit;
 use App\Tests\TestGpx;
 use App\Tests\TestTcx;
 use Behat\Behat\Context\Context;
+use Behat\Gherkin\Node\PyStringNode;
 use Behat\Gherkin\Node\TableNode;
 use Behat\Step\Given;
 use Behat\Step\Then;
@@ -43,6 +44,12 @@ final class ImportStravaExportContext implements Context
     public function exportHas(string $path, string $name, string $start): void
     {
         $this->add($path, $name, $start, null);
+    }
+
+    #[Given('the Strava export :path has :name started :start described as:')]
+    public function exportHasDescribed(string $path, string $name, string $start, PyStringNode $description): void
+    {
+        $this->add($path, $name, $start, null, description: $description->getRaw());
     }
 
     #[Given('the Strava export :path has :name started :start with the FIT file :file')]
@@ -160,13 +167,14 @@ final class ImportStravaExportContext implements Context
         string $contents = '',
         string $type = 'Ride',
         ?array $numbers = null,
+        string $description = '',
     ): void {
         [$rows, $files] = $this->exports[$path] ?? [[], []];
         $rows[] = new StravaExportRow(
             (string) (count($rows) + 1),
             Times::of($start),
             ActivityName::fromTrusted($name),
-            Description::empty(),
+            Description::fromTrusted($description),
             $type,
             $file,
             $numbers[0] ?? null,

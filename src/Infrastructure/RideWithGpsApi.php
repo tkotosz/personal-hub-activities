@@ -77,7 +77,7 @@ final readonly class RideWithGpsApi implements ListedCopies, TitleTargetAccount
         return $activity->sport->asString() !== self::NOT_UPLOADED_SPORT;
     }
 
-    public function push(Activity $activity, ?string $knownId = null): PushResult
+    public function push(Activity $activity, ?string $description, ?string $knownId = null): PushResult
     {
         if ($knownId === null) {
             // Not linked yet: the match links the trip and owes the name anew.
@@ -89,7 +89,11 @@ final readonly class RideWithGpsApi implements ListedCopies, TitleTargetAccount
                 return new PushResult(PushOutcome::NotConnected);
             }
 
-            return $this->result($this->rename($token, $knownId, $activity), $knownId, $activity);
+            return $this->result(
+                $this->rename($token, $knownId, $activity, $description),
+                $knownId,
+                $activity,
+            );
         } catch (ExceptionInterface | ConnectionsUnavailable $e) {
             $this->logger->warning('Ride with GPS did not answer: {error}', ['error' => $e->getMessage()]);
 
@@ -168,12 +172,12 @@ final readonly class RideWithGpsApi implements ListedCopies, TitleTargetAccount
         }
     }
 
-    /** Sets the name (and the description, when the activity sends it) on the trip; the status. */
-    private function rename(string $token, string $id, Activity $activity): int
+    /** Sets the name (and the description, when there is one to send) on the trip; the status. */
+    private function rename(string $token, string $id, Activity $activity, ?string $description): int
     {
         $fields = ['name' => $activity->name->asString()];
-        if ($activity->sendsDescription()) {
-            $fields['description'] = $activity->description->asString();
+        if ($description !== null) {
+            $fields['description'] = $description;
         }
         $this->pacer->wait();
 

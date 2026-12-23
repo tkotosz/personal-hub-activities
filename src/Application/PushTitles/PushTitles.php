@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Application\PushTitles;
 
+use App\Application\HubLines\HubLines;
 use App\Application\PushTitles\Data\PushReport;
 use App\Application\TitleTargets;
 use App\Domain\Activities;
+use App\Domain\Activity;
 use App\Domain\ExternalIds;
 use App\Domain\PushOutcome;
 use App\Domain\TitlePushes;
@@ -22,6 +24,9 @@ use DateTimeImmutable;
  * push owed to a target that does not take the activity (owed before the target said so) is
  * dropped without asking. A copy gone from the target (deleted there) is forgotten, and its push
  * dropped: a copy there under a new id is linked by the next match, which owes the name anew.
+ *
+ * Strava's description gets the hub's own lines too (HubLines); lines that changed since they were
+ * sent owe a push of their own, before the pushes due are read.
  */
 final readonly class PushTitles
 {
@@ -35,11 +40,13 @@ final readonly class PushTitles
         private Activities $activities,
         private TitleTargets $targets,
         private ExternalIds $externalIds,
+        private HubLines $lines,
     ) {
     }
 
     public function run(DateTimeImmutable $now): PushReport
     {
+        $this->lines->oweChanged($now);
         $pushed = $notThereYet = $givenUp = $gone = $failed = 0;
         foreach ($this->pushes->due($now, self::BATCH) as $due) {
             $activity = $this->activities->get($due->activity);
@@ -50,7 +57,11 @@ final readonly class PushTitles
                 $this->pushes->done($due->activity, $due->target);
                 continue;
             }
-            $result = $target->push($activity, $this->externalIds->of($activity->id)[$target->name()] ?? null);
+            $result = $target->push(
+                $activity,
+                $this->lines->descriptionFor($activity, $target->name()),
+                $this->externalIds->of($activity->id)[$target->name()] ?? null,
+            );
             if ($result->externalId !== null) {
                 // The target's copy, so the next rename goes straight to it, and the hub can link it.
                 $this->externalIds->remember($activity->id, $target->name(), $result->externalId);
@@ -58,19 +69,19 @@ final readonly class PushTitles
             $outcome = $result->outcome;
             if ($outcome === PushOutcome::Gone) {
                 $this->externalIds->forget($activity->id, $target->name());
-                $this->pushes->done($due->activity, $due->target);
+                $this->settle($activity, $target->name());
                 $gone++;
                 continue;
             }
             $tooLate = $now >= $activity->startedAt->modify(self::COPY_MAY_TURN_UP_WITHIN);
             if ($outcome === PushOutcome::NotThereYet && $tooLate) {
                 // Not uploaded there, and it will not be any more: nothing to rename.
-                $this->pushes->done($due->activity, $due->target);
+                $this->settle($activity, $target->name());
                 $givenUp++;
                 continue;
             }
             match ($outcome) {
-                PushOutcome::Pushed => $this->pushes->done($due->activity, $due->target),
+                PushOutcome::Pushed => $this->settle($activity, $target->name()),
                 PushOutcome::NotThereYet, PushOutcome::Failed, PushOutcome::NotConnected => $this->pushes->retryAfter(
                     $due->activity,
                     $due->target,
@@ -84,6 +95,13 @@ final readonly class PushTitles
         }
 
         return new PushReport($pushed, $notThereYet, $givenUp, $gone, $failed);
+    }
+
+    /** Nothing is owed any more, and the lines the activity has now are not a change later. */
+    private function settle(Activity $activity, string $target): void
+    {
+        $this->pushes->done($activity->id, $target);
+        $this->lines->settled($activity, $target);
     }
 
     /** How long to wait before the given attempt: 15 minutes, doubling, at most 6 hours. */

@@ -157,5 +157,12 @@ final class ActivitiesTest extends TestCase
             ['Newer', 'Older'],
             array_map(static fn (Activity $a): string => $a->name->asString(), $activities->all()),
         );
+        self::assertSame(
+            ['Newer'],
+            array_map(
+                static fn (Activity $a): string => $a->name->asString(),
+                $activities->startedFrom(new DateTimeImmutable('2026-12-11T09:00:00+01:00')),
+            ),
+        );
     }
 }

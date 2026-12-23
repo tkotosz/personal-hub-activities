@@ -5,6 +5,7 @@ parameters:
     ridewithgps_base_url: 'https://ridewithgps.com'
     connections_url: 'http://connections:8080'
     empty: ''
+    open_meteo_url: 'https://historical-forecast-api.open-meteo.com/v1/forecast'
     overpass_url: 'https://overpass-api.de/api/interpreter'
     files_local_dir: '%kernel.project_dir%/var/files'
     cache_dir: '%kernel.project_dir%/var/cache-files'
@@ -64,6 +65,26 @@ services:
     App\Application\RefreshPeaks\RefreshPeaks:
         arguments:
             $countries: '%env(csv:default:empty:PEAK_COUNTRIES)%'
+
+    # --- The weather each activity had, from Open-Meteo; an HTTP client without a logger, as the
+    # addresses hold where the owner was.
+    App\Domain\ActivityWeathers: '@App\Infrastructure\DbalActivityWeathers'
+    App\Domain\PastWeather: '@App\Infrastructure\OpenMeteoHistory'
+    activities.weather_http:
+        class: Symfony\Contracts\HttpClient\HttpClientInterface
+        factory: ['Symfony\Component\HttpClient\HttpClient', 'create']
+    App\Infrastructure\OpenMeteoHistory:
+        arguments:
+            $http: '@activities.weather_http'
+            $url: '%env(default:open_meteo_url:OPEN_METEO_URL)%'
+
+    # --- The hub's own lines below the description on Strava, in this order, for activities that
+    # started at STRAVA_LINES_FROM or later (empty: none).
+    App\Domain\SentLines: '@App\Infrastructure\DbalSentLines'
+    App\Application\HubLines\HubLines:
+        arguments:
+            $lines: ['@App\Application\HubLines\WeatherLine']
+            $from: '%env(default:empty:STRAVA_LINES_FROM)%'
 
     # The owner's outside credentials (the Garmin key, the Strava and Ride with GPS tokens) from
     # personal-hub's connections service (public/connections.yaml), asked for with this service's
@@ -193,6 +214,9 @@ when@memory:
         App\Infrastructure\InMemorySummitVisits: ~
         App\Infrastructure\InMemorySummitViews: ~
         App\Tests\Fakes\FakePeakSource: ~
+        App\Infrastructure\InMemoryActivityWeathers: ~
+        App\Infrastructure\InMemorySentLines: ~
+        App\Tests\Fakes\FakePastWeather: ~
         App\Tests\Fakes\FakeGarmin: ~
         App\Tests\Fakes\FakeGarminKey: ~
         App\Tests\Fakes\FrozenClock: ~
@@ -236,4 +260,12 @@ when@memory:
         App\Application\RefreshPeaks\RefreshPeaks:
             arguments:
                 $countries: [HU, AT]
+        App\Domain\ActivityWeathers: '@App\Infrastructure\InMemoryActivityWeathers'
+        App\Domain\PastWeather: '@App\Tests\Fakes\FakePastWeather'
+        App\Domain\SentLines: '@App\Infrastructure\InMemorySentLines'
+        # After the days of every other feature, which has no lines (features/hub_lines.feature).
+        App\Application\HubLines\HubLines:
+            arguments:
+                $lines: ['@App\Application\HubLines\WeatherLine']
+                $from: '2027-01-01'
         Psr\Clock\ClockInterface: '@App\Tests\Fakes\FrozenClock'
