@@ -5,6 +5,7 @@ parameters:
     ridewithgps_base_url: 'https://ridewithgps.com'
     connections_url: 'http://connections:8080'
     empty: ''
+    overpass_url: 'https://overpass-api.de/api/interpreter'
     files_local_dir: '%kernel.project_dir%/var/files'
     cache_dir: '%kernel.project_dir%/var/cache-files'
 
@@ -51,6 +52,18 @@ services:
     App\Application\ListActivities\ReadModel\ActivityViews: '@App\Infrastructure\DbalActivityViews'
     App\Application\ActivityTotals\ReadModel\Totals: '@App\Infrastructure\DbalTotals'
     App\Infrastructure\Settings: '@App\Infrastructure\DbalSettings'
+
+    # --- Summits: the peaks of OpenStreetMap for the countries of PEAK_COUNTRIES (HU,AT; none: no summits)
+    App\Domain\Peaks: '@App\Infrastructure\DbalPeaks'
+    App\Domain\SummitVisits: '@App\Infrastructure\DbalSummitVisits'
+    App\Domain\PeakSource: '@App\Infrastructure\OverpassPeaks'
+    App\Application\ListSummits\ReadModel\SummitViews: '@App\Infrastructure\DbalSummitViews'
+    App\Infrastructure\OverpassPeaks:
+        arguments:
+            $url: '%env(default:overpass_url:OVERPASS_URL)%'
+    App\Application\RefreshPeaks\RefreshPeaks:
+        arguments:
+            $countries: '%env(csv:default:empty:PEAK_COUNTRIES)%'
 
     # The owner's outside credentials (the Garmin key, the Strava and Ride with GPS tokens) from
     # personal-hub's connections service (public/connections.yaml), asked for with this service's
@@ -176,6 +189,10 @@ when@memory:
         App\Infrastructure\ImmediateTransaction: ~
         App\Infrastructure\InMemoryActivityViews: ~
         App\Infrastructure\InMemoryTotals: ~
+        App\Infrastructure\InMemoryPeaks: ~
+        App\Infrastructure\InMemorySummitVisits: ~
+        App\Infrastructure\InMemorySummitViews: ~
+        App\Tests\Fakes\FakePeakSource: ~
         App\Tests\Fakes\FakeGarmin: ~
         App\Tests\Fakes\FakeGarminKey: ~
         App\Tests\Fakes\FrozenClock: ~
@@ -212,4 +229,11 @@ when@memory:
         App\Infrastructure\Settings: '@App\Infrastructure\InMemorySettings'
         App\Application\ListActivities\ReadModel\ActivityViews: '@App\Infrastructure\InMemoryActivityViews'
         App\Application\ActivityTotals\ReadModel\Totals: '@App\Infrastructure\InMemoryTotals'
+        App\Domain\Peaks: '@App\Infrastructure\InMemoryPeaks'
+        App\Domain\SummitVisits: '@App\Infrastructure\InMemorySummitVisits'
+        App\Domain\PeakSource: '@App\Tests\Fakes\FakePeakSource'
+        App\Application\ListSummits\ReadModel\SummitViews: '@App\Infrastructure\InMemorySummitViews'
+        App\Application\RefreshPeaks\RefreshPeaks:
+            arguments:
+                $countries: [HU, AT]
         Psr\Clock\ClockInterface: '@App\Tests\Fakes\FrozenClock'

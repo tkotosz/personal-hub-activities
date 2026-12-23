@@ -25,6 +25,8 @@ updates merge on their own once CI passes. HTTP on port 8080: `/graphql/admin`, 
 | `FILES_LOCAL_DIR` | A local folder for the original files, used without `FILES_URL` |
 | `CONNECTIONS_URL` | The hub's connections, which keep the outside credentials |
 | `ACTIVITIES_CACHE_DIR` | Copies of files read or written; may be emptied at any time |
+| `PEAK_COUNTRIES` | The countries whose peaks are read from OpenStreetMap, ISO codes (`HU,AT`); empty: no summits |
+| `OVERPASS_URL` | The Overpass API server asked for them; empty: overpass-api.de |
 | `OTEL_*` | OpenTelemetry's own settings; off without `OTEL_PHP_AUTOLOAD_ENABLED=true` |
 
 | Command | When |
@@ -117,6 +119,23 @@ and an activity that started within ten minutes of each other, closest first, ea
 Virtual rides are left out (Garmin does not upload them there). Each new link owes the
 activity's name there, so the hub's name lands on the trip. A list that could not be read whole
 links nothing. A renamed trip that is gone there (404) loses its link.
+
+## Summits
+
+The hub finds the named peaks and passes an activity reached: those its track came within 70 meters of (`Summits`).
+No line is drawn over a gap of more than 500 meters between two recorded points. Virtual rides and skiing on slopes
+are left out.
+
+- **The peaks** come from OpenStreetMap, through a public Overpass API server, for the countries of `PEAK_COUNTRIES`:
+  each read whole, and again after 30 days. Only the country's code is sent. The server is often busy; the hourly run
+  then asks again. Without the setting there are no summits.
+- **The activities** are checked in batches of 25: after a sync that added some, every hour, and all of the history after
+  a country was added. One is checked again when a peak in its area was added or moved. A visit to a peak the map no
+  longer has stays.
+- `summits`, `Activity.summits` and `summitsStatus` show them. `summitsStatus` also lists the activities with no known
+  peak within about 50 km: their country is probably missing from the setting.
+
+The data is under the ODbL: whoever shows it names "© OpenStreetMap contributors".
 
 ## Search
 

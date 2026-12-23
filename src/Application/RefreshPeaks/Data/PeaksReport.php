@@ -1,0 +1,17 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\RefreshPeaks\Data;
+
+/** What one run of RefreshPeaks did. */
+final readonly class PeaksReport
+{
+    public function __construct(
+        /** @var list<string> the countries refreshed */
+        public array $refreshed,
+        /** Why the run stopped early; null when every country due was refreshed. */
+        public ?string $error,
+    ) {
+    }
+}

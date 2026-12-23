@@ -42,6 +42,7 @@ framework:
             App\Application\Jobs\SyncRequested: jobs
             App\Application\Jobs\ImportRequested: jobs
             App\Application\Jobs\FindLinksRequested: jobs
+            App\Application\Jobs\FindSummitsRequested: jobs
 
 when@memory:
     framework:

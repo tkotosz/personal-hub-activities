@@ -24,7 +24,9 @@ final class TestDatabase
     public static function emptied(): Connection
     {
         $db = self::connection();
-        $db->executeStatement('TRUNCATE activities, title_pushes, settings, messenger_messages CASCADE');
+        $db->executeStatement(
+            'TRUNCATE activities, title_pushes, settings, messenger_messages, peaks, peak_countries CASCADE',
+        );
 
         return $db;
     }

@@ -31,7 +31,8 @@ when a release needs a new setting, container or event label, which then changes
 - `src/Domain/`: the model (activities, names, tracks) and the interfaces of what it needs
   (the store, Garmin, the files, the title targets, events, a transaction).
 - `src/Application/<UseCase>/`: SyncActivities, RenameActivity, PushTitles, FindLinks (Strava),
-  MatchCopies (Ride with GPS), ImportStravaExport, ListActivities, ActivityTotals, GetTrack; `Jobs/`
+  MatchCopies (Ride with GPS), ImportStravaExport, ListActivities, ActivityTotals, GetTrack, RefreshPeaks (OpenStreetMap),
+  FindSummits, ListSummits; `Jobs/`
   the messages the worker runs.
 - `src/Infrastructure/`: PostgreSQL (DBAL) and in-memory adapters, Flysystem files with a cache
   (`FilesChoice`: the hub's files service, or a local folder), Garmin's Personal API
@@ -49,6 +50,8 @@ when a release needs a new setting, container or event label, which then changes
 
 ## Rules that are easy to break
 
+- Where the owner was is never sent out: peaks are asked for by whole country, and which countries is a setting of the
+  server, not written in this repository.
 - No login code: the platform's gateways check the token.
 - Read-only towards Garmin. Never read data from Strava's API into the hub (its terms forbid
   exposing it through AI tools): the only Strava call is the rename, after finding the activity

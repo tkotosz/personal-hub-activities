@@ -1,0 +1,63 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Infrastructure;
+
+use App\Domain\ActivityId;
+use App\Domain\Area;
+use App\Domain\Summits;
+use App\Domain\SummitVisits;
+use DateTimeImmutable;
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
+
+/** The visits and the checks in PostgreSQL (tables `summit_visits` and `summit_checks`). */
+final readonly class DbalSummitVisits implements SummitVisits
+{
+    public function __construct(private Connection $db)
+    {
+    }
+
+    public function due(array $sportsLeftOut, int $limit): array
+    {
+        $ids = $this->db->fetchFirstColumn(
+            'SELECT a.id FROM activities a LEFT JOIN summit_checks c ON c.activity_id = a.id'
+            . ' WHERE a.file_path IS NOT NULL AND a.sport NOT IN (:sports)'
+            . ' AND (c.activity_id IS NULL OR EXISTS (SELECT 1 FROM peaks p WHERE p.gone_at IS NULL'
+            . ' AND p.changed_at > c.checked_at AND p.latitude BETWEEN c.south - :margin AND c.north + :margin'
+            . ' AND p.longitude BETWEEN c.west - :margin AND c.east + :margin))'
+            . ' ORDER BY a.started_at DESC LIMIT :limit',
+            // never an empty list, which would leave out every sport
+            ['sports' => [...$sportsLeftOut, ''], 'margin' => Summits::MARGIN_DEGREES, 'limit' => $limit],
+            ['sports' => ArrayParameterType::STRING, 'limit' => ParameterType::INTEGER],
+        );
+
+        return array_map(static fn (mixed $id): ActivityId => ActivityId::fromStored(is_string($id) ? $id : ''), $ids);
+    }
+
+    public function record(ActivityId $activity, ?Area $area, array $visits, DateTimeImmutable $now): void
+    {
+        $id = $activity->asString();
+        $this->db->executeStatement(
+            'DELETE FROM summit_visits v USING peaks p'
+            . ' WHERE p.id = v.peak_id AND p.gone_at IS NULL AND v.activity_id = ?::uuid',
+            [$id],
+        );
+        foreach ($visits as $visit) {
+            $this->db->executeStatement(
+                'INSERT INTO summit_visits (activity_id, peak_id, reached_at, distance_meters)'
+                . ' VALUES (?::uuid, ?, ?, ?)',
+                [$id, $visit->peak->id, $visit->reachedAt->format(DATE_ATOM), $visit->distanceMeters],
+            );
+        }
+        $this->db->executeStatement(
+            'INSERT INTO summit_checks (activity_id, checked_at, south, north, west, east)'
+            . ' VALUES (?::uuid, ?, ?, ?, ?, ?)'
+            . ' ON CONFLICT (activity_id) DO UPDATE SET checked_at = excluded.checked_at, south = excluded.south,'
+            . ' north = excluded.north, west = excluded.west, east = excluded.east',
+            [$id, $now->format('Y-m-d\TH:i:s.uP'), $area?->south, $area?->north, $area?->west, $area?->east],
+        );
+    }
+}
