@@ -83,7 +83,7 @@ services:
     App\Domain\SentLines: '@App\Infrastructure\DbalSentLines'
     App\Application\HubLines\HubLines:
         arguments:
-            $lines: ['@App\Application\HubLines\WeatherLine']
+            $lines: ['@App\Application\HubLines\SummitLine', '@App\Application\HubLines\WeatherLine']
             $from: '%env(default:empty:STRAVA_LINES_FROM)%'
 
     # The owner's outside credentials (the Garmin key, the Strava and Ride with GPS tokens) from
@@ -266,6 +266,6 @@ when@memory:
         # After the days of every other feature, which has no lines (features/hub_lines.feature).
         App\Application\HubLines\HubLines:
             arguments:
-                $lines: ['@App\Application\HubLines\WeatherLine']
+                $lines: ['@App\Application\HubLines\SummitLine', '@App\Application\HubLines\WeatherLine']
                 $from: '2027-01-01'
         Psr\Clock\ClockInterface: '@App\Tests\Fakes\FrozenClock'

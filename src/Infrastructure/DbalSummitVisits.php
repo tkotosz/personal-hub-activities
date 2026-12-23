@@ -6,7 +6,11 @@ namespace App\Infrastructure;
 
 use App\Domain\ActivityId;
 use App\Domain\Area;
+use App\Domain\Peak;
+use App\Domain\PeakKind;
+use App\Domain\Position;
 use App\Domain\Summits;
+use App\Domain\SummitVisit;
 use App\Domain\SummitVisits;
 use DateTimeImmutable;
 use Doctrine\DBAL\ArrayParameterType;
@@ -59,5 +63,30 @@ final readonly class DbalSummitVisits implements SummitVisits
             . ' north = excluded.north, west = excluded.west, east = excluded.east',
             [$id, $now->format('Y-m-d\TH:i:s.uP'), $area?->south, $area?->north, $area?->west, $area?->east],
         );
+    }
+
+    public function of(ActivityId $activity): ?array
+    {
+        $id = $activity->asString();
+        if ($this->db->fetchOne('SELECT 1 FROM summit_checks WHERE activity_id = ?::uuid', [$id]) === false) {
+            return null;
+        }
+
+        return array_map(static fn (array $row): SummitVisit => new SummitVisit(
+            Peak::fromTrusted(
+                Row::string($row, 'id'),
+                PeakKind::from(Row::string($row, 'kind')),
+                Row::string($row, 'name'),
+                ($row['elevation_meters'] ?? null) === null ? null : Row::int($row, 'elevation_meters'),
+                Position::fromTrusted(Row::float($row, 'latitude'), Row::float($row, 'longitude')),
+            ),
+            Row::time($row, 'reached_at'),
+            Row::float($row, 'distance_meters'),
+        ), $this->db->fetchAllAssociative(
+            'SELECT p.id, p.kind, p.name, p.elevation_meters, p.latitude, p.longitude, v.reached_at, v.distance_meters'
+            . ' FROM summit_visits v JOIN peaks p ON p.id = v.peak_id WHERE v.activity_id = ?::uuid'
+            . ' ORDER BY v.reached_at, p.id',
+            [$id],
+        ));
     }
 }

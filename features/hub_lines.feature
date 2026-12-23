@@ -1,6 +1,6 @@
 Feature: The hub's own lines on Strava
-  The hub adds a line of its own below the description on Strava: the weather the activity had. It
-  takes the place of the apps that did so before.
+  The hub adds lines of its own below the description on Strava: the summits the activity reached and
+  the weather it had. They take the place of the apps that did so before.
 
   Rules:
   - The hub's description stays the owner's text. The lines are only added when it is sent, and only
@@ -8,7 +8,10 @@ Feature: The hub's own lines on Strava
   - Only activities that started from a set day on get lines (here "2027-01-01"). What stands on
     Strava below an older one is another app's, and is left alone.
   - A name never waits for the lines: they follow with the next names that are sent.
-  - A Strava export has the hub's lines in its descriptions: an import leaves them out.
+  - A Strava export has the hub's lines in its descriptions: an import leaves them out. The lines of
+    other apps stay.
+  - An activity without a summit has the climbing of its year so far, with itself: rides together, and
+    walks, hikes and runs together. Virtual ones do not count.
 
   Background:
     Given it is "2027-01-02 12:00" now
@@ -128,3 +131,63 @@ Feature: The hub's own lines on Strava
     When the owner imports the Strava export "activities/export.zip"
     Then activity 101 is named "Coffee ride"
     And activity 101's description is "With Alex."
+
+  Scenario: The summits come first, in the order they were reached
+    Given activity 101 reached the summits:
+      | name         | height |
+      | Lantern Rock |        |
+      | Kettle Hill  | 1204   |
+    And activity 101 had 7 °C
+    When the names owed are sent
+    Then Strava has activity 101 described as:
+      """
+      ⛰️ Lantern Rock • ⛰️ Kettle Hill (1,204 m)
+      🌡️ 7 °C (feels like 4 °C) • 💨 13 km/h NW, gusts 30 km/h
+      """
+
+  Scenario: Without a summit, the climbing of the year so far
+    Given the hub has the "hiking" activity 90 "Riverton Hiking" started "2027-01-01 07:00"
+    And the hub has the "road_biking" activity 91 "Riverton Cycling" started "2027-01-01 10:00"
+    And the hub has the "virtual_ride" activity 92 "Virtual Cycling" started "2027-01-01 18:00"
+    And the hub has the "cycling" activity 93 "Lakeside Cycling" started "2026-12-31 08:00"
+    And activity 101 reached no summits
+    When the names owed are sent
+    Then Strava has activity 101 described as:
+      """
+      🚴⬆️ 2027 = 300 m
+      """
+    Given the hub has the "cycling" activity 102 "Evening Cycling" started "2027-01-02 11:00"
+    When it is 15 minutes later and the names owed are sent
+    Then Strava was sent activity 101 once
+
+  Scenario: Walks, hikes and runs together
+    Given the hub has the "running" activity 90 "Riverton Running" started "2027-01-01 07:00"
+    And the hub has the "hiking" activity 102 "Riverton Hiking" started "2027-01-02 09:00"
+    And activity 102 reached no summits
+    When the names owed are sent
+    Then Strava has activity 102 described as:
+      """
+      🦶⬆️ 2027 = 300 m
+      """
+
+  Scenario: Sports without climbing have no such line
+    Given the hub has the "virtual_ride" activity 102 "Virtual Cycling" started "2027-01-02 09:00"
+    And activity 102 reached no summits
+    When the names owed are sent
+    Then Strava has not been sent activity 102
+
+  Scenario: An import leaves out the hub's summits, not those of another app
+    Given the Strava export "activities/export.zip" has "Coffee ride" started "2027-01-02 08:00" described as:
+      """
+      With Alex.
+      ⛰️ Kettle Hill (437 m) | 🌐 summits.example.com
+
+      🚴⬆️ 2027 = 11,546 m
+      ⛰️ Lantern Rock • ⛰️ Kettle Hill (1,204 m)
+      """
+    When the owner imports the Strava export "activities/export.zip"
+    Then activity 101 is described as:
+      """
+      With Alex.
+      ⛰️ Kettle Hill (437 m) | 🌐 summits.example.com
+      """
