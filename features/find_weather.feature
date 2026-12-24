@@ -45,12 +45,20 @@ Feature: The weather an activity had
     And activity 101 has no weather
     And no weather is left to look up
 
+  Scenario: The source is down and no other activity is left: nothing more to do for now
+    Given the hub has the "cycling" activity 101 recorded from "2026-12-12 08:00" for 20 minutes
+    And the weather is down
+    When the weather is looked up
+    Then the look-up stopped early
+    And no other batch follows
+
   Scenario: The source is down: that activity waits, the others go on
     Given the hub has the "cycling" activity 101 recorded from "2026-12-12 08:00" for 20 minutes
     And the hub has the "cycling" activity 102 recorded from "2026-12-12 10:00" for 20 minutes
     And the weather is down
     When the weather is looked up
     Then the look-up stopped early
+    And the others are looked up in the next batch
     And activity 102 has no weather
     When the weather is back
     And the weather is looked up

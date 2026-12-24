@@ -27,8 +27,9 @@ use RuntimeException;
  * Not looked up: virtual rides, whose track is on the virtual road. An activity without positions
  * (indoors), or with a file that cannot be read, has no weather.
  *
- * When the source fails, the run ends, and that activity waits RETRY_AFTER: the next run goes on
- * with the others, so one that always fails holds up nothing.
+ * When the source fails, the run ends, and that activity waits RETRY_AFTER. The next batch, a minute
+ * later, goes on with the others, so one that fails holds up nothing. While the source is down,
+ * that is one request a minute, until all of them wait.
  */
 final readonly class FindWeather
 {
@@ -57,7 +58,9 @@ final readonly class FindWeather
             } catch (WeatherUnavailable $e) {
                 $this->weathers->retryAfter($id, $now->add(new DateInterval(self::RETRY_AFTER)));
 
-                return new WeatherReport($found, $without, false, $e->getMessage());
+                $others = count($due) === $limit || count($due) > $found + $without + 1;
+
+                return new WeatherReport($found, $without, $others, $e->getMessage());
             } catch (RuntimeException $e) {
                 // the files do not answer: the next run starts here again
                 return new WeatherReport($found, $without, false, $e->getMessage());

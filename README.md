@@ -149,7 +149,8 @@ and activities without positions have none.
 - **The source** is Open-Meteo's Historical Forecast API, free for private use up to 10,000 places a day, with data since
   2017. It is sent the places, rounded to about a kilometer, and the days.
 - **When:** right after a sync that added activities, and every hour; a history goes in batches of 10 a minute. When
-  Open-Meteo does not answer, that activity is tried again an hour later.
+  Open-Meteo does not answer, that activity is tried again an hour later and the next batch goes on with the others.
+  It gets 75 seconds, as days it has not read lately can take it more than 40.
 - `Activity.weather` shows it. The data is under CC BY 4.0: whoever shows it names "Weather data by Open-Meteo.com".
 
 ## The hub's own lines on Strava

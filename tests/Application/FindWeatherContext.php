@@ -147,6 +147,22 @@ final class FindWeatherContext implements Context
         Assert::notNull($report->error);
     }
 
+    #[Then('the others are looked up in the next batch')]
+    public function othersFollow(): void
+    {
+        $report = $this->lastResult->value;
+        Assert::isInstanceOf($report, WeatherReport::class);
+        Assert::true($report->more);
+    }
+
+    #[Then('no other batch follows')]
+    public function nothingFollows(): void
+    {
+        $report = $this->lastResult->value;
+        Assert::isInstanceOf($report, WeatherReport::class);
+        Assert::false($report->more);
+    }
+
     /** @param list<array{time: string, lat?: float, lon?: float, hr?: int}> $points */
     private function keep(string $sport, string $garminId, string $start, array $points): void
     {
