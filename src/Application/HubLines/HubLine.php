@@ -6,12 +6,12 @@ namespace App\Application\HubLines;
 
 use App\Domain\Activity;
 
-/** One line the hub adds below the owner's description on Strava. */
+/** A line (or a few that belong together) the hub adds below the owner's description on Strava. */
 interface HubLine
 {
     /**
-     * The activity's line; null when it has none. It must not change by itself: a changed line of a
-     * recent activity is sent again.
+     * The activity's line, or lines with a line break between them; null when it has none. It must
+     * not change by itself: a changed line of a recent activity is sent again.
      */
     public function of(Activity $activity): ?string;
 

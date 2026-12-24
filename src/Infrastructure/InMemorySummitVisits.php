@@ -62,6 +62,14 @@ final class InMemorySummitVisits implements SummitVisits
         return $visits;
     }
 
+    public function reachedBefore(string $peakId, DateTimeImmutable $at): bool
+    {
+        return array_any(
+            array_merge(...array_values($this->visits)),
+            static fn (SummitVisit $v): bool => $v->peak->id === $peakId && $v->reachedAt < $at,
+        );
+    }
+
     /** @return array<string, list<SummitVisit>> by activity id, of the activities the hub still has */
     public function all(): array
     {

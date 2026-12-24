@@ -35,6 +35,28 @@ use PHPUnit\Framework\TestCase;
 /** The peaks, the visits and what is read of them: the same from PostgreSQL and from memory. */
 final class SummitsTest extends TestCase
 {
+    /** @param Closure(): array{Activities, Peaks, SummitVisits, SummitViews} $make */
+    #[DataProvider('stores')]
+    public function testTellsWhetherAPeakWasReachedBefore(Closure $make): void
+    {
+        [$activities, $peaks, $visits] = $make();
+        $activities->add($first = TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'First'));
+        $activities->add($second = TestActivity::fromGarmin('2', '2026-12-02T08:00:00Z', 'Second'));
+        $hill = TestPeak::of('Kettle Hill', 47.5, 19.0);
+        $rock = TestPeak::of('Lantern Rock', 47.6, 19.0);
+        $peaks->refresh('HU', [$hill, $rock], self::day(1));
+        $area = new Area(47.4, 47.7, 18.9, 19.1);
+        $visits->record($second->id, $area, [
+            self::visit($hill, '2026-12-02T09:00:00Z', 5.0),
+            self::visit($rock, '2026-12-02T10:00:00Z', 5.0),
+        ], self::day(1));
+        $visits->record($first->id, $area, [self::visit($hill, '2026-12-01T09:00:00Z', 5.0)], self::day(1));
+
+        self::assertTrue($visits->reachedBefore($hill->id, new DateTimeImmutable('2026-12-02T09:00:00Z')));
+        self::assertFalse($visits->reachedBefore($hill->id, new DateTimeImmutable('2026-12-01T09:00:00Z')));
+        self::assertFalse($visits->reachedBefore($rock->id, new DateTimeImmutable('2026-12-02T10:00:00Z')));
+    }
+
     /** @return iterable<string, array{Closure(): array{Activities, Peaks, SummitVisits, SummitViews}}> */
     public static function stores(): iterable
     {

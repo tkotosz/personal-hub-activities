@@ -29,4 +29,7 @@ interface SummitVisits
 
     /** @return ?list<SummitVisit> in the order they were reached; null when it was not checked yet */
     public function of(ActivityId $activity): ?array;
+
+    /** Whether any activity reached the peak before then. */
+    public function reachedBefore(string $peakId, DateTimeImmutable $at): bool;
 }
