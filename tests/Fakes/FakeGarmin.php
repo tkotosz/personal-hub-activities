@@ -28,6 +28,22 @@ final class FakeGarmin implements Garmin
     }
 
     /** The owner renamed it in Garmin Connect. */
+    public function correctClimbing(string $garminId, float $meters): void
+    {
+        $listed = $this->activities[$garminId];
+        $this->activities[$garminId] = new GarminActivity(
+            $listed->id,
+            $listed->sport,
+            $listed->startedAt,
+            $listed->durationSeconds,
+            $listed->distanceMeters,
+            $meters,
+            $listed->name,
+            $listed->description,
+            $listed->manual,
+        );
+    }
+
     public function rename(string $garminId, string $name): void
     {
         $listed = $this->activities[$garminId];

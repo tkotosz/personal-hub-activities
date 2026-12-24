@@ -31,6 +31,7 @@ use DateTimeZone;
  * `$downloadLimit` new files; when more are left, the worker runs it again shortly after
  * (SyncReport::catchUp()), so a history comes in within minutes, in batches. Names are read
  * again for the last `RENAME_WINDOW_DAYS` days only: older ones are not renamed in Garmin any more.
+ * The climbing is compared for all of them: a wrong one is often corrected long after.
  *
  * An activity the hub has from elsewhere (a Strava export), at the same start, is linked to its
  * Garmin id instead of coming in twice.
@@ -56,12 +57,18 @@ final readonly class SyncActivities
 
     public function run(DateTimeImmutable $now): SyncReport
     {
-        $added = $renamed = $linked = $leftForLater = 0;
+        $added = $renamed = $climbingCorrected = $linked = $leftForLater = 0;
         $renameFrom = $now->sub(new DateInterval('P' . self::RENAME_WINDOW_DAYS . 'D'));
         try {
             foreach ($this->garmin->activities() as $listed) {
                 $known = $this->activities->byGarminId($listed->id);
                 if ($known !== null) {
+                    $corrected = $known->climbedOnGarmin($listed->elevationGainMeters);
+                    if ($corrected !== $known) {
+                        $this->transaction->run(fn () => $this->activities->update($corrected));
+                        $known = $corrected;
+                        $climbingCorrected++;
+                    }
                     if ($listed->startedAt >= $renameFrom && $this->takeNames($known, $listed)) {
                         $renamed++;
                     }
@@ -84,11 +91,11 @@ final readonly class SyncActivities
         } catch (GarminUnavailable $e) {
             $this->status->record($now, $added, $renamed, $e->getMessage());
 
-            return new SyncReport($added, $renamed, $linked, $leftForLater, $e->getMessage());
+            return new SyncReport($added, $renamed, $climbingCorrected, $linked, $leftForLater, $e->getMessage());
         }
         $this->status->record($now, $added, $renamed, null);
 
-        return new SyncReport($added, $renamed, $linked, $leftForLater, null);
+        return new SyncReport($added, $renamed, $climbingCorrected, $linked, $leftForLater, null);
     }
 
     private function link(Activity $near, GarminActivity $listed): void
