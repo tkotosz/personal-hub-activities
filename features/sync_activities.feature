@@ -2,7 +2,7 @@ Feature: Sync activities from Garmin
   Every activity the owner records reaches the hub by itself: Garmin is read every hour, each new
   activity is kept with its original file in the shared activities folder, and a name or
   description changed in Garmin Connect becomes the hub's. Names are read again for the last 14
-  days only. Garmin lists no description when there is none: one that was there before and is
+  days only; climbing corrected there is taken at any age. Garmin lists no description when there is none: one that was there before and is
   gone was cleared by the owner, so the hub's is cleared and the empty description goes to Strava
   and Ride with GPS too; an empty one that was never written leaves theirs alone.
 
@@ -78,6 +78,15 @@ Feature: Sync activities from Garmin
     And the owner renamed activity 101 in Garmin Connect to "Renamed long after"
     When the hub syncs with Garmin
     Then activity 101 is named "Old ride"
+
+  Scenario: Climbing corrected in Garmin Connect becomes the hub's, however old the activity is
+    Given Garmin has activity 101 "Old ride" started "2026-06-05 08:00"
+    And the hub has synced with Garmin
+    And the owner corrected the climbing of activity 101 in Garmin Connect to 696.3 meters
+    When the hub syncs with Garmin
+    Then activity 101 has 696.3 meters of climbing
+    And activity 101 is named "Old ride"
+    And activity 101's name is owed nowhere
 
   Scenario: A new activity's name goes out; history keeps the names it has elsewhere
     Given Garmin has activity 101 "Today's ride" started "2026-12-12 07:00"

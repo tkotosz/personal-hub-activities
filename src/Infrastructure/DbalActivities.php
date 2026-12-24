@@ -55,13 +55,14 @@ final readonly class DbalActivities implements Activities
     {
         $changed = $this->db->executeStatement(
             'UPDATE activities SET garmin_id = ?, name = ?, description = ?, garmin_name = ?, garmin_description = ?,'
-            . ' updated_at = now() WHERE id = ?',
+            . ' elevation_gain_meters = ?, updated_at = now() WHERE id = ?',
             [
                 $activity->garminId?->asString(),
                 $activity->name->asString(),
                 $activity->description->asString(),
                 $activity->garminName,
                 $activity->garminDescription,
+                $activity->elevationGainMeters,
                 $activity->id->asString(),
             ],
         );

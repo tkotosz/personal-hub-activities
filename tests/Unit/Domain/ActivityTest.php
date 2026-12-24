@@ -25,6 +25,14 @@ final class ActivityTest extends TestCase
         self::assertSame($activity, $same);
     }
 
+    public function testTheSameOrAMissingClimbingOnGarminChangesNothing(): void
+    {
+        $activity = TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'Ride')->climbedOnGarmin(150.0);
+        self::assertSame($activity, $activity->climbedOnGarmin(150.4));
+        self::assertSame($activity, $activity->climbedOnGarmin(null));
+        self::assertSame(0.0, $activity->climbedOnGarmin(0.0)->elevationGainMeters);
+    }
+
     public function testGarminWithoutADescriptionLeavesTheHubsDescription(): void
     {
         $activity = TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'Ride', description: 'Set in the hub');

@@ -62,6 +62,7 @@ final readonly class Jobs
         $this->logger->info('Garmin sync finished.', [
             'added' => $report->added,
             'renamed' => $report->renamed,
+            'climbingCorrected' => $report->climbingCorrected,
             'linked' => $report->linked,
             'leftForLater' => $report->leftForLater,
             'error' => $report->error,

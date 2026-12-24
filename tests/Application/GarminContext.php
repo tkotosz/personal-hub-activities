@@ -51,6 +51,12 @@ final class GarminContext implements Context
         $this->garmin->rename($garminId, $name);
     }
 
+    #[Given('the owner corrected the climbing of activity :garminId in Garmin Connect to :meters meters')]
+    public function climbingCorrectedInGarmin(string $garminId, float $meters): void
+    {
+        $this->garmin->correctClimbing($garminId, $meters);
+    }
+
     #[Given('the owner wrote the description :description for activity :garminId in Garmin Connect')]
     public function describedInGarmin(string $description, string $garminId): void
     {

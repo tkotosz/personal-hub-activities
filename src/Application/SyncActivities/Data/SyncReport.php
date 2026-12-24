@@ -11,6 +11,8 @@ final readonly class SyncReport
         public int $added,
         /** Activities whose name or description changed on Garmin. */
         public int $renamed,
+        /** Activities whose climbing was corrected on Garmin. */
+        public int $climbingCorrected,
         /** Activities the hub had from elsewhere (same start), now linked to their Garmin id. */
         public int $linked,
         /** New activities left for the next run (the run's download limit). */

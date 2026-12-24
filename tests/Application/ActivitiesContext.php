@@ -99,6 +99,12 @@ final class ActivitiesContext implements Context
         Assert::same($this->activity($garminId)->name->asString(), $name);
     }
 
+    #[Then('activity :garminId has :meters meters of climbing')]
+    public function climbed(string $garminId, float $meters): void
+    {
+        Assert::same($this->activity($garminId)->elevationGainMeters, $meters);
+    }
+
     #[Then('activity :garminId\'s description is :description')]
     public function descriptionIs(string $garminId, string $description): void
     {

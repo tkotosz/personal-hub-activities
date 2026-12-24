@@ -80,10 +80,11 @@ final class ActivitiesTest extends TestCase
             ActivityName::fromTrusted('Coffee ride'),
             Description::fromTrusted('Flat white'),
         );
-        $activities->update($renamed);
+        $activities->update($renamed->climbedOnGarmin(696.3));
 
         $back = $activities->get($activity->id);
-        self::assertSame('Coffee ride', $back?->name->asString());
+        self::assertSame(696.3, $back?->elevationGainMeters);
+        self::assertSame('Coffee ride', $back->name->asString());
         self::assertSame('Flat white', $back->description->asString());
         self::assertSame('Ride', $back->garminName);
     }

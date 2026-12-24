@@ -57,6 +57,12 @@ admin app's Connections screen,
 activities keeps none of them: it asks connections when it calls (the SDK's `Connections`, kept
 in memory for at most 5 minutes). Without a key or a token the sync and the names owed wait.
 
+## What the sync takes from Garmin
+
+Every hour: new activities with their files, names and descriptions changed in the last 14 days, and climbing that
+changed, at any age. A device that measured no heights gives an activity 0 meters: set its elevation source to the
+digital elevation model in Garmin Connect (the activity's gear menu), and the next sync brings the climbing.
+
 ## The history
 
 The sync downloads at most 50 new activities a run. While Garmin still has more, the worker runs

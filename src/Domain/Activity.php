@@ -20,6 +20,8 @@ final readonly class Activity
 {
     /** Two recordings of one activity start within this many seconds of each other. */
     public const int SAME_START_SECONDS = 120;
+    /** Less than this between two figures of the climbing is no correction. */
+    private const float SAME_CLIMBING_METERS = 0.5;
 
     public function __construct(
         public ActivityId $id,
@@ -92,6 +94,18 @@ final readonly class Activity
     }
 
     /**
+     * Garmin's climbing was read again. It changes there when the owner corrects it (a device that
+     * measured no heights), and becomes the hub's. A missing one says nothing.
+     */
+    public function climbedOnGarmin(?float $elevationGainMeters): self
+    {
+        $same = $elevationGainMeters === null || ($this->elevationGainMeters !== null
+            && abs($elevationGainMeters - $this->elevationGainMeters) < self::SAME_CLIMBING_METERS);
+
+        return $same ? $this : $this->with(elevationGainMeters: $elevationGainMeters);
+    }
+
+    /**
      * Whether the description goes to the title targets with the name: when it has text, or when
      * it is empty because the owner cleared it in Garmin Connect. An empty one otherwise means none
      * was ever written in the hub or in Garmin, and must not wipe a note written on the target.
@@ -156,6 +170,7 @@ final readonly class Activity
         ?Description $description = null,
         ?string $garminName = null,
         ?string $garminDescription = null,
+        ?float $elevationGainMeters = null,
     ): self {
         return new self(
             $this->id,
@@ -165,7 +180,7 @@ final readonly class Activity
             $this->startedAt,
             $this->durationSeconds,
             $this->distanceMeters,
-            $this->elevationGainMeters,
+            $elevationGainMeters ?? $this->elevationGainMeters,
             $name ?? $this->name,
             $description ?? $this->description,
             $garminName ?? $this->garminName,
