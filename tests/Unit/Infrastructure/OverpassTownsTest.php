@@ -48,6 +48,22 @@ final class OverpassTownsTest extends TestCase
         self::assertStringContainsString('[admin_level=8]', $asked);
     }
 
+    public function testAsksForACapitalThatIsACountyToo(): void
+    {
+        $asked = '';
+        $http = new MockHttpClient(static function (string $method, string $url, array $o) use (&$asked): MockResponse {
+            $body = $o['body'] ?? '';
+            $asked = is_string($body) ? urldecode($body) : '';
+
+            return new MockResponse(self::answer(self::element(1, 'Grad Capital', 47.5)));
+        });
+
+        $towns = iterator_to_array(new OverpassTowns($http, 'https://map.test/api')->townsOf('HR'), false);
+
+        self::assertSame('Capital', $towns[0]->name);
+        self::assertStringContainsString('[admin_level~"^[467]$"]', $asked);
+    }
+
     /** @return iterable<string, array{MockResponse}> */
     public static function badAnswers(): iterable
     {
