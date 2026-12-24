@@ -167,8 +167,8 @@ Below the owner's description the hub can add lines of its own (`HubLines`): the
 Strava only, and the hub's description stays the owner's text.
 
 - **The summits** (`SummitLine`): `⛰️ Kettle Hill (1,204 m) • ⛰️ Lantern Rock`, in the order they were reached. Without one,
-  the climbing of the year so far, up to and with the activity: `🚴⬆️ 2026 = 86,917 m` for rides, `🦶⬆️ …` for walks, hikes
-  and runs.
+  the climbing of the year so far, up to and with the activity: `🚴⬆️ 2027 = 12,345 m` for rides, `🦶⬆️ …` for walks, hikes
+  and runs. Virtual rides count in the rides, as in Strava's own totals, but have no line themselves.
 - **The weather** (`WeatherLine`): `🌧️ 7 °C (feels like 4 °C) • 💨 13 km/h NW, gusts 30 km/h`. The sign is the sky; 🌡️
   when it is not known.
 

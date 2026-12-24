@@ -18,12 +18,14 @@ use function Safe\preg_match;
  * The summits in the order they were reached: `⛰️ Kettle Hill (1,204 m) • ⛰️ Lantern Rock`; the
  * height is left out when the map does not say it. An activity without a summit has the climbing
  * of its year so far, up to and with itself, so a later activity never changes it:
- * `🚴⬆️ 2026 = 86,917 m` for rides, `🦶⬆️ …` for walks, hikes and runs, none for other sports.
+ * `🚴⬆️ 2027 = 12,345 m` for rides, `🦶⬆️ …` for walks, hikes and runs, none for other sports.
+ * Virtual rides count in the rides, as in Strava's own totals, but have no line themselves: the app
+ * they were ridden in writes their description.
  */
 final readonly class SummitLine implements HubLine
 {
     private const string SUMMIT = '⛰️ ';
-    /** Garmin's sports by the sign of their climbing; indoors and virtual ones do not count. */
+    /** Garmin's sports by the sign of their climbing. */
     private const array CLIMBING = [
         '🚴' => [
             'cycling', 'road_biking', 'mountain_biking', 'gravel_cycling', 'cyclocross', 'downhill_biking',
@@ -34,6 +36,9 @@ final readonly class SummitLine implements HubLine
             'street_running', 'trail_running', 'track_running', 'ultra_run', 'obstacle_run',
         ],
     ];
+
+    /** Those that count in the climbing of a sign without a line of their own. */
+    private const array COUNTED_TOO = ['🚴' => ['virtual_ride'], '🦶' => []];
 
     public function __construct(private SummitVisits $visits, private Totals $totals)
     {
@@ -74,9 +79,10 @@ final readonly class SummitLine implements HubLine
             $start = $activity->startedAt->setTimezone(new DateTimeZone('UTC'));
             $year = $start->format('Y');
             $soFar = new ActivityFilter($start->modify('first day of January midnight'), $start->modify('+1 second'));
+            $counted = [...$sports, ...self::COUNTED_TOO[$sign]];
             $meters = 0.0;
             foreach ($this->totals->totals($soFar, TotalsGroup::Sport) as $row) {
-                $meters += in_array($row->key, $sports, true) ? $row->elevationGainMeters : 0.0;
+                $meters += in_array($row->key, $counted, true) ? $row->elevationGainMeters : 0.0;
             }
 
             return round($meters) < 1 ? null : sprintf('%s⬆️ %s = %s m', $sign, $year, number_format($meters));
