@@ -32,4 +32,12 @@ interface SummitVisits
 
     /** Whether any activity reached the peak before then. */
     public function reachedBefore(string $peakId, DateTimeImmutable $at): bool;
+
+    /**
+     * How many different peaks activities of these sports reached that started between the two times,
+     * both included.
+     *
+     * @param non-empty-list<string> $sports
+     */
+    public function countReached(array $sports, DateTimeImmutable $from, DateTimeImmutable $to): int;
 }

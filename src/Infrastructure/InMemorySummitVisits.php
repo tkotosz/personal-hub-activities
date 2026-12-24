@@ -70,6 +70,20 @@ final class InMemorySummitVisits implements SummitVisits
         );
     }
 
+    public function countReached(array $sports, DateTimeImmutable $from, DateTimeImmutable $to): int
+    {
+        $peaks = [];
+        foreach ($this->activities->all() as $activity) {
+            $counts = in_array($activity->sport->asString(), $sports, true)
+                && $activity->startedAt >= $from && $activity->startedAt <= $to;
+            foreach ($counts ? $this->visits[$activity->id->asString()] ?? [] : [] as $visit) {
+                $peaks[$visit->peak->id] = true;
+            }
+        }
+
+        return count($peaks);
+    }
+
     /** @return array<string, list<SummitVisit>> by activity id, of the activities the hub still has */
     public function all(): array
     {

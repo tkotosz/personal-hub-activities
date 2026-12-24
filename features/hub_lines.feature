@@ -11,8 +11,8 @@ Feature: The hub's own lines on Strava
   - A Strava export has the hub's lines in its descriptions: an import leaves them out. The lines of
     other apps stay.
   - A summit no earlier activity reached is marked as new.
-  - Below the summits are the distance and the climbing of the activity's year so far, with itself: rides
-    together, walks, hikes and runs together, and swims. Virtual rides count, as in Strava's own totals,
+  - Below the summits are the distance, the climbing and the number of different summits of the activity's
+    year so far, with itself: rides together, walks, hikes and runs together, and swims. Virtual rides count, as in Strava's own totals,
     but have no line themselves.
 
   Background:
@@ -176,7 +176,7 @@ Feature: The hub's own lines on Strava
     Then Strava has activity 101 described as:
       """
       ⛰️ Lantern Rock 🆕 • ⛰️ Kettle Hill (1,204 m) 🆕
-      🚴 2027: ➡️ 20 km • ⬆️ 150 m
+      🚴 2027: ➡️ 20 km • ⬆️ 150 m • ⛰️ 2
       🌡️ 7 °C (feels like 4 °C) • 💨 13 km/h NW, gusts 30 km/h
       """
 
@@ -193,7 +193,7 @@ Feature: The hub's own lines on Strava
     Then Strava has activity 101 described as:
       """
       ⛰️ Kettle Hill (1,204 m) • ⛰️ Lantern Rock 🆕
-      🚴 2027: ➡️ 20 km • ⬆️ 150 m
+      🚴 2027: ➡️ 20 km • ⬆️ 150 m • ⛰️ 2
       """
 
   Scenario: Without a summit, only the totals of the year so far
@@ -210,6 +210,30 @@ Feature: The hub's own lines on Strava
     Given the hub has the "cycling" activity 102 "Evening Cycling" started "2027-01-02 11:00"
     When it is 15 minutes later and the names owed are sent
     Then Strava was sent activity 101 once
+
+  Scenario: A summit counts once a year, for rides and for walks each
+    Given the hub has the "cycling" activity 90 "Lakeside Cycling" started "2026-12-31 08:00"
+    And activity 90 reached the summits:
+      | name        | height |
+      | Cedar Point | 612    |
+    And the hub has the "hiking" activity 91 "Riverton Hiking" started "2027-01-01 07:00"
+    And activity 91 reached the summits:
+      | name       | height |
+      | Birch Knob | 804    |
+    And the hub has the "road_biking" activity 92 "Riverton Cycling" started "2027-01-01 10:00"
+    And activity 92 reached the summits:
+      | name         | height |
+      | Kettle Hill  | 1204   |
+      | Lantern Rock |        |
+    And activity 101 reached the summits:
+      | name        | height |
+      | Kettle Hill | 1204   |
+    When the names owed are sent
+    Then Strava has activity 101 described as:
+      """
+      ⛰️ Kettle Hill (1,204 m)
+      🚴 2027: ➡️ 40 km • ⬆️ 300 m • ⛰️ 2
+      """
 
   Scenario: Walks, hikes and runs together
     Given the hub has the "running" activity 90 "Riverton Running" started "2027-01-01 07:00"
@@ -243,6 +267,7 @@ Feature: The hub's own lines on Strava
       ⛰️ Kettle Hill (437 m) | 🌐 summits.example.com
 
       🚴 2027: ➡️ 1,234 km • ⬆️ 12,345 m
+      🚴 2027: ➡️ 1,234 km • ⬆️ 12,345 m • ⛰️ 12
       🏊 2027: ➡️ 3.5 km
       ⛰️ Lantern Rock 🆕 • ⛰️ Kettle Hill (1,204 m)
       """

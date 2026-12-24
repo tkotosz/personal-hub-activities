@@ -17,10 +17,10 @@ use function Safe\preg_match;
 /**
  * The summits in the order they were reached: `⛰️ Kettle Hill (1,204 m) 🆕 • ⛰️ Lantern Rock`; the
  * height is left out when the map does not say it, and 🆕 is one no earlier activity reached.
- * Below them, or alone without a summit, the distance and the climbing of the activity's year so far,
- * up to and with itself, so a later activity never changes them:
- * `🚴 2027: ➡️ 1,234 km • ⬆️ 12,345 m` for rides, `🦶 …` for walks, hikes and runs, `🏊 …` for swims,
- * none for other sports. What is nothing is left out.
+ * Below them, or alone without a summit, the distance, the climbing and the number of different summits
+ * of the activity's year so far, up to and with itself, so a later activity never changes them:
+ * `🚴 2027: ➡️ 1,234 km • ⬆️ 12,345 m • ⛰️ 12` for rides, `🦶 …` for walks, hikes and runs, `🏊 …` for
+ * swims, none for other sports. What is nothing is left out.
  * Virtual rides count in the rides, as in Strava's own totals, but have no line themselves: the app
  * they were ridden in writes their description.
  */
@@ -71,7 +71,7 @@ final readonly class SummitLine implements HubLine
     {
         // The app that wrote such lines before signs them with its address, after this sign.
         return (str_starts_with($line, self::SUMMIT) && !str_contains($line, '🌐'))
-            || preg_match('/^(🚴|🦶|🏊) \d{4}: (➡️|⬆️) [\d,.]+ k?m( • ⬆️ [\d,]+ m)?$/u', $line) === 1;
+            || preg_match('/^(🚴|🦶|🏊) \d{4}: (➡️|⬆️) [\d,.]+ k?m( • ⬆️ [\d,]+ m)?( • ⛰️ [\d,]+)?$/u', $line) === 1;
     }
 
     private function summit(SummitVisit $visit): string
@@ -90,7 +90,8 @@ final readonly class SummitLine implements HubLine
                 continue;
             }
             $start = $activity->startedAt->setTimezone(new DateTimeZone('UTC'));
-            $soFar = new ActivityFilter($start->modify('first day of January midnight'), $start->modify('+1 second'));
+            $newYear = $start->modify('first day of January midnight');
+            $soFar = new ActivityFilter($newYear, $start->modify('+1 second'));
             $counted = [...$sports, ...self::COUNTED_TOO[$sign]];
             $kilometers = $climbing = 0.0;
             foreach ($this->totals->totals($soFar, TotalsGroup::Sport) as $row) {
@@ -106,6 +107,11 @@ final readonly class SummitLine implements HubLine
             }
             if (round($climbing) >= 1) {
                 $totals[] = self::CLIMBING . number_format($climbing) . ' m';
+            }
+
+            $summits = $this->visits->countReached($counted, $newYear, $start);
+            if ($summits > 0) {
+                $totals[] = self::SUMMIT . number_format($summits);
             }
 
             return $totals === [] ? null : sprintf('%s %s: %s', $sign, $start->format('Y'), implode(' • ', $totals));
