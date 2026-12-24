@@ -12,6 +12,8 @@ final readonly class PeaksReport
         public array $refreshed,
         /** Why the run stopped early; null when every country due was refreshed. */
         public ?string $error,
+        /** Whether it stopped because the map was busy: worth asking again soon. */
+        public bool $busy = false,
     ) {
     }
 }

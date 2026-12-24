@@ -18,8 +18,9 @@ use DateTimeImmutable;
  * are asked for, so where the owner was is never sent anywhere.
  *
  * The map's server is a public one that is often busy: the first country it does not give ends the
- * run, and the next run (an hour later) asks again. The peaks kept so far stay. A list less than half
- * as long as the last one is taken for a broken answer and not kept.
+ * run, and the next run asks again: soon when the server was busy, else an hour later. The peaks
+ * kept so far stay. A list less than half as long as the last one is taken for a broken answer and
+ * not kept.
  */
 final readonly class RefreshPeaks
 {
@@ -45,7 +46,7 @@ final readonly class RefreshPeaks
             try {
                 $peaks = $this->source->peaksOf($country);
             } catch (PeaksUnavailable $e) {
-                return new PeaksReport($refreshed, $e->getMessage());
+                return new PeaksReport($refreshed, $e->getMessage(), $e->busy);
             }
             if (count($peaks) * 2 < $this->peaks->countOf($country)) {
                 return new PeaksReport($refreshed, sprintf(

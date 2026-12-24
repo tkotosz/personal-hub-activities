@@ -88,6 +88,15 @@ final class PeaksContext implements Context
         Assert::same([$this->peaks->countOf($country), $this->peaks->countOf($other)], [$first, $second]);
     }
 
+    #[Then('the refresh is worth another try soon')]
+    public function worthAnotherTry(): void
+    {
+        $report = $this->lastResult->value;
+        Assert::isInstanceOf($report, PeaksReport::class);
+        Assert::notNull($report->error);
+        Assert::true($report->busy);
+    }
+
     #[Then('the refresh stopped early')]
     public function stoppedEarly(): void
     {

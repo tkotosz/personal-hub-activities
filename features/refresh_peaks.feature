@@ -28,7 +28,7 @@ Feature: Keeping the peaks of the map
     Given the map is busy
     When the peaks are refreshed
     Then the map was asked for "HU"
-    And the refresh stopped early
+    And the refresh is worth another try soon
     When the map answers again
     And the peaks are refreshed
     Then the hub knows 2 peaks of "HU" and 1 of "AT"

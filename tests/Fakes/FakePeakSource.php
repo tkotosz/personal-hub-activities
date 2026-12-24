@@ -34,7 +34,7 @@ final class FakePeakSource implements PeakSource
     {
         $this->asked[] = $country;
         if ($this->busy) {
-            throw new PeaksUnavailable('The map is busy.');
+            throw new PeaksUnavailable('The map is busy.', busy: true);
         }
 
         return array_values($this->peaks[$country] ?? []);

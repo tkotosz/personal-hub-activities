@@ -24,13 +24,15 @@ use function Safe\preg_match;
  *
  * - **What counts:** nodes with `natural=peak` or `volcano`; passes are `natural=saddle` or
  *   `mountain_pass=yes`. Only with a name.
- * - **A busy server** answers 429, 502 or 504, or gives 200 with a `remark` and a list cut short: both
- *   are PeaksUnavailable, and the caller asks again much later.
+ * - **A busy server** answers 429, 502, 503 or 504 and asks for another try after a short wait that doubles
+ *   each time (PeaksUnavailable with `busy`). It may also give 200 with a `remark` and a list cut short:
+ *   PeaksUnavailable too, and the caller asks again much later.
  * - Nothing but the country's code is sent.
  */
 final readonly class OverpassPeaks implements PeakSource
 {
     private const int SERVER_SECONDS = 90;
+    private const array BUSY = [429, 502, 503, 504];
     private const string USER_AGENT = 'personal-hub-activities/1.0';
 
     public function __construct(private HttpClientInterface $http, private string $url)
@@ -75,11 +77,14 @@ final readonly class OverpassPeaks implements PeakSource
             ]);
             $status = $response->getStatusCode();
             if ($status !== 200) {
-                throw new PeaksUnavailable(sprintf('OpenStreetMap answered %d for %s.', $status, $country));
+                throw new PeaksUnavailable(
+                    sprintf('OpenStreetMap answered %d for %s.', $status, $country),
+                    busy: in_array($status, self::BUSY, true),
+                );
             }
             $answer = json_decode($response->getContent(), true);
         } catch (ExceptionInterface | JsonException $e) {
-            throw new PeaksUnavailable(sprintf('OpenStreetMap did not answer for %s.', $country), 0, $e);
+            throw new PeaksUnavailable(sprintf('OpenStreetMap did not answer for %s.', $country), $e);
         }
         if (!is_array($answer) || !is_array($answer['elements'] ?? null) || isset($answer['remark'])) {
             throw new PeaksUnavailable(sprintf('OpenStreetMap did not give the whole list for %s.', $country));

@@ -87,6 +87,27 @@ final class OverpassPeaksTest extends TestCase
         new OverpassPeaks(new MockHttpClient($answer), 'https://map.test/api')->peaksOf('HU');
     }
 
+    /** @return iterable<string, array{int, bool}> */
+    public static function statuses(): iterable
+    {
+        yield 'too many requests' => [429, true];
+        yield 'at capacity' => [502, true];
+        yield 'timed out' => [504, true];
+        yield 'a bad question' => [400, false];
+    }
+
+    #[DataProvider('statuses')]
+    public function testTellsABusyServerFromOneThatRefuses(int $status, bool $busy): void
+    {
+        $http = new MockHttpClient(new MockResponse('', ['http_code' => $status]));
+        try {
+            new OverpassPeaks($http, 'https://map.test/api')->peaksOf('HU');
+            self::fail('It gave peaks.');
+        } catch (PeaksUnavailable $e) {
+            self::assertSame($busy, $e->busy);
+        }
+    }
+
     public function testRefusesWhatIsNotACountryCode(): void
     {
         $this->expectException(PeaksUnavailable::class);
