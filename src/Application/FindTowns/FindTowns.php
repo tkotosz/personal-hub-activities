@@ -19,9 +19,9 @@ use DateTimeImmutable;
 use RuntimeException;
 
 /**
- * Finds the towns each activity went through (TownsEntered), from its recorded track and the towns
+ * Finds the towns each activity went into and reached (TownsEntered), from its recorded track and the towns
  * the hub knows. Every activity with a file is checked once, newest first, and again when a town in
- * its area is added or its border changes.
+ * its area is added, or its border or center changes.
  *
  * Nothing is checked until every country was read once: an activity checked too early would seem to
  * have been in no town, and a later one the first in each.

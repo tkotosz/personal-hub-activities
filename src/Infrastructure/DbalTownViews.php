@@ -14,10 +14,14 @@ use function Safe\preg_match;
 
 final readonly class DbalTownViews implements TownViews
 {
-    /** The towns the owner was in, each with its visits counted. */
-    private const string TOWNS = 'SELECT t.id, t.name, t.country, t.shape, v.visit_count, v.first_visit_at,'
-        . ' v.last_visit_at FROM towns t JOIN (SELECT town_id, count(*) AS visit_count,'
-        . ' min(entered_at) AS first_visit_at, max(entered_at) AS last_visit_at'
+    /** The towns the owner was in, each with its visits counted: those that reached it, else all. */
+    private const string TOWNS = 'SELECT t.id, t.name, t.country, t.shape, v.reached > 0 AS is_collected,'
+        . ' CASE WHEN v.reached > 0 THEN v.reached ELSE v.entered END AS visit_count,'
+        . ' coalesce(v.first_reached_at, v.first_entered_at) AS first_visit_at,'
+        . ' coalesce(v.last_reached_at, v.last_entered_at) AS last_visit_at'
+        . ' FROM towns t JOIN (SELECT town_id, count(*) AS entered, count(reached_at) AS reached,'
+        . ' min(entered_at) AS first_entered_at, max(entered_at) AS last_entered_at,'
+        . ' min(reached_at) AS first_reached_at, max(reached_at) AS last_reached_at'
         . ' FROM town_visits GROUP BY town_id) v ON v.town_id = t.id';
 
     public function __construct(private Connection $db)
@@ -26,10 +30,12 @@ final readonly class DbalTownViews implements TownViews
 
     public function all(): array
     {
-        return array_map(
-            self::town(...),
-            $this->db->fetchAllAssociative(self::TOWNS . ' ORDER BY v.first_visit_at DESC, t.id'),
-        );
+        return $this->towns('v.reached > 0');
+    }
+
+    public function passed(): array
+    {
+        return $this->towns('v.reached = 0');
     }
 
     public function one(string $townId): ?TownView
@@ -45,12 +51,12 @@ final readonly class DbalTownViews implements TownViews
             return [];
         }
 
-        return $this->visits('w.activity_id = ?::uuid ORDER BY w.entered_at, s.id', $activityId);
+        return $this->visits('w.activity_id = ?::uuid AND w.reached_at IS NOT NULL ORDER BY at, s.id', $activityId);
     }
 
     public function toTown(string $townId): array
     {
-        return $this->visits('s.id = ? ORDER BY w.entered_at DESC', $townId);
+        return $this->visits('s.id = ? AND (w.reached_at IS NOT NULL OR NOT s.is_collected) ORDER BY at DESC', $townId);
     }
 
     public function countries(): array
@@ -62,11 +68,20 @@ final readonly class DbalTownViews implements TownViews
         ), $this->db->fetchAllAssociative('SELECT * FROM town_countries ORDER BY country'));
     }
 
+    /** @return list<TownView> */
+    private function towns(string $where): array
+    {
+        return array_map(
+            self::town(...),
+            $this->db->fetchAllAssociative(self::TOWNS . ' WHERE ' . $where . ' ORDER BY first_visit_at DESC, t.id'),
+        );
+    }
+
     /** @return list<TownVisitView> */
     private function visits(string $where, string $param): array
     {
         $rows = $this->db->fetchAllAssociative(
-            'SELECT s.*, w.activity_id, w.entered_at'
+            'SELECT s.*, w.activity_id, coalesce(w.reached_at, w.entered_at) AS at'
             . ' FROM town_visits w JOIN (' . self::TOWNS . ') s ON s.id = w.town_id WHERE ' . $where,
             [$param],
         );
@@ -74,7 +89,7 @@ final readonly class DbalTownViews implements TownViews
         return array_map(static fn (array $row): TownVisitView => new TownVisitView(
             self::town($row),
             Row::string($row, 'activity_id'),
-            Row::time($row, 'entered_at'),
+            Row::time($row, 'at'),
         ), $rows);
     }
 
@@ -85,6 +100,7 @@ final readonly class DbalTownViews implements TownViews
             Row::string($row, 'id'),
             Row::string($row, 'name'),
             Row::string($row, 'country'),
+            $row['is_collected'] === true,
             Rings::read(Row::string($row, 'shape')),
             Row::int($row, 'visit_count'),
             Row::time($row, 'first_visit_at'),

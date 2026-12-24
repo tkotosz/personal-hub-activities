@@ -65,6 +65,36 @@ final class OverpassTownsTest extends TestCase
         self::assertStringContainsString('[admin_level~"^[467]$"]', $asked);
     }
 
+    public function testTheCenterIsTheOneTheMapNamesElseThePlaceInside(): void
+    {
+        $named = self::element(1, 'Riverton', 47.5, 47.52);
+        $byName = self::element(2, 'Lakeside / Seeheim', 47.6);
+        $largest = self::element(3, 'Three Hills', 47.7);
+        $http = new MockHttpClient(new MockResponse(self::answer(
+            $named,
+            $byName,
+            $largest,
+            self::element(4, 'Emptyford', 47.8),
+            self::place('Riverton', 'town', 47.59),
+            self::place('Bigger', 'town', 47.61),
+            self::place('Seeheim', 'hamlet', 47.62),
+            self::place('Upper Hill', 'hamlet', 47.71),
+            self::place('Lower Hill', 'village', 47.72),
+            self::place('Middle Hill', 'suburb', 47.73),
+            self::place('Three Hills', 'city', 48.5),
+        )));
+
+        $centers = [];
+        foreach (self::source($http)->townsOf('HU') as $town) {
+            $centers[$town->name] = $town->center?->latitude;
+        }
+
+        self::assertSame(
+            ['Riverton' => 47.52, 'Lakeside / Seeheim' => 47.62, 'Three Hills' => 47.72, 'Emptyford' => null],
+            $centers,
+        );
+    }
+
     /** @return iterable<string, array{MockResponse}> */
     public static function badAnswers(): iterable
     {
@@ -118,13 +148,28 @@ final class OverpassTownsTest extends TestCase
         return new OverpassTowns(new OverpassBorders($http, 'https://map.test/api'));
     }
 
-    /** @return array<string, mixed> a tenth of a degree high and wide, its border in two lines */
-    private static function element(int $id, string $name, float $south): array
+    /** @return array<string, mixed> */
+    private static function place(string $name, string $kind, float $latitude): array
+    {
+        return [
+            'type' => 'node',
+            'id' => crc32($name),
+            'lat' => $latitude,
+            'lon' => 19.05,
+            'tags' => ['name' => $name, 'place' => $kind],
+        ];
+    }
+
+    /**
+     * @param float $center its latitude; outside the border unless given
+     * @return array<string, mixed> a tenth of a degree high and wide, its border in two lines
+     */
+    private static function element(int $id, string $name, float $south, float $center = 1.0): array
     {
         $place = static fn (float $latitude, float $longitude): array => ['lat' => $latitude, 'lon' => $longitude];
 
         return ['type' => 'relation', 'id' => $id, 'tags' => ['name' => $name], 'members' => [
-            ['type' => 'node', 'ref' => 9, 'role' => 'admin_centre', 'lat' => 1.0, 'lon' => 1.0],
+            ['type' => 'node', 'ref' => 9, 'role' => 'admin_centre', 'lat' => $center, 'lon' => 19.05],
             ['type' => 'way', 'ref' => 1, 'role' => 'outer', 'geometry' => [
                 $place($south, 19.0),
                 $place($south + 0.1, 19.0),

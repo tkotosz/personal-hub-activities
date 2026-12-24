@@ -148,21 +148,24 @@ The data is under the ODbL: whoever shows it names "© OpenStreetMap contributor
 
 ## Towns
 
-The hub collects the towns and villages an activity went through: those whose official border its track went inside,
-fields and forests included (`TownsEntered`). A town is a place with a local government of its own. Pauses in the
+The hub collects the towns and villages an activity reached: its track came within a kilometer of their center, inside
+the official border (`TownsEntered`). Where it only crossed the border, through fields or an outlying village, the town
+is kept as passed (`passedTowns`), not collected. A town is a place with a local government of its own. Pauses in the
 recording, virtual rides and skiing are left out as with the summits.
 
 - **The towns** come from the same Overpass API server as the peaks, for the same countries, each read whole and again
   after 30 days. How a town is marked on the map differs by country: mostly `admin_level=8`, the others are in
   `OverpassTowns`. Look there first when a new country gives too few or too many.
+- **Their centers** are the point the map names in the border's relation (`admin_centre`, else `label`). Where it names
+  none, the settlement inside the border with the town's name, else the largest one; without any, the border is enough.
 - **The borders** of a large country are hundreds of megabytes, so the answer is read as it comes, one town at a time.
   They are kept simplified to 10 meters, and to 100 meters to draw them. Each line is simplified before the borders are
   joined, so neighbors keep the same border between them.
 - **The activities** are checked in batches of 25 like the summits, but not before the towns of every country are known.
-  One is checked again when a town in its area was added or its border changed. A visit to a town the map no longer has
+  One is checked again when a town in its area was added, or its border or center changed. A visit to a town the map no longer has
   stays.
-- `towns`, `town`, `Activity.towns` and `townsStatus` show them, under the same license as the peaks.
-- **The counties** (`counties`) are drawn around the towns, only those with a town the owner was in. They are read
+- `towns`, `passedTowns`, `town`, `Activity.towns` and `townsStatus` show them, under the same license as the peaks.
+- **The counties** (`counties`) are drawn around the towns, only those with a collected town. They are read
   after the towns, for the same countries: the parts with a code in ISO 3166-2, at the level `OverpassCounties` names.
 
 ## Where activities started and ended
@@ -192,7 +195,7 @@ the year and the weather. They go to Strava only, and the hub's description stay
 
 - **The summits** (`SummitLine`): `⛰️ Kettle Hill (1,204 m) 🆕 • ⛰️ Lantern Rock`, in the order they were reached; 🆕 is
   one no earlier activity reached.
-- **The new towns** (`TownLine`): `🏘️ 🆕 Riverton • Lakeside`, those no earlier activity was in, at most 8 and then
+- **The new towns** (`TownLine`): `🏘️ 🆕 Riverton • Lakeside`, those no earlier activity reached, at most 8 and then
   `+19 more`. No line without one. It waits until every earlier activity was checked for towns, as only then is it known
   which are new; the number of towns below waits too.
 - **The year so far** (`YearLine`), up to and with the activity: the distance, the climbing and the number of different

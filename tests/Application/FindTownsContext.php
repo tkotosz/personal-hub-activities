@@ -7,6 +7,7 @@ namespace App\Tests\Application;
 use App\Application\FindTowns\Data\TownVisitsReport;
 use App\Application\FindTowns\FindTowns;
 use App\Application\ListTowns\ListTowns;
+use App\Application\ListTowns\ReadModel\TownView;
 use App\Application\ListTowns\ReadModel\TownVisitView;
 use App\Infrastructure\InMemoryActivities;
 use App\Tests\Fakes\FrozenClock;
@@ -68,6 +69,20 @@ final class FindTownsContext implements Context
             $counts[$town->name] = $town->visitCount;
         }
         Assert::same($counts[$name] ?? 0, $count);
+    }
+
+    #[Then(':names are still to visit')]
+    public function stillToVisit(string $names): void
+    {
+        $passed = array_map(static fn (TownView $t): string => $t->name, $this->towns->passed());
+        sort($passed);
+        Assert::same(implode(', ', $passed), $names);
+    }
+
+    #[Then('no town is still to visit')]
+    public function noneToVisit(): void
+    {
+        Assert::same($this->towns->passed(), []);
     }
 
     /** @return list<string> */

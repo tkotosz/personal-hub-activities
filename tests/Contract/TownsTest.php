@@ -12,6 +12,7 @@ use App\Domain\Activities;
 use App\Domain\Activity;
 use App\Domain\ActivityId;
 use App\Domain\Area;
+use App\Domain\Position;
 use App\Domain\Town;
 use App\Domain\Towns;
 use App\Domain\TownVisit;
@@ -112,6 +113,11 @@ final class TownsTest extends TestCase
         self::assertSame([$new->id->asString()], $due());
         $visits->record($new->id, $area, [], self::day(5));
         self::assertSame([], $due());
+        // its center moved
+        $moved = TestTown::of('A', 47.5, 47.61, 19.0, 19.1)->withCenter(Position::fromTrusted(47.52, 19.02));
+        $towns->refresh('HU', [$moved, $far], self::day(5)->modify('+1 hour'));
+        self::assertSame([$new->id->asString()], $due());
+        $visits->record($new->id, $area, [], self::day(5)->modify('+2 hours'));
         // gone, and back
         $towns->refresh('HU', [$far], self::day(6));
         self::assertSame([], $due());
@@ -162,7 +168,7 @@ final class TownsTest extends TestCase
                 $entered,
             ), self::day(1));
         }
-        $count = static fn (string $from, string $to, string ...$sports): int => $visits->countEntered(
+        $count = static fn (string $from, string $to, string ...$sports): int => $visits->countReached(
             ['walking', ...array_values($sports)],
             new DateTimeImmutable($from),
             new DateTimeImmutable($to),
@@ -172,8 +178,13 @@ final class TownsTest extends TestCase
         self::assertSame(3, $count('2026-12-01T00:00:00Z', '2026-12-31T00:00:00Z', 'cycling'));
         self::assertSame(1, $count('2026-12-01T00:00:00Z', '2026-12-31T00:00:00Z', 'hiking'));
         self::assertSame(0, $count('2026-12-01T00:00:00Z', '2026-12-31T00:00:00Z'));
-        self::assertTrue($visits->enteredBefore($a->id, new DateTimeImmutable('2026-12-04T08:00:00Z')));
-        self::assertFalse($visits->enteredBefore($a->id, new DateTimeImmutable('2026-12-02T08:00:00Z')));
+        self::assertTrue($visits->reachedBefore($a->id, new DateTimeImmutable('2026-12-04T08:00:00Z')));
+        self::assertFalse($visits->reachedBefore($a->id, new DateTimeImmutable('2026-12-02T08:00:00Z')));
+
+        // only inside the border
+        $activities->add($activity = TestActivity::fromGarmin('5', '2026-12-05T08:00:00Z', 'By', sport: 'running'));
+        $visits->record($activity->id, null, [self::passing($b, '2026-12-05T08:00:00Z')], self::day(1));
+        self::assertSame(0, $count('2026-12-01T00:00:00Z', '2026-12-31T00:00:00Z', 'running'));
     }
 
     /** @param Closure(): array{Activities, Towns, TownVisits, TownViews} $make */
@@ -235,6 +246,41 @@ final class TownsTest extends TestCase
         self::assertSame(['B'], array_map(static fn (TownView $t): string => $t->name, $views->all()));
     }
 
+    /** @param Closure(): array{Activities, Towns, TownVisits, TownViews} $make */
+    #[DataProvider('stores')]
+    public function testTellsTheTownsReachedFromThoseOnlyPassed(Closure $make): void
+    {
+        [$activities, $towns, $visits, $views] = $make();
+        $first = TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'First');
+        $second = TestActivity::fromGarmin('2', '2026-12-02T08:00:00Z', 'Second');
+        $a = TestTown::of('A', 47.5, 47.6, 19.0, 19.1);
+        $b = TestTown::of('B', 47.6, 47.7, 19.0, 19.1);
+        $activities->add($first);
+        $activities->add($second);
+        $towns->refresh('HU', [$a, $b], self::day(1));
+        $passing = [self::passing($a, '2026-12-01T09:00:00Z'), self::passing($b, '2026-12-01T10:00:00Z')];
+        $visits->record($first->id, null, $passing, self::day(3));
+        $reaching = self::passing($a, '2026-12-02T09:00:00Z')->reached(new DateTimeImmutable('2026-12-02T10:00:00Z'));
+        $visits->record($second->id, null, [$reaching], self::day(3));
+
+        $shown = static fn (TownView $t): array
+            => [$t->name, $t->isCollected, $t->visitCount, $t->firstVisitAt->format('d H')];
+        self::assertSame([['A', true, 1, '02 10']], array_map($shown, $views->all()));
+        self::assertSame([['B', false, 1, '01 10']], array_map($shown, $views->passed()));
+        self::assertEquals($views->passed()[0], $views->one($b->id));
+        self::assertSame([], self::entered($views, $first));
+        self::assertSame(['A'], self::entered($views, $second));
+        $by = static fn (string $town): array => array_map(
+            static fn (TownVisitView $v): array => [$v->activityId, $v->at->format('d H')],
+            $views->toTown($town),
+        );
+        self::assertSame([[$second->id->asString(), '02 10']], $by($a->id));
+        self::assertSame([[$first->id->asString(), '01 10']], $by($b->id));
+        self::assertEquals([$reaching], $visits->of($second->id));
+        self::assertFalse($visits->reachedBefore($a->id, new DateTimeImmutable('2026-12-02T10:00:00Z')));
+        self::assertTrue($visits->reachedBefore($a->id, new DateTimeImmutable('2026-12-02T10:00:01Z')));
+    }
+
     /** @return list<string> */
     private static function entered(TownViews $views, Activity $activity): array
     {
@@ -246,7 +292,12 @@ final class TownsTest extends TestCase
 
     private static function visit(Town $town, string $at): TownVisit
     {
-        return new TownVisit($town->id, $town->name, new DateTimeImmutable($at));
+        return new TownVisit($town->id, $town->name, new DateTimeImmutable($at), new DateTimeImmutable($at));
+    }
+
+    private static function passing(Town $town, string $at): TownVisit
+    {
+        return new TownVisit($town->id, $town->name, new DateTimeImmutable($at), null);
     }
 
     private static function day(int $day): DateTimeImmutable

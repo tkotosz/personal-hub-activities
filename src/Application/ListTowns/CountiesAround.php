@@ -11,7 +11,7 @@ use App\Domain\Counties;
 use App\Domain\County;
 use App\Domain\Position;
 
-/** The counties with at least one town the owner was in: all the others would crowd the map. */
+/** The counties with at least one collected town: all the others would crowd the map. */
 final readonly class CountiesAround
 {
     public function __construct(private TownViews $towns, private Counties $counties)

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Infrastructure;
 
+use App\Domain\Position;
 use App\Domain\TownsUnavailable;
 use Generator;
 use JsonMachine\Exception\JsonMachineException;
@@ -36,6 +37,13 @@ final readonly class OverpassBorders
     private const string ID = '/elements/-/id';
     private const string MEMBER = '/elements/-/members';
     private const string NAME = '/elements/-/tags/name';
+    /** Only a place has these: it is one point. */
+    private const string LATITUDE = '/elements/-/lat';
+    private const string LONGITUDE = '/elements/-/lon';
+    private const string KIND = '/elements/-/tags/place';
+
+    /** The roles of the point in the middle of a border, the better one first. */
+    private const array CENTERS = ['admin_centre', 'label'];
 
     private const int SERVER_SECONDS = 180;
     private const int SERVER_BYTES = 1_073_741_824;
@@ -50,45 +58,81 @@ final readonly class OverpassBorders
 
     /**
      * @param string $marked which of the country's boundary relations, in Overpass's language
-     * @return Generator<int, array{id: string, name: string, border: BorderLines}> exact to OUTLINE_METERS
+     * @return Generator<int, MapBorder> exact to OUTLINE_METERS
      * @throws TownsUnavailable also in the middle, when the map does not answer with the whole list
      */
     public function of(string $country, string $marked): Generator
+    {
+        foreach ($this->read($country, self::borders($marked)) as $found) {
+            if ($found instanceof MapBorder) {
+                yield $found;
+            }
+        }
+    }
+
+    /**
+     * The same, and after the last border every settlement of the country.
+     *
+     * @return Generator<int, MapBorder|MapPlace>
+     * @throws TownsUnavailable
+     */
+    public function withPlaces(string $country, string $marked): Generator
+    {
+        $places = sprintf('node(area.country)[name][place~"^(%s)$"];out;', implode('|', MapPlace::KINDS));
+
+        return $this->read($country, self::borders($marked) . $places);
+    }
+
+    private static function borders(string $marked): string
+    {
+        return sprintf('rel(area.country)[boundary=administrative][name]%s;out geom;', $marked);
+    }
+
+    /**
+     * @param string $wanted what of the country, in Overpass's language
+     * @return Generator<int, MapBorder|MapPlace>
+     */
+    private function read(string $country, string $wanted): Generator
     {
         if (preg_match('/^[A-Z]{2}$/', $country) !== 1) {
             throw new TownsUnavailable(sprintf('"%s" is not a country code.', $country));
         }
         $end = '';
-        $id = $name = null;
-        $lines = [];
+        $parts = $lines = $centers = [];
         try {
-            $chunks = $this->chunks($country, $marked, $end);
+            $chunks = $this->chunks($country, $wanted, $end);
             $items = Items::fromIterable($chunks, [
-                'pointer' => [self::ID, self::MEMBER, self::NAME],
+                'pointer' => [
+                    self::ID, self::MEMBER, self::NAME, self::LATITUDE, self::LONGITUDE, self::KIND,
+                ],
                 'decoder' => new ExtJsonDecoder(true),
             ]);
             try {
                 foreach ($items as $value) {
                     $part = $items->getMatchedJsonPointer();
                     if ($part === self::ID) {
-                        $found = self::found($id, $name, $lines);
-                        [$id, $name, $lines] = [$value, null, []];
+                        $found = self::found($parts, $lines, $centers);
+                        [$parts, $lines, $centers] = [[self::ID => $value], [], []];
                         if ($found !== null) {
                             yield $found;
                         }
-                    } elseif ($part === self::NAME) {
-                        $name = $value;
+                    } elseif ($part !== self::MEMBER) {
+                        $parts[$part] = $value;
                     } elseif (is_array($value)) {
                         $line = self::line($value);
                         if ($line !== null) {
                             $lines[] = SimplerLine::of($line, self::OUTLINE_METERS);
+                        }
+                        $role = $value['role'] ?? null;
+                        if (is_string($role) && in_array($role, self::CENTERS, true)) {
+                            $centers[$role] ??= self::position($value['lat'] ?? null, $value['lon'] ?? null);
                         }
                     }
                 }
             } catch (PathNotFoundException) {
                 // read to its end, and it has no border at all
             }
-            $found = self::found($id, $name, $lines);
+            $found = self::found($parts, $lines, $centers);
             if ($found !== null) {
                 yield $found;
             }
@@ -110,15 +154,14 @@ final readonly class OverpassBorders
      * @param string $end filled with its last part, where a `remark` stands
      * @return Generator<int, string>
      */
-    private function chunks(string $country, string $marked, string &$end): Generator
+    private function chunks(string $country, string $wanted, string &$end): Generator
     {
         $query = sprintf(
-            '[out:json][timeout:%d][maxsize:%d];area["ISO3166-1"="%s"][admin_level=2]->.country;'
-            . 'rel(area.country)[boundary=administrative][name]%s;out geom;',
+            '[out:json][timeout:%d][maxsize:%d];area["ISO3166-1"="%s"][admin_level=2]->.country;%s',
             self::SERVER_SECONDS,
             self::SERVER_BYTES,
             $country,
-            $marked,
+            $wanted,
         );
         $response = $this->http->request('POST', $this->url, [
             'body' => ['data' => $query],
@@ -143,14 +186,36 @@ final readonly class OverpassBorders
     }
 
     /**
+     * @param array<string, mixed> $parts by where they stand in the answer
      * @param list<list<array{float, float}>> $lines
-     * @return ?array{id: string, name: string, border: BorderLines}
+     * @param array<string, ?Position> $centers by role
      */
-    private static function found(mixed $id, mixed $name, array $lines): ?array
+    private static function found(array $parts, array $lines, array $centers): MapBorder|MapPlace|null
     {
-        return is_int($id) && is_string($name)
-            ? ['id' => 'relation/' . $id, 'name' => $name, 'border' => new BorderLines($lines)]
-            : null;
+        $id = $parts[self::ID] ?? null;
+        $name = $parts[self::NAME] ?? null;
+        if (!is_int($id) || !is_string($name)) {
+            return null;
+        }
+        if (!isset($parts[self::LATITUDE])) {
+            $center = $centers[self::CENTERS[0]] ?? $centers[self::CENTERS[1]] ?? null;
+
+            return new MapBorder('relation/' . $id, $name, new BorderLines($lines), $center);
+        }
+        $kind = $parts[self::KIND] ?? null;
+        $position = self::position($parts[self::LATITUDE], $parts[self::LONGITUDE] ?? null);
+
+        return is_string($kind) && $position !== null ? new MapPlace($name, $kind, $position) : null;
+    }
+
+    private static function position(mixed $latitude, mixed $longitude): ?Position
+    {
+        if (!is_numeric($latitude) || !is_numeric($longitude)) {
+            return null;
+        }
+        $position = Position::from((float) $latitude, (float) $longitude);
+
+        return $position instanceof Position ? $position : null;
     }
 
     /**

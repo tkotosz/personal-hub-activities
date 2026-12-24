@@ -10,7 +10,7 @@ use App\Domain\TownVisit;
 use App\Domain\TownVisits;
 
 /**
- * The towns no earlier activity was in, in the order they were entered:
+ * The towns it was the first activity to reach (TownsEntered), in the order they were entered:
  * `🏘️ 🆕 Riverton • Lakeside • Cedar Falls`. A long ride can have dozens, so only the first ones are
  * named and the others counted: `… • +19 more`. No line without a new one.
  */
@@ -31,7 +31,8 @@ final readonly class TownLine implements HubLine
         }
         $new = array_values(array_filter(
             $this->visits->of($activity->id) ?? [],
-            fn (TownVisit $v): bool => !$this->visits->enteredBefore($v->townId, $v->enteredAt),
+            fn (TownVisit $v): bool => $v->reachedAt !== null
+                && !$this->visits->reachedBefore($v->townId, $v->reachedAt),
         ));
         if ($new === []) {
             return null;

@@ -7,14 +7,18 @@ namespace App\Domain;
 use DateTimeImmutable;
 
 /**
- * Finds the towns a track went through: those whose official border it went inside, fields and
- * forests included. The line between two recorded points is looked at every few meters, except over a
+ * Finds the towns whose official border a track went inside, fields and forests included, and which of
+ * them it reached: those it came within NEAR_METERS of the center of, inside the border. A border alone
+ * says little: a town can own land and villages many kilometers away. In a town without a known center
+ * the border is enough. The line between two recorded points is looked at every few meters, except over a
  * pause in the recording (Pause).
  *
  * The towns of a country lie side by side, so a place is in one of them at most.
  */
 final readonly class TownsEntered
 {
+    /** How close to a town's center one has been there. */
+    public const float NEAR_METERS = 1000.0;
     /** The line between two points is looked at this often at least. */
     private const float STEP_METERS = 25.0;
 
@@ -49,7 +53,10 @@ final readonly class TownsEntered
             foreach (self::steps($from, $fromTime, $here, $point->time) as [$position, $time]) {
                 $town = $current !== null && $current->outline->holds($position) ? $current : $this->at($position);
                 if ($town !== null && $town !== $current) {
-                    $visits[$town->id] ??= new TownVisit($town->id, $town->name, $time);
+                    $visits[$town->id] ??= new TownVisit($town->id, $town->name, $time, null);
+                }
+                if ($town !== null && $visits[$town->id]->reachedAt === null && self::isNear($town, $position)) {
+                    $visits[$town->id] = $visits[$town->id]->reached($time);
                 }
                 $current = $town;
             }
@@ -57,6 +64,11 @@ final readonly class TownsEntered
         }
 
         return array_values($visits);
+    }
+
+    private static function isNear(Town $town, Position $position): bool
+    {
+        return $town->center === null || $town->center->metersTo($position) <= self::NEAR_METERS;
     }
 
     private function at(Position $position): ?Town

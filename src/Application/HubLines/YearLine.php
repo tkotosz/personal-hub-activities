@@ -99,7 +99,7 @@ final readonly class YearLine implements HubLine
             }
             // While the history is being looked through, the number would be too low.
             $towns = $this->towns->checkedUntil($start, FindTowns::SPORTS_LEFT_OUT)
-                ? $this->towns->countEntered($counted, $newYear, $start)
+                ? $this->towns->countReached($counted, $newYear, $start)
                 : 0;
             if ($towns > 0) {
                 $totals[] = self::TOWNS . number_format($towns);
