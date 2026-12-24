@@ -185,8 +185,8 @@ Virtual rides and activities without positions have none.
 
 ## The hub's own lines on Strava
 
-Below the owner's description the hub can add lines of its own (`HubLines`): the summits, the new towns, the totals of the year and the
-weather. They go to Strava only, and the hub's description stays the owner's text.
+Below the owner's description the hub can add lines of its own (`HubLines`): the summits, the new towns, the totals of
+the year and the weather. They go to Strava only, and the hub's description stays the owner's text.
 
 - **The summits** (`SummitLine`): `⛰️ Kettle Hill (1,204 m) 🆕 • ⛰️ Lantern Rock`, in the order they were reached; 🆕 is
   one no earlier activity reached.
