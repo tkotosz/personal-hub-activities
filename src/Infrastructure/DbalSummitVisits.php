@@ -97,4 +97,20 @@ final readonly class DbalSummitVisits implements SummitVisits
             [$peakId, $at->format('Y-m-d\TH:i:s.uP')],
         ) !== false;
     }
+
+    public function countReached(array $sports, DateTimeImmutable $from, DateTimeImmutable $to): int
+    {
+        $row = $this->db->fetchAssociative(
+            'SELECT count(DISTINCT v.peak_id) AS peaks FROM summit_visits v JOIN activities a ON a.id = v.activity_id'
+            . ' WHERE a.sport IN (:sports) AND a.started_at BETWEEN :from AND :to',
+            [
+                'sports' => $sports,
+                'from' => $from->format('Y-m-d\TH:i:s.uP'),
+                'to' => $to->format('Y-m-d\TH:i:s.uP'),
+            ],
+            ['sports' => ArrayParameterType::STRING],
+        );
+
+        return $row === false ? 0 : Row::int($row, 'peaks');
+    }
 }

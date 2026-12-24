@@ -57,6 +57,41 @@ final class SummitsTest extends TestCase
         self::assertFalse($visits->reachedBefore($rock->id, new DateTimeImmutable('2026-12-02T10:00:00Z')));
     }
 
+    /** @param Closure(): array{Activities, Peaks, SummitVisits, SummitViews} $make */
+    #[DataProvider('stores')]
+    public function testCountsTheDifferentPeaksReachedBySportsInATime(Closure $make): void
+    {
+        [$activities, $peaks, $visits] = $make();
+        $hill = TestPeak::of('Kettle Hill', 47.5, 19.0);
+        $rock = TestPeak::of('Lantern Rock', 47.6, 19.0);
+        $knob = TestPeak::of('Birch Knob', 47.65, 19.0);
+        $peaks->refresh('HU', [$hill, $rock, $knob], self::day(1));
+        $rides = [
+            ['1', '2026-12-01T08:00:00Z', 'cycling', [$knob]],
+            ['2', '2026-12-02T08:00:00Z', 'cycling', [$hill, $rock]],
+            ['3', '2026-12-03T08:00:00Z', 'hiking', [$knob]],
+            ['4', '2026-12-04T08:00:00Z', 'road_biking', [$hill]],
+            ['5', '2026-12-05T08:00:00Z', 'cycling', [$knob]],
+        ];
+        foreach ($rides as [$id, $start, $sport, $reached]) {
+            $activities->add($activity = TestActivity::fromGarmin($id, $start, 'Riverton', sport: $sport));
+            $visits->record($activity->id, new Area(47.4, 47.7, 18.9, 19.1), array_map(
+                static fn (Peak $peak): SummitVisit => self::visit($peak, $start, 5.0),
+                $reached,
+            ), self::day(1));
+        }
+        $count = static fn (string $from, string $to, string ...$sports): int => $visits->countReached(
+            ['walking', ...array_values($sports)],
+            new DateTimeImmutable($from),
+            new DateTimeImmutable($to),
+        );
+
+        self::assertSame(2, $count('2026-12-02T08:00:00Z', '2026-12-04T08:00:00Z', 'cycling', 'road_biking'));
+        self::assertSame(3, $count('2026-12-01T00:00:00Z', '2026-12-04T09:00:00+01:00', 'cycling', 'road_biking'));
+        self::assertSame(1, $count('2026-12-01T00:00:00Z', '2026-12-31T00:00:00Z', 'hiking'));
+        self::assertSame(0, $count('2026-12-01T00:00:00Z', '2026-12-31T00:00:00Z'));
+    }
+
     /** @return iterable<string, array{Closure(): array{Activities, Peaks, SummitVisits, SummitViews}}> */
     public static function stores(): iterable
     {
