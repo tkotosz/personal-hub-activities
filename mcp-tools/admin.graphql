@@ -15,7 +15,7 @@ query ActivitiesGet($id: ID!)
 @mcpTool(name: "activities_get", description: "One activity, with its addresses on Garmin Connect, Strava and Ride with GPS (`links`; null where the hub does not know the activity there yet), the weather it had (null when none is known), and its names and descriptions still to be sent to Strava or Ride with GPS (and why they wait). `file.id` is its original file (FIT; GPX or TCX for some from a Strava export) in the hub's files ({ADMIN_URL}/browse?file=<file id> downloads it); the activity itself opens at {ADMIN_URL}/activities?activity=<id>.") {
   activity(id: $id) {
     id sport startedAt durationSeconds distanceMeters elevationGainMeters name description source garminId filePath
-    weather { temperatureCelsius lowestCelsius highestCelsius feelsLikeCelsius wind { metersPerSecond gustsMetersPerSecond directionDegrees } }
+    weather { temperatureCelsius lowestCelsius highestCelsius feelsLikeCelsius sky daylight wind { metersPerSecond gustsMetersPerSecond directionDegrees } }
     file { id }
     links { garmin strava ridewithgps }
     pendingTitlePushes { target attempts nextAttemptAt lastError }

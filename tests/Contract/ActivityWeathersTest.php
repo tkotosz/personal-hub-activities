@@ -9,6 +9,7 @@ use App\Domain\ActivityId;
 use App\Domain\ActivityWeather;
 use App\Domain\ActivityWeathers;
 use App\Domain\SentLines;
+use App\Domain\Sky;
 use App\Infrastructure\DbalActivities;
 use App\Infrastructure\DbalActivityWeathers;
 use App\Infrastructure\DbalSentLines;
@@ -82,7 +83,13 @@ final class ActivityWeathersTest extends TestCase
         $weathers->record($activity->id, self::weather());
         self::assertEquals(self::weather(), $weathers->of($activity->id));
 
+        $later = new DateTimeImmutable('2026-12-01T10:00:00Z');
+        $weathers->retryAfter($activity->id, $later);
+        self::assertEquals(self::weather(), $weathers->of($activity->id), 'kept while it is asked again');
+        self::assertCount(1, $weathers->due([], $later, 9));
+
         $weathers->record($activity->id, null);
+        self::assertCount(0, $weathers->due([], $later, 9));
         self::assertNull($weathers->of($activity->id));
     }
 
@@ -104,7 +111,7 @@ final class ActivityWeathersTest extends TestCase
 
     private static function weather(): ActivityWeather
     {
-        return new ActivityWeather(7.5, 4.2, 11.1, 5.4, 3.6, 8.3, 325);
+        return new ActivityWeather(7.5, 4.2, 11.1, 5.4, 3.6, 8.3, 325, Sky::Rain, false);
     }
 
     /** @return list<string> */

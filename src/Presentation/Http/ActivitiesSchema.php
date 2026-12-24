@@ -213,6 +213,8 @@ final readonly class ActivitiesSchema
             'lowestCelsius' => $weather->lowest,
             'highestCelsius' => $weather->highest,
             'feelsLikeCelsius' => $weather->feelsLike,
+            'sky' => $weather->sky->value,
+            'daylight' => $weather->daylight,
             'wind' => [
                 'metersPerSecond' => $weather->wind,
                 'gustsMetersPerSecond' => $weather->gusts,

@@ -9,6 +9,7 @@ use App\Domain\ActivityWeather;
 use App\Domain\ActivityWeathers;
 use App\Domain\Area;
 use App\Domain\Peaks;
+use App\Domain\Sky;
 use App\Domain\SummitVisit;
 use App\Domain\SummitVisits;
 use App\Infrastructure\InMemoryActivities;
@@ -53,6 +54,22 @@ final class HubLinesContext implements Context
             $this->idOf($garminId),
             new ActivityWeather($average, $lowest, $highest, $average - 3, 3.6, 8.3, 325),
         );
+    }
+
+    #[Given('activity :garminId had :temperature °C under a :sky sky by :time')]
+    public function hadSky(string $garminId, float $temperature, string $sky, string $time): void
+    {
+        $this->weathers->record($this->idOf($garminId), new ActivityWeather(
+            $temperature,
+            $temperature,
+            $temperature,
+            $temperature - 3,
+            3.6,
+            8.3,
+            325,
+            Sky::from($sky),
+            $time === 'day',
+        ));
     }
 
     #[Given('activity :garminId reached the summits:')]

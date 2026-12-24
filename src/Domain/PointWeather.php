@@ -14,6 +14,9 @@ final readonly class PointWeather
         public float $gusts,
         /** Where the wind comes from, in degrees: 0 is north, 90 east. */
         public float $windDirection,
+        public Sky $sky = Sky::Unknown,
+        /** Whether the sun was up. */
+        public bool $daylight = true,
     ) {
     }
 }

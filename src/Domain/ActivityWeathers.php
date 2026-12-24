@@ -21,7 +21,7 @@ interface ActivityWeathers
     /** @param ?ActivityWeather $weather null when none is known, now or later */
     public function record(ActivityId $activity, ?ActivityWeather $weather): void;
 
-    /** The source failed: not tried again before the given time. */
+    /** The source failed: not tried again before the given time. Weather already known stays. */
     public function retryAfter(ActivityId $activity, DateTimeImmutable $next): void;
 
     public function of(ActivityId $activity): ?ActivityWeather;

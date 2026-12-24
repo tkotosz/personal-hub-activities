@@ -13,6 +13,7 @@ use App\Domain\Area;
 use App\Domain\ExternalIds;
 use App\Domain\PeakKind;
 use App\Domain\Peaks;
+use App\Domain\Sky;
 use App\Domain\SummitVisit;
 use App\Domain\SummitVisits;
 use App\Infrastructure\InMemoryActivities;
@@ -194,10 +195,10 @@ final class GraphQLTest extends TestCase
         $this->activities()->add(TestActivity::fromGarmin('2', '2026-11-30T08:00:00Z', 'Indoors'));
         $weathers = $this->container->get(ActivityWeathers::class);
         self::assertInstanceOf(ActivityWeathers::class, $weathers);
-        $weathers->record($known->id, new ActivityWeather(7.5, 4.2, 11.1, 5.4, 3.6, 8.3, 325));
+        $weathers->record($known->id, new ActivityWeather(7.5, 4.2, 11.1, 5.4, 3.6, 8.3, 325, Sky::Rain));
 
         $answer = $this->query('{ activities { nodes { weather { temperatureCelsius lowestCelsius highestCelsius'
-            . ' feelsLikeCelsius wind { metersPerSecond gustsMetersPerSecond directionDegrees } } } } }');
+            . ' feelsLikeCelsius sky daylight wind { metersPerSecond gustsMetersPerSecond directionDegrees } } } } }');
 
         self::assertSame([
             ['weather' => [
@@ -205,6 +206,8 @@ final class GraphQLTest extends TestCase
                 'lowestCelsius' => 4.2,
                 'highestCelsius' => 11.1,
                 'feelsLikeCelsius' => 5.4,
+                'sky' => 'RAIN',
+                'daylight' => true,
                 'wind' => ['metersPerSecond' => 3.6, 'gustsMetersPerSecond' => 8.3, 'directionDegrees' => 325],
             ]],
             ['weather' => null],

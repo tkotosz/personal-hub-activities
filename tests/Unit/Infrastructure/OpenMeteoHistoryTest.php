@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Infrastructure;
 
+use App\Domain\PointWeather;
 use App\Domain\Position;
+use App\Domain\Sky;
 use App\Domain\WeatherPoint;
 use App\Domain\WeatherUnavailable;
 use App\Infrastructure\OpenMeteoHistory;
@@ -47,7 +49,8 @@ final class OpenMeteoHistoryTest extends TestCase
             'longitude' => '20.99,-21.00',
             'start_date' => '2026-12-01',
             'end_date' => '2026-12-02',
-            'hourly' => 'temperature_2m,apparent_temperature,wind_speed_10m,wind_gusts_10m,wind_direction_10m',
+            'hourly' => 'temperature_2m,apparent_temperature,wind_speed_10m,wind_gusts_10m,wind_direction_10m'
+                . ',weather_code,precipitation,is_day',
             'timeformat' => 'unixtime',
             'wind_speed_unit' => 'ms',
         ], $asked);
@@ -71,6 +74,26 @@ final class OpenMeteoHistoryTest extends TestCase
             self::point(10.0, 20.0, '2026-12-01T08:00:00Z'),
             self::point(10.0, 20.0, '2026-12-01T09:00:00Z'),
         ]));
+    }
+
+    public function testTheSkyAndWhetherItWasDay(): void
+    {
+        $http = new MockHttpClient(static fn (): MockResponse => new MockResponse(json_encode(self::place(
+            '2026-12-01',
+            24,
+            [
+                'weather_code' => [8 => 61, 9 => 61, 10 => null],
+                'precipitation' => [8 => 1.5, 9 => 0.1],
+                'is_day' => [8 => 0],
+            ],
+        ))));
+        $at = static fn (int $hour): PointWeather => self::history($http)->at([
+            self::point(10.0, 20.0, sprintf('2026-12-01T%02d:00:00Z', $hour)),
+        ])[0];
+
+        self::assertSame([Sky::Rain, false], [$at(8)->sky, $at(8)->daylight]);
+        self::assertSame([Sky::Overcast, true], [$at(9)->sky, $at(9)->daylight]);
+        self::assertSame(Sky::Unknown, $at(10)->sky);
     }
 
     public function testNothingIsAskedFromBeforeItsRecords(): void
@@ -134,6 +157,9 @@ final class OpenMeteoHistoryTest extends TestCase
             'wind_speed_10m' => 3.6,
             'wind_gusts_10m' => 8.3,
             'wind_direction_10m' => 325,
+            'weather_code' => 3,
+            'precipitation' => 0,
+            'is_day' => 1,
         ];
         $hourly = ['time' => array_map(static fn (int $h): int => $start + $h * 3600, range(0, $hours - 1))];
         foreach ($usual as $name => $value) {
