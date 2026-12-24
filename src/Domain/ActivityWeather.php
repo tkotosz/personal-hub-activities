@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Domain;
 
 /**
- * The weather an activity had: averages of the points along its track, and the strongest gust.
+ * The weather an activity had: averages of the points along its track, the strongest gust, and the
+ * one sky that tells it best (Sky::ofAll).
  * Temperatures in °C, the wind in meters per second.
  */
 final readonly class ActivityWeather
@@ -19,6 +20,9 @@ final readonly class ActivityWeather
         public float $gusts,
         /** Where the wind came from, in degrees (0 to 359): 0 is north, 90 east. */
         public int $windDirection,
+        public Sky $sky = Sky::Unknown,
+        /** Whether the sun was up for half of it or more: a clear sky at night has no sun. */
+        public bool $daylight = true,
     ) {
     }
 
@@ -35,6 +39,8 @@ final readonly class ActivityWeather
             self::average(array_map(static fn (PointWeather $p): float => $p->wind, $points)),
             max(array_map(static fn (PointWeather $p): float => $p->gusts, $points)),
             self::direction($points),
+            Sky::ofAll(array_map(static fn (PointWeather $p): Sky => $p->sky, $points)),
+            count(array_filter($points, static fn (PointWeather $p): bool => $p->daylight)) * 2 >= count($points),
         );
     }
 

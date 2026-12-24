@@ -142,10 +142,12 @@ The data is under the ODbL: whoever shows it names "© OpenStreetMap contributor
 
 ## Weather
 
-Each activity gets the weather it had, once: temperature, feels like, wind and the strongest gust. It is asked for where
-the owner was at the start, every half an hour and at the end, at most 12 times, and made into averages. Virtual rides
-and activities without positions have none.
+Each activity gets the weather it had, once: the sky, temperature, feels like, wind and the strongest gust. It is asked
+for where the owner was at the start, every half an hour and at the end, at most 12 times, and made into averages.
+Virtual rides and activities without positions have none.
 
+- **The sky** (`Sky`) is rain or snow when it fell at any of these points, otherwise the most common one. Under 0.3 mm of
+  rain in an hour (0.1 of snow) counts as overcast: the model tells of rain also when next to nothing fell.
 - **The source** is Open-Meteo's Historical Forecast API, free for private use up to 10,000 places a day, with data since
   2017. It is sent the places, rounded to about a kilometer, and the days.
 - **When:** right after a sync that added activities, and every hour; a history goes in batches of 10 a minute. When
@@ -161,7 +163,8 @@ Strava only, and the hub's description stays the owner's text.
 - **The summits** (`SummitLine`): `⛰️ Kettle Hill (1,204 m) • ⛰️ Lantern Rock`, in the order they were reached. Without one,
   the climbing of the year so far, up to and with the activity: `🚴⬆️ 2026 = 86,917 m` for rides, `🦶⬆️ …` for walks, hikes
   and runs.
-- **The weather** (`WeatherLine`): `🌡️ 7 °C (feels like 4 °C) • 💨 13 km/h NW, gusts 30 km/h`.
+- **The weather** (`WeatherLine`): `🌧️ 7 °C (feels like 4 °C) • 💨 13 km/h NW, gusts 30 km/h`. The sign is the sky; 🌡️
+  when it is not known.
 
 - **Off** until `STRAVA_LINES_FROM` is set. Strava takes a whole description, never an addition, so set it to the day on
   which no other app writes there any more; activities from before keep what they have.

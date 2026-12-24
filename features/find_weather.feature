@@ -4,7 +4,8 @@ Feature: The weather an activity had
   Rules:
   - The weather is asked for along the track: at the start, every half an hour and at the end, each
     where the owner was then; a long activity more sparsely, never more than 12 times.
-  - The temperature and the wind are averages, the gust is the strongest one.
+  - The temperature and the wind are averages, the gust is the strongest one. The sky is rain or snow
+    when it fell at any of the points, otherwise the most common one.
   - Each activity is looked up once, newest first. When the source is down, it is tried again later.
   - Virtual rides have none: their track is not where the owner was. Nor has an activity without
     positions.

@@ -7,6 +7,7 @@ namespace App\Infrastructure;
 use App\Domain\ActivityId;
 use App\Domain\ActivityWeather;
 use App\Domain\ActivityWeathers;
+use App\Domain\Sky;
 use DateTimeImmutable;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
@@ -14,7 +15,8 @@ use Doctrine\DBAL\ParameterType;
 
 /**
  * The weather in PostgreSQL (table `activity_weather`): a row for each activity looked up, without
- * values when none is known; `retry_at` is set while the source failed.
+ * values when none is known; `retry_at` is set while it has to be asked (again), which leaves the
+ * values known so far.
  */
 final readonly class DbalActivityWeathers implements ActivityWeathers
 {
@@ -39,12 +41,37 @@ final readonly class DbalActivityWeathers implements ActivityWeathers
 
     public function record(ActivityId $activity, ?ActivityWeather $weather): void
     {
-        $this->write($activity, $weather, null);
+        $this->db->executeStatement(
+            'INSERT INTO activity_weather (activity_id, looked_up_at, temperature, lowest, highest, feels_like, wind,'
+            . ' gusts, wind_direction, sky, daylight) VALUES (?::uuid, now(), ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            . ' ON CONFLICT (activity_id) DO UPDATE SET looked_up_at = excluded.looked_up_at, retry_at = NULL,'
+            . ' temperature = excluded.temperature, lowest = excluded.lowest, highest = excluded.highest,'
+            . ' feels_like = excluded.feels_like, wind = excluded.wind, gusts = excluded.gusts,'
+            . ' wind_direction = excluded.wind_direction, sky = excluded.sky, daylight = excluded.daylight',
+            [
+                $activity->asString(),
+                $weather?->temperature,
+                $weather?->lowest,
+                $weather?->highest,
+                $weather?->feelsLike,
+                $weather?->wind,
+                $weather?->gusts,
+                $weather?->windDirection,
+                $weather?->sky->value,
+                $weather?->daylight,
+            ],
+            [9 => ParameterType::BOOLEAN],
+        );
     }
 
     public function retryAfter(ActivityId $activity, DateTimeImmutable $next): void
     {
-        $this->write($activity, null, $next);
+        $this->db->executeStatement(
+            'INSERT INTO activity_weather (activity_id, looked_up_at, retry_at) VALUES (?::uuid, now(), ?)'
+            . ' ON CONFLICT (activity_id) DO UPDATE SET looked_up_at = excluded.looked_up_at,'
+            . ' retry_at = excluded.retry_at',
+            [$activity->asString(), $next->format(DATE_ATOM)],
+        );
     }
 
     public function of(ActivityId $activity): ?ActivityWeather
@@ -62,29 +89,9 @@ final readonly class DbalActivityWeathers implements ActivityWeathers
             Row::float($row, 'wind'),
             Row::float($row, 'gusts'),
             Row::int($row, 'wind_direction'),
-        );
-    }
-
-    private function write(ActivityId $activity, ?ActivityWeather $weather, ?DateTimeImmutable $retryAt): void
-    {
-        $this->db->executeStatement(
-            'INSERT INTO activity_weather (activity_id, looked_up_at, retry_at, temperature, lowest, highest,'
-            . ' feels_like, wind, gusts, wind_direction) VALUES (?::uuid, now(), ?, ?, ?, ?, ?, ?, ?, ?)'
-            . ' ON CONFLICT (activity_id) DO UPDATE SET looked_up_at = excluded.looked_up_at,'
-            . ' retry_at = excluded.retry_at, temperature = excluded.temperature, lowest = excluded.lowest,'
-            . ' highest = excluded.highest, feels_like = excluded.feels_like, wind = excluded.wind,'
-            . ' gusts = excluded.gusts, wind_direction = excluded.wind_direction',
-            [
-                $activity->asString(),
-                $retryAt?->format(DATE_ATOM),
-                $weather?->temperature,
-                $weather?->lowest,
-                $weather?->highest,
-                $weather?->feelsLike,
-                $weather?->wind,
-                $weather?->gusts,
-                $weather?->windDirection,
-            ],
+            // null until it is looked up once more: the weather was kept without it at first
+            is_string($row['sky']) ? Sky::from($row['sky']) : Sky::Unknown,
+            $row['daylight'] !== false,
         );
     }
 }

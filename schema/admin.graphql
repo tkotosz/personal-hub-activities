@@ -145,7 +145,30 @@ type ActivityWeather {
   lowestCelsius: Float!
   highestCelsius: Float!
   feelsLikeCelsius: Float!
+  "Rain or snow when it fell at any of these points, otherwise the most common sky."
+  sky: Sky!
+  "Whether the sun was up for half of it or more."
+  daylight: Boolean!
   wind: ActivityWind!
+}
+
+"The same as in the weather service."
+enum Sky {
+  CLEAR
+  MOSTLY_CLEAR
+  PARTLY_CLOUDY
+  OVERCAST
+  FOG
+  DRIZZLE
+  RAIN
+  HEAVY_RAIN
+  SHOWERS
+  FREEZING_RAIN
+  SNOW
+  HEAVY_SNOW
+  THUNDERSTORM
+  "Not known (yet), or a kind the hub does not know."
+  UNKNOWN
 }
 
 "The wind 10 meters above open ground: between trees and houses it is weaker."

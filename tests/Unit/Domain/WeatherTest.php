@@ -6,6 +6,7 @@ namespace App\Tests\Unit\Domain;
 
 use App\Domain\ActivityWeather;
 use App\Domain\PointWeather;
+use App\Domain\Sky;
 use App\Domain\Track;
 use App\Domain\TrackPoint;
 use App\Domain\WeatherPoint;
@@ -76,5 +77,56 @@ final class WeatherTest extends TestCase
         ));
 
         self::assertSame($direction, $weather->windDirection);
+    }
+
+    /** @return iterable<string, array{int, float, Sky}> */
+    public static function hours(): iterable
+    {
+        yield 'sunny' => [0, 0.0, Sky::Clear];
+        yield 'fog' => [48, 0.0, Sky::Fog];
+        yield 'rain' => [61, 0.3, Sky::Rain];
+        yield 'a few drops' => [61, 0.2, Sky::Overcast];
+        yield 'showers' => [80, 1.2, Sky::Showers];
+        yield 'a cloudburst' => [82, 9.0, Sky::HeavyRain];
+        yield 'light snow' => [71, 0.1, Sky::Snow];
+        yield 'a few flakes' => [71, 0.0, Sky::Overcast];
+        yield 'thunder far away' => [95, 0.0, Sky::Overcast];
+        yield 'a kind nobody knows' => [42, 5.0, Sky::Unknown];
+    }
+
+    #[DataProvider('hours')]
+    public function testTheSkyOfAnHour(int $code, float $millimeters, Sky $sky): void
+    {
+        self::assertSame($sky, Sky::of($code, $millimeters));
+    }
+
+    /** @return iterable<string, array{list<Sky>, Sky}> */
+    public static function skies(): iterable
+    {
+        yield 'the most common' => [[Sky::Clear, Sky::Clear, Sky::Overcast], Sky::Clear];
+        yield 'as common: the one with more clouds' => [[Sky::Overcast, Sky::Clear], Sky::Overcast];
+        yield 'rain at one point' => [[Sky::Clear, Sky::Rain, Sky::Clear], Sky::Rain];
+        yield 'the worst of it' => [[Sky::Rain, Sky::Thunderstorm, Sky::Drizzle], Sky::Thunderstorm];
+        yield 'what is known' => [[Sky::Unknown, Sky::Unknown, Sky::MostlyClear], Sky::MostlyClear];
+        yield 'nothing known' => [[Sky::Unknown], Sky::Unknown];
+    }
+
+    /** @param non-empty-list<Sky> $skies */
+    #[DataProvider('skies')]
+    public function testTheSkyOfAnActivity(array $skies, Sky $sky): void
+    {
+        self::assertSame($sky, ActivityWeather::of(array_map(
+            static fn (Sky $s): PointWeather => new PointWeather(1.0, 1.0, 1.0, 1.0, 0.0, $s),
+            $skies,
+        ))->sky);
+    }
+
+    public function testDaylightIsForHalfOfItOrMore(): void
+    {
+        $day = new PointWeather(1.0, 1.0, 1.0, 1.0, 0.0);
+        $night = new PointWeather(1.0, 1.0, 1.0, 1.0, 0.0, daylight: false);
+
+        self::assertTrue(ActivityWeather::of([$night, $day])->daylight);
+        self::assertFalse(ActivityWeather::of([$night, $day, $night])->daylight);
     }
 }

@@ -6,6 +6,7 @@ namespace App\Infrastructure;
 
 use App\Domain\PastWeather;
 use App\Domain\PointWeather;
+use App\Domain\Sky;
 use App\Domain\WeatherPoint;
 use App\Domain\WeatherUnavailable;
 use Safe\Exceptions\JsonException;
@@ -39,6 +40,8 @@ final readonly class OpenMeteoHistory implements PastWeather
         'wind_gusts_10m',
         'wind_direction_10m',
     ];
+    /** Not every hour has to have them. */
+    private const array SKY = ['weather_code', 'precipitation', 'is_day'];
 
     public function __construct(private HttpClientInterface $http, private string $url)
     {
@@ -57,7 +60,7 @@ final readonly class OpenMeteoHistory implements PastWeather
             'longitude' => self::degrees($longitudes),
             'start_date' => gmdate('Y-m-d', min($hours)),
             'end_date' => gmdate('Y-m-d', max($hours)),
-            'hourly' => implode(',', self::VALUES),
+            'hourly' => implode(',', [...self::VALUES, ...self::SKY]),
             'timeformat' => 'unixtime',
             'wind_speed_unit' => 'ms',
         ]);
@@ -115,16 +118,32 @@ final readonly class OpenMeteoHistory implements PastWeather
         }
         $row = array_search($hour, $times, true);
         $values = [];
-        foreach (self::VALUES as $name) {
+        foreach ([...self::VALUES, ...self::SKY] as $name) {
             $column = $hourly[$name] ?? null;
             $value = is_array($column) && $row !== false ? $column[$row] ?? null : null;
-            if (!is_int($value) && !is_float($value)) {
-                return null;
-            }
-            $values[] = (float) $value;
+            $values[$name] = is_int($value) || is_float($value) ? (float) $value : null;
+        }
+        if (
+            $values['temperature_2m'] === null
+            || $values['apparent_temperature'] === null
+            || $values['wind_speed_10m'] === null
+            || $values['wind_gusts_10m'] === null
+            || $values['wind_direction_10m'] === null
+        ) {
+            return null;
         }
 
-        return new PointWeather(...$values);
+        return new PointWeather(
+            $values['temperature_2m'],
+            $values['apparent_temperature'],
+            $values['wind_speed_10m'],
+            $values['wind_gusts_10m'],
+            $values['wind_direction_10m'],
+            $values['weather_code'] === null || $values['precipitation'] === null
+                ? Sky::Unknown
+                : Sky::of((int) $values['weather_code'], $values['precipitation']),
+            $values['is_day'] !== 0.0,
+        );
     }
 
     private static function hour(WeatherPoint $point): int

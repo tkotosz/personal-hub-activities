@@ -54,6 +54,38 @@ Feature: The hub's own lines on Strava
       🌡️ -3 to 2 °C (feels like -4 °C) • 💨 13 km/h NW, gusts 30 km/h
       """
 
+  Scenario Outline: The sky is the sign at its beginning
+    Given activity 101 had 7 °C under a "<sky>" sky by <time>
+    When the names owed are sent
+    Then Strava has activity 101 described as:
+      """
+      <sign> 7 °C (feels like 4 °C) • 💨 13 km/h NW, gusts 30 km/h
+      """
+    When the Strava export "activities/export.zip" has "Coffee ride" started "2027-01-02 08:00" described as:
+      """
+      With Alex.
+
+      <sign> 7 °C (feels like 4 °C) • 💨 13 km/h NW, gusts 30 km/h
+      """
+    And the owner imports the Strava export "activities/export.zip"
+    Then activity 101's description is "With Alex."
+
+    Examples:
+      | sky           | time  | sign |
+      | CLEAR         | day   | ☀️   |
+      | CLEAR         | night | 🌙   |
+      | MOSTLY_CLEAR  | day   | 🌤️   |
+      | PARTLY_CLOUDY | day   | ⛅   |
+      | OVERCAST      | day   | ☁️   |
+      | FOG           | day   | 🌫️   |
+      | SHOWERS       | day   | 🌦️   |
+      | HEAVY_RAIN    | day   | 🌧️   |
+      | FREEZING_RAIN | day   | 🧊   |
+      | SNOW          | day   | 🌨️   |
+      | HEAVY_SNOW    | day   | ❄️   |
+      | THUNDERSTORM  | day   | ⛈️   |
+      | UNKNOWN       | day   | 🌡️   |
+
   Scenario: The weather comes later than the name
     Given the owner renamed activity 101 in the hub to "Coffee ride"
     When the names owed are sent

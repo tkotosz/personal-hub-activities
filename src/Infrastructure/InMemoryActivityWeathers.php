@@ -41,7 +41,7 @@ final class InMemoryActivityWeathers implements ActivityWeathers
 
     public function retryAfter(ActivityId $activity, DateTimeImmutable $next): void
     {
-        $this->lookedUp[$activity->asString()] = ['weather' => null, 'retryAt' => $next];
+        $this->lookedUp[$activity->asString()] = ['weather' => $this->of($activity), 'retryAt' => $next];
     }
 
     public function of(ActivityId $activity): ?ActivityWeather
