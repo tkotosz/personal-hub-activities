@@ -11,7 +11,8 @@ Feature: The hub's own lines on Strava
   - A Strava export has the hub's lines in its descriptions: an import leaves them out. The lines of
     other apps stay.
   - An activity without a summit has the climbing of its year so far, with itself: rides together, and
-    walks, hikes and runs together. Virtual ones do not count.
+    walks, hikes and runs together. Virtual rides count, as in Strava's own totals, but have no line
+    themselves.
 
   Background:
     Given it is "2027-01-02 12:00" now
@@ -186,7 +187,7 @@ Feature: The hub's own lines on Strava
     When the names owed are sent
     Then Strava has activity 101 described as:
       """
-      🚴⬆️ 2027 = 300 m
+      🚴⬆️ 2027 = 450 m
       """
     Given the hub has the "cycling" activity 102 "Evening Cycling" started "2027-01-02 11:00"
     When it is 15 minutes later and the names owed are sent
@@ -202,7 +203,7 @@ Feature: The hub's own lines on Strava
       🦶⬆️ 2027 = 300 m
       """
 
-  Scenario: Sports without climbing have no such line
+  Scenario: A virtual ride has no line
     Given the hub has the "virtual_ride" activity 102 "Virtual Cycling" started "2027-01-02 09:00"
     And activity 102 reached no summits
     When the names owed are sent
@@ -214,7 +215,7 @@ Feature: The hub's own lines on Strava
       With Alex.
       ⛰️ Kettle Hill (437 m) | 🌐 summits.example.com
 
-      🚴⬆️ 2027 = 11,546 m
+      🚴⬆️ 2027 = 12,345 m
       ⛰️ Lantern Rock • ⛰️ Kettle Hill (1,204 m)
       """
     When the owner imports the Strava export "activities/export.zip"
