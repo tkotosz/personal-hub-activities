@@ -307,6 +307,8 @@ type Query {
   summitsStatus: SummitsStatus!
   "Every town the owner was in, the one entered first most recently at the top."
   towns: [Town!]!
+  "One of them, to ask for its visits: for every town at once they take seconds. Null when no activity went through it."
+  town(id: ID!): Town
   townsStatus: TownsStatus!
   titleTargets: [TitleTarget!]!
 }

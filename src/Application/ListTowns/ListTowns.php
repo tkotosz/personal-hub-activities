@@ -22,6 +22,12 @@ final readonly class ListTowns
         return $this->views->all();
     }
 
+    /** Null: no activity went through it. */
+    public function one(string $townId): ?TownView
+    {
+        return $this->views->one($townId);
+    }
+
     /** @return list<TownVisitView> */
     public function ofActivity(string $activityId): array
     {

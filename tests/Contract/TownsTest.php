@@ -218,6 +218,8 @@ final class TownsTest extends TestCase
         self::assertNull($visits->of(TestActivity::fromGarmin('9', '2026-12-09T08:00:00Z', 'Not checked')->id));
         self::assertSame([], $views->ofActivity('nope'));
         self::assertSame([], $views->toTown('relation/0'));
+        self::assertEquals($views->all()[1], $views->one($a->id));
+        self::assertNull($views->one('relation/0'));
 
         // checked again: in place of the last time
         $visits->record($second->id, $area, [self::visit($b, '2026-12-02T09:00:00Z')], self::day(4));

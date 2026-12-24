@@ -94,6 +94,7 @@ final readonly class ActivitiesSchema
             'Query.summitsStatus' => $this->summitsStatus(...),
             'Activity.summits' => $this->summitsOf(...),
             'Query.towns' => fn (): array => array_map(self::town(...), $this->towns->all()),
+            'Query.town' => $this->oneTown(...),
             'Query.townsStatus' => $this->townsStatus(...),
             'Activity.towns' => $this->townsOf(...),
             'Town.visits' => $this->visitsToTown(...),
@@ -221,6 +222,17 @@ final readonly class ActivitiesSchema
         $id = is_array($activity) && is_string($activity['id'] ?? null) ? $activity['id'] : '';
 
         return array_map(self::townVisit(...), $this->towns->ofActivity($id));
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return ?array<string, mixed>
+     */
+    private function oneTown(mixed $root, array $args): ?array
+    {
+        $town = $this->towns->one(is_string($args['id'] ?? null) ? $args['id'] : '');
+
+        return $town === null ? null : self::town($town);
     }
 
     /** @return list<array<string, mixed>> */

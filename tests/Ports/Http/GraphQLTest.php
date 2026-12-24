@@ -211,6 +211,8 @@ final class GraphQLTest extends TestCase
 
         $answer = $this->query('{ towns { id name country shape visitCount firstVisitAt lastVisitAt'
             . ' visits { activity { name } enteredAt isFirst } }'
+            . ' town(id: "' . $town->id . '") { name visits { activity { name } } }'
+            . ' none: town(id: "relation/0") { name }'
             . ' townsStatus { countries { country towns refreshedAt } }'
             . ' activities { nodes { towns { town { name } enteredAt isFirst } } } }');
 
@@ -225,6 +227,11 @@ final class GraphQLTest extends TestCase
             'lastVisitAt' => $time,
             'visits' => [['activity' => ['name' => 'Ride'], 'enteredAt' => $time, 'isFirst' => true]],
         ]], self::at($answer, 'data', 'towns'));
+        self::assertSame(
+            ['name' => 'Riverton', 'visits' => [['activity' => ['name' => 'Ride']]]],
+            self::at($answer, 'data', 'town'),
+        );
+        self::assertNull(self::at($answer, 'data', 'none'));
         self::assertSame(
             ['countries' => [['country' => 'HU', 'towns' => 1, 'refreshedAt' => $time]]],
             self::at($answer, 'data', 'townsStatus'),

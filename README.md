@@ -161,7 +161,7 @@ recording, virtual rides and skiing are left out as with the summits.
 - **The activities** are checked in batches of 25 like the summits, but not before the towns of every country are known.
   One is checked again when a town in its area was added or its border changed. A visit to a town the map no longer has
   stays.
-- `towns`, `Activity.towns` and `townsStatus` show them, under the same license as the peaks.
+- `towns`, `town`, `Activity.towns` and `townsStatus` show them, under the same license as the peaks.
 
 ## Where activities started and ended
 
