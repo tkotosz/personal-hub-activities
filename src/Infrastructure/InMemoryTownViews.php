@@ -26,6 +26,11 @@ final readonly class InMemoryTownViews implements TownViews
         return $towns;
     }
 
+    public function one(string $townId): ?TownView
+    {
+        return $this->views()[$townId] ?? null;
+    }
+
     public function ofActivity(string $activityId): array
     {
         $visits = array_values(array_filter(

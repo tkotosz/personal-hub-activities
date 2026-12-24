@@ -32,6 +32,13 @@ final readonly class DbalTownViews implements TownViews
         );
     }
 
+    public function one(string $townId): ?TownView
+    {
+        $row = $this->db->fetchAssociative(self::TOWNS . ' WHERE t.id = ?', [$townId]);
+
+        return $row === false ? null : self::town($row);
+    }
+
     public function ofActivity(string $activityId): array
     {
         if (preg_match('/^[0-9a-f-]{36}$/i', $activityId) !== 1) {
