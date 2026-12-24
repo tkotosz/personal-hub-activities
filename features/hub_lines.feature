@@ -11,9 +11,9 @@ Feature: The hub's own lines on Strava
   - A Strava export has the hub's lines in its descriptions: an import leaves them out. The lines of
     other apps stay.
   - A summit no earlier activity reached is marked as new.
-  - Below the summits is the climbing of the activity's year so far, with itself: rides together, and
-    walks, hikes and runs together. Virtual rides count, as in Strava's own totals, but have no line
-    themselves.
+  - Below the summits are the distance and the climbing of the activity's year so far, with itself: rides
+    together, walks, hikes and runs together, and swims. Virtual rides count, as in Strava's own totals,
+    but have no line themselves.
 
   Background:
     Given it is "2027-01-02 12:00" now
@@ -176,7 +176,7 @@ Feature: The hub's own lines on Strava
     Then Strava has activity 101 described as:
       """
       ⛰️ Lantern Rock 🆕 • ⛰️ Kettle Hill (1,204 m) 🆕
-      🚴⬆️ 2027 = 150 m
+      🚴 2027: ➡️ 20 km • ⬆️ 150 m
       🌡️ 7 °C (feels like 4 °C) • 💨 13 km/h NW, gusts 30 km/h
       """
 
@@ -193,10 +193,10 @@ Feature: The hub's own lines on Strava
     Then Strava has activity 101 described as:
       """
       ⛰️ Kettle Hill (1,204 m) • ⛰️ Lantern Rock 🆕
-      🚴⬆️ 2027 = 150 m
+      🚴 2027: ➡️ 20 km • ⬆️ 150 m
       """
 
-  Scenario: Without a summit, only the climbing of the year so far
+  Scenario: Without a summit, only the totals of the year so far
     Given the hub has the "hiking" activity 90 "Riverton Hiking" started "2027-01-01 07:00"
     And the hub has the "road_biking" activity 91 "Riverton Cycling" started "2027-01-01 10:00"
     And the hub has the "virtual_ride" activity 92 "Virtual Cycling" started "2027-01-01 18:00"
@@ -205,7 +205,7 @@ Feature: The hub's own lines on Strava
     When the names owed are sent
     Then Strava has activity 101 described as:
       """
-      🚴⬆️ 2027 = 450 m
+      🚴 2027: ➡️ 60 km • ⬆️ 450 m
       """
     Given the hub has the "cycling" activity 102 "Evening Cycling" started "2027-01-02 11:00"
     When it is 15 minutes later and the names owed are sent
@@ -218,7 +218,16 @@ Feature: The hub's own lines on Strava
     When the names owed are sent
     Then Strava has activity 102 described as:
       """
-      🦶⬆️ 2027 = 300 m
+      🦶 2027: ➡️ 40 km • ⬆️ 300 m
+      """
+
+  Scenario: Swims have the distance alone
+    Given the hub has the "lap_swimming" activity 102 "Pool Swim" started "2027-01-02 09:00" of 1500 meters without climbing
+    And activity 102 reached no summits
+    When the names owed are sent
+    Then Strava has activity 102 described as:
+      """
+      🏊 2027: ➡️ 1.5 km
       """
 
   Scenario: A virtual ride has no line
@@ -233,7 +242,8 @@ Feature: The hub's own lines on Strava
       With Alex.
       ⛰️ Kettle Hill (437 m) | 🌐 summits.example.com
 
-      🚴⬆️ 2027 = 12,345 m
+      🚴 2027: ➡️ 1,234 km • ⬆️ 12,345 m
+      🏊 2027: ➡️ 3.5 km
       ⛰️ Lantern Rock 🆕 • ⛰️ Kettle Hill (1,204 m)
       """
     When the owner imports the Strava export "activities/export.zip"
