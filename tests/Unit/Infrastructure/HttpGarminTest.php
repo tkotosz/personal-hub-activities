@@ -27,20 +27,29 @@ final class HttpGarminTest extends TestCase
     public function testExchangesTheKeyOnceAndReadsEveryPage(): void
     {
         $requests = [];
+        $token = self::token(time() + 86400);
         $page = static fn (int $from, int $count): string => json_encode(array_map(
             static fn (int $i): array => self::item(1000 + $i),
             range($from, $from + $count - 1),
         ));
-        $answer = static function (string $method, string $url, array $options) use (&$requests, $page): MockResponse {
+        $answer = static function (
+            string $method,
+            string $url,
+            array $options,
+        ) use (
+            &$requests,
+            $page,
+            $token,
+        ): MockResponse {
             $path = parse_url($url, PHP_URL_PATH);
             $query = parse_url($url, PHP_URL_QUERY);
             $requests[] = $method . ' ' . (is_string($path) ? $path : '') . ' ' . (is_string($query) ? $query : '');
             if (str_contains($url, '/token')) {
                 self::assertContains('Authorization: ApiKey the-key', self::headers($options));
 
-                return new MockResponse(self::token(time() + 86400));
+                return new MockResponse($token);
             }
-            self::assertContains('Authorization: Bearer ' . self::token(time() + 86400), self::headers($options));
+            self::assertContains('Authorization: Bearer ' . $token, self::headers($options));
 
             return new MockResponse(str_contains($url, 'start=0') ? $page(0, 100) : $page(100, 3));
         };

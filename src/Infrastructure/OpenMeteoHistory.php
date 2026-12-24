@@ -24,9 +24,9 @@ use function Safe\json_decode;
  * - **What is sent:** the places, rounded to two decimals (about a kilometer), and the days.
  *   Nothing else. Give it an HTTP client without a logger: the addresses hold the places.
  * - **The hour** taken is the one closest to each point's time.
- * - **Slow at first:** a place it has not read lately takes it up to five seconds and more (tried
- *   2026-12-23). It gets half a minute: the worker does nothing else meanwhile, but names go out in
- *   a job of their own.
+ * - **Slow at first:** days it has not read lately take it some seconds, and those of 2023 took 15 to
+ *   43 seconds (measured 2026-12-24). It gets 75: the worker does nothing else meanwhile, but only
+ *   the history is that slow, and names go out in a job of their own.
  */
 final readonly class OpenMeteoHistory implements PastWeather
 {
@@ -85,8 +85,8 @@ final readonly class OpenMeteoHistory implements PastWeather
             $response = $this->http->request('GET', $this->url, [
                 'query' => $query,
                 'headers' => ['Accept' => 'application/json'],
-                'timeout' => 30,
-                'max_duration' => 40,
+                'timeout' => 75,
+                'max_duration' => 90,
             ]);
             $status = $response->getStatusCode();
             if ($status !== 200) {
