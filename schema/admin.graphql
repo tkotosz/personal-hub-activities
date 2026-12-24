@@ -34,6 +34,8 @@ type Activity @key(fields: "id") {
   summits: [ActivitySummit!]!
   "The weather it had, looked up once soon after it came in; null for virtual rides, indoors, and until then."
   weather: ActivityWeather
+  "Where it started and ended, read once from the original file soon after it came in; null without positions (indoors), and until then."
+  ends: ActivityEnds
   "The activity on Garmin Connect, Strava and Ride with GPS, where the hub knows its id there."
   links: ActivityLinks!
 }
@@ -61,6 +63,17 @@ type TitleTarget {
 enum ActivitySource {
   GARMIN
   STRAVA_EXPORT
+}
+
+type ActivityEnds {
+  start: ActivityPlace!
+  end: ActivityPlace!
+}
+
+"In degrees."
+type ActivityPlace {
+  latitude: Float!
+  longitude: Float!
 }
 
 type Track {

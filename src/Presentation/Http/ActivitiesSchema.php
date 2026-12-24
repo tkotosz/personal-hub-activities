@@ -24,12 +24,14 @@ use App\Application\RenameActivity\Error\ActivityNotFound;
 use App\Application\RenameActivity\RenameActivity;
 use App\Application\TitleTargetAccounts;
 use App\Domain\Activity;
+use App\Domain\ActivityEnds;
 use App\Domain\ActivityId;
 use App\Domain\ActivityWeathers;
 use App\Domain\FileReferences;
 use App\Domain\GarminKey;
 use App\Domain\InvalidValue;
 use App\Domain\PendingPush;
+use App\Domain\Position;
 use App\Domain\SyncStatus;
 use App\Domain\TitlePushes;
 use App\Domain\TitleTargetAccount;
@@ -59,6 +61,7 @@ final readonly class ActivitiesSchema
         private GetTrack $track,
         private ListSummits $summits,
         private ActivityWeathers $weathers,
+        private ActivityEnds $ends,
         private RenameActivity $rename,
         private TitlePushes $pushes,
         private GarminKey $garminKey,
@@ -86,6 +89,7 @@ final readonly class ActivitiesSchema
             'Query.summitsStatus' => $this->summitsStatus(...),
             'Activity.summits' => $this->summitsOf(...),
             'Activity.weather' => $this->weatherOf(...),
+            'Activity.ends' => $this->endsOf(...),
             'Summit.visits' => $this->visitsTo(...),
             'Mutation.renameActivity' => $this->renameActivity(...),
             'Mutation.syncActivities' => fn (): array => $this->start(new SyncRequested()),
@@ -221,6 +225,16 @@ final readonly class ActivitiesSchema
                 'directionDegrees' => $weather->windDirection,
             ],
         ];
+    }
+
+    /** @return ?array<string, array{latitude: float, longitude: float}> */
+    private function endsOf(mixed $activity): ?array
+    {
+        $id = ActivityId::from(is_array($activity) && is_string($activity['id'] ?? null) ? $activity['id'] : '');
+        $ends = $id instanceof InvalidValue ? null : $this->ends->of($id);
+        $place = static fn (Position $p): array => ['latitude' => $p->latitude, 'longitude' => $p->longitude];
+
+        return $ends === null ? null : ['start' => $place($ends->start), 'end' => $place($ends->end)];
     }
 
     /** @return list<array<string, mixed>> */

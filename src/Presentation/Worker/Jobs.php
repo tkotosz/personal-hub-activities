@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Presentation\Worker;
 
+use App\Application\FindEnds\FindEnds;
 use App\Application\FindLinks\FindLinks;
 use App\Application\FindSummits\FindSummits;
 use App\Application\FindWeather\FindWeather;
 use App\Application\ImportGarminExport\ImportGarminExport;
 use App\Application\ImportStravaExport\ImportStravaExport;
+use App\Application\Jobs\FindEndsRequested;
 use App\Application\Jobs\FindLinksRequested;
 use App\Application\Jobs\FindSummitsRequested;
 use App\Application\Jobs\FindWeatherRequested;
@@ -49,6 +51,7 @@ final readonly class Jobs
         private RefreshPeaks $refreshPeaks,
         private FindSummits $findSummits,
         private FindWeather $findWeather,
+        private FindEnds $findEnds,
         private MessageBusInterface $bus,
         private ClockInterface $clock,
         private LoggerInterface $logger,
@@ -70,6 +73,7 @@ final readonly class Jobs
         if ($report->added > 0) {
             $this->bus->dispatch(new FindSummitsRequested());
             $this->bus->dispatch(new FindWeatherRequested());
+            $this->bus->dispatch(new FindEndsRequested());
         }
         if ($report->catchUp()) {
             // a history is coming in: the next batch after a short pause, not at the next hourly run
@@ -147,6 +151,22 @@ final readonly class Jobs
         if ($report->more) {
             // the history: batch by batch
             $this->bus->dispatch(new FindWeatherRequested(), [new DelayStamp(self::WEATHER_PAUSE_MILLISECONDS)]);
+        }
+    }
+
+    #[AsMessageHandler]
+    public function findEnds(FindEndsRequested $job): void
+    {
+        $report = $this->findEnds->run();
+        if ($report->error !== null) {
+            $this->logger->warning('Starts and ends not read: {error}', ['error' => $report->error]);
+        }
+        if ($report->found + $report->without > 0) {
+            $this->logger->info('Starts and ends read.', (array) $report);
+        }
+        if ($report->more) {
+            // the history: batch by batch, other jobs in between
+            $this->bus->dispatch(new FindEndsRequested(), [new DelayStamp(self::CATCH_UP_PAUSE_MILLISECONDS)]);
         }
     }
 

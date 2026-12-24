@@ -32,8 +32,8 @@ when a release needs a new setting, container or event label, which then changes
   (the store, Garmin, the files, the title targets, events, a transaction).
 - `src/Application/<UseCase>/`: SyncActivities, RenameActivity, PushTitles, FindLinks (Strava),
   MatchCopies (Ride with GPS), ImportStravaExport, ListActivities, ActivityTotals, GetTrack, RefreshPeaks (OpenStreetMap),
-  FindSummits, ListSummits, FindWeather (Open-Meteo), HubLines (what the hub adds on Strava); `Jobs/`
-  the messages the worker runs.
+  FindSummits, ListSummits, FindWeather (Open-Meteo), FindEnds (where each started and ended), HubLines (what the hub
+  adds on Strava); `Jobs/` the messages the worker runs.
 - `src/Infrastructure/`: PostgreSQL (DBAL) and in-memory adapters, Flysystem files with a cache
   (`FilesChoice`: the hub's files service, or a local folder), Garmin's Personal API
   (`HttpGarmin`), Strava and Ride with GPS for renames (`StravaApi`, a title target searched by

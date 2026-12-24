@@ -146,6 +146,11 @@ than a kilometer. Virtual rides and skiing on slopes are left out.
 
 The data is under the ODbL: whoever shows it names "© OpenStreetMap contributors".
 
+## Where activities started and ended
+
+Read once from each activity's original file, soon after it comes in (the history batch by batch), so a list of all the
+activities can say it: `Activity.ends`. Null for activities without positions.
+
 ## Weather
 
 Each activity gets the weather it had, once: the sky, temperature, feels like, wind and the strongest gust. It is asked

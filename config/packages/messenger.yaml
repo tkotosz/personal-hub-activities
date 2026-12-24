@@ -44,6 +44,7 @@ framework:
             App\Application\Jobs\FindLinksRequested: jobs
             App\Application\Jobs\FindSummitsRequested: jobs
             App\Application\Jobs\FindWeatherRequested: jobs
+            App\Application\Jobs\FindEndsRequested: jobs
             App\Application\Jobs\RefreshPeaksRequested: jobs
 
 when@memory:

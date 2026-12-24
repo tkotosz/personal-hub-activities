@@ -6,6 +6,7 @@ namespace App\Tests\Ports\Http;
 
 use App\Application\Jobs\ImportRequested;
 use App\Application\Jobs\SyncRequested;
+use App\Domain\ActivityEnds;
 use App\Domain\ActivityFiles;
 use App\Domain\ActivityWeather;
 use App\Domain\ActivityWeathers;
@@ -13,9 +14,11 @@ use App\Domain\Area;
 use App\Domain\ExternalIds;
 use App\Domain\PeakKind;
 use App\Domain\Peaks;
+use App\Domain\Position;
 use App\Domain\Sky;
 use App\Domain\SummitVisit;
 use App\Domain\SummitVisits;
+use App\Domain\TrackEnds;
 use App\Infrastructure\InMemoryActivities;
 use App\Kernel;
 use App\Tests\Fakes\FakeGarminKey;
@@ -211,6 +214,31 @@ final class GraphQLTest extends TestCase
                 'wind' => ['metersPerSecond' => 3.6, 'gustsMetersPerSecond' => 8.3, 'directionDegrees' => 325],
             ]],
             ['weather' => null],
+        ], self::at($answer, 'data', 'activities', 'nodes'));
+    }
+
+    public function testShowsWhereAnActivityStartedAndEnded(): void
+    {
+        $known = TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'Ride');
+        $this->activities()->add($known);
+        $this->activities()->add(TestActivity::fromGarmin('2', '2026-11-30T08:00:00Z', 'Indoors'));
+        $ends = $this->container->get(ActivityEnds::class);
+        self::assertInstanceOf(ActivityEnds::class, $ends);
+        $ends->record(
+            $known->id,
+            new TrackEnds(Position::fromTrusted(10.5, 20.25), Position::fromTrusted(10.75, 20.5)),
+        );
+
+        $answer = $this->query(
+            '{ activities { nodes { ends { start { latitude longitude } end { latitude longitude } } } } }',
+        );
+
+        self::assertSame([
+            ['ends' => [
+                'start' => ['latitude' => 10.5, 'longitude' => 20.25],
+                'end' => ['latitude' => 10.75, 'longitude' => 20.5],
+            ]],
+            ['ends' => null],
         ], self::at($answer, 'data', 'activities', 'nodes'));
     }
 
