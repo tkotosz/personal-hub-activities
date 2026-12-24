@@ -7,21 +7,25 @@ namespace App\Presentation\Worker;
 use App\Application\FindEnds\FindEnds;
 use App\Application\FindLinks\FindLinks;
 use App\Application\FindSummits\FindSummits;
+use App\Application\FindTowns\FindTowns;
 use App\Application\FindWeather\FindWeather;
 use App\Application\ImportGarminExport\ImportGarminExport;
 use App\Application\ImportStravaExport\ImportStravaExport;
 use App\Application\Jobs\FindEndsRequested;
 use App\Application\Jobs\FindLinksRequested;
 use App\Application\Jobs\FindSummitsRequested;
+use App\Application\Jobs\FindTownsRequested;
 use App\Application\Jobs\FindWeatherRequested;
 use App\Application\Jobs\GarminImportRequested;
 use App\Application\Jobs\ImportRequested;
 use App\Application\Jobs\PushTitlesRequested;
 use App\Application\Jobs\RefreshPeaksRequested;
+use App\Application\Jobs\RefreshTownsRequested;
 use App\Application\Jobs\SyncRequested;
 use App\Application\MatchCopies\MatchCopies;
 use App\Application\PushTitles\PushTitles;
 use App\Application\RefreshPeaks\RefreshPeaks;
+use App\Application\RefreshTowns\RefreshTowns;
 use App\Application\SyncActivities\SyncActivities;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
@@ -50,6 +54,8 @@ final readonly class Jobs
         private MatchCopies $matchCopies,
         private RefreshPeaks $refreshPeaks,
         private FindSummits $findSummits,
+        private RefreshTowns $refreshTowns,
+        private FindTowns $findTowns,
         private FindWeather $findWeather,
         private FindEnds $findEnds,
         private MessageBusInterface $bus,
@@ -72,6 +78,7 @@ final readonly class Jobs
         ]);
         if ($report->added > 0) {
             $this->bus->dispatch(new FindSummitsRequested());
+            $this->bus->dispatch(new FindTownsRequested());
             $this->bus->dispatch(new FindWeatherRequested());
             $this->bus->dispatch(new FindEndsRequested());
         }
@@ -135,6 +142,37 @@ final readonly class Jobs
         if ($report->more) {
             // the history, or a country added: batch by batch, other jobs in between
             $this->bus->dispatch(new FindSummitsRequested(), [new DelayStamp(self::CATCH_UP_PAUSE_MILLISECONDS)]);
+        }
+    }
+
+    #[AsMessageHandler]
+    public function refreshTowns(RefreshTownsRequested $job): void
+    {
+        $report = $this->refreshTowns->run($this->clock->now());
+        if ($report->error !== null) {
+            $this->logger->warning('Towns not refreshed: {error}', ['error' => $report->error]);
+        }
+        if ($report->refreshed !== []) {
+            $this->logger->info('Towns refreshed.', ['countries' => implode(', ', $report->refreshed)]);
+            $this->bus->dispatch(new FindTownsRequested());
+        }
+        // a country that came through starts the waits from the shortest again
+        $next = $report->busy ? ($report->refreshed === [] ? $job : new RefreshTownsRequested())->next() : null;
+        if ($next !== null) {
+            $this->bus->dispatch($next, [new DelayStamp($next->waitMilliseconds())]);
+        }
+    }
+
+    #[AsMessageHandler]
+    public function findTowns(FindTownsRequested $job): void
+    {
+        $report = $this->findTowns->run($this->clock->now());
+        if ($report->checked > 0 || $report->error !== null) {
+            $this->logger->info('Towns looked for.', (array) $report);
+        }
+        if ($report->more) {
+            // the history, or a country added: batch by batch, other jobs in between
+            $this->bus->dispatch(new FindTownsRequested(), [new DelayStamp(self::CATCH_UP_PAUSE_MILLISECONDS)]);
         }
     }
 

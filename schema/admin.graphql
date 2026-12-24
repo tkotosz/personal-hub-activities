@@ -32,6 +32,8 @@ type Activity @key(fields: "id") {
   pendingTitlePushes: [PendingTitlePush!]!
   "The peaks and passes its track came within 70 meters of, in the order reached; none for virtual rides and skiing."
   summits: [ActivitySummit!]!
+  "The towns and villages its track went inside the official border of, in the order entered; none for virtual rides and skiing."
+  towns: [ActivityTown!]!
   "The weather it had, looked up once soon after it came in; null for virtual rides, indoors, and until then."
   weather: ActivityWeather
   "Where it started and ended, read once from the original file soon after it came in; null without positions (indoors), and until then."
@@ -134,6 +136,52 @@ type SummitVisit {
   "How close the track came, meters."
   distanceMeters: Float!
   isFirst: Boolean!
+}
+
+"A town or village with a local government of its own that the owner was in. The data is from OpenStreetMap (ODbL): whoever shows it names '© OpenStreetMap contributors'."
+type Town {
+  "OpenStreetMap's id of it, e.g. relation/123."
+  id: ID!
+  name: String!
+  "ISO code of its country, e.g. HU."
+  country: String!
+  "Its border, simplified to about 100 meters, to draw it: closed rings, each a list latitude, longitude, latitude, …; a ring within another one is a hole."
+  shape: [[Float!]!]!
+  "Activities that went through it."
+  visitCount: Int!
+  firstVisitAt: DateTime!
+  lastVisitAt: DateTime!
+  "Newest first."
+  visits: [TownVisit!]!
+}
+
+"A town an activity went through."
+type ActivityTown {
+  town: Town!
+  "When it first went in."
+  enteredAt: DateTime!
+  "Whether the owner had not been in it before."
+  isFirst: Boolean!
+}
+
+"An activity that went through a town."
+type TownVisit {
+  activity: Activity!
+  enteredAt: DateTime!
+  isFirst: Boolean!
+}
+
+"What the hub knows of OpenStreetMap's towns."
+type TownsStatus {
+  "The countries whose towns were read (the setting PEAK_COUNTRIES), refreshed every 30 days."
+  countries: [TownCountry!]!
+}
+
+type TownCountry {
+  "ISO code, e.g. HU."
+  country: String!
+  towns: Int!
+  refreshedAt: DateTime!
 }
 
 "What the hub knows of OpenStreetMap's peaks."
@@ -257,6 +305,9 @@ type Query {
   "Every summit reached, the one reached first most recently at the top."
   summits: [Summit!]!
   summitsStatus: SummitsStatus!
+  "Every town the owner was in, the one entered first most recently at the top."
+  towns: [Town!]!
+  townsStatus: TownsStatus!
   titleTargets: [TitleTarget!]!
 }
 

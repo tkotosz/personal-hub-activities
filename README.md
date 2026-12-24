@@ -25,7 +25,7 @@ updates merge on their own once CI passes. HTTP on port 8080: `/graphql/admin`, 
 | `FILES_LOCAL_DIR` | A local folder for the original files, used without `FILES_URL` |
 | `CONNECTIONS_URL` | The hub's connections, which keep the outside credentials |
 | `ACTIVITIES_CACHE_DIR` | Copies of files read or written; may be emptied at any time |
-| `PEAK_COUNTRIES` | The countries whose peaks are read from OpenStreetMap, ISO codes (`HU,AT`); empty: no summits |
+| `PEAK_COUNTRIES` | The countries whose peaks and towns are read from OpenStreetMap, ISO codes (`HU,AT`); empty: no summits and no towns |
 | `OVERPASS_URL` | The Overpass API server asked for them; empty: overpass-api.de |
 | `STRAVA_LINES_FROM` | Activities that started then or later get the hub's lines on Strava, a date such as `2027-01-01T00:00:00+01:00`; empty: none do |
 | `OPEN_METEO_URL` | The source of past weather; empty: Open-Meteo |
@@ -146,6 +146,23 @@ than a kilometer. Virtual rides and skiing on slopes are left out.
 
 The data is under the ODbL: whoever shows it names "© OpenStreetMap contributors".
 
+## Towns
+
+The hub collects the towns and villages an activity went through: those whose official border its track went inside,
+fields and forests included (`TownsEntered`). A town is a place with a local government of its own. Pauses in the
+recording, virtual rides and skiing are left out as with the summits.
+
+- **The towns** come from the same Overpass API server as the peaks, for the same countries, each read whole and again
+  after 30 days. How a town is marked on the map differs by country: mostly `admin_level=8`, the others are in
+  `OverpassTowns`. Look there first when a new country gives too few or too many.
+- **The borders** of a large country are hundreds of megabytes, so the answer is read as it comes, one town at a time.
+  They are kept simplified to 10 meters, and to 100 meters to draw them. Each line is simplified before the borders are
+  joined, so neighbors keep the same border between them.
+- **The activities** are checked in batches of 25 like the summits, but not before the towns of every country are known.
+  One is checked again when a town in its area was added or its border changed. A visit to a town the map no longer has
+  stays.
+- `towns`, `Activity.towns` and `townsStatus` show them, under the same license as the peaks.
+
 ## Where activities started and ended
 
 Read once from each activity's original file, soon after it comes in (the history batch by batch), so a list of all the
@@ -168,14 +185,17 @@ Virtual rides and activities without positions have none.
 
 ## The hub's own lines on Strava
 
-Below the owner's description the hub can add lines of its own (`HubLines`): the summits and the weather. They go to
-Strava only, and the hub's description stays the owner's text.
+Below the owner's description the hub can add lines of its own (`HubLines`): the summits, the new towns, the totals of
+the year and the weather. They go to Strava only, and the hub's description stays the owner's text.
 
 - **The summits** (`SummitLine`): `⛰️ Kettle Hill (1,204 m) 🆕 • ⛰️ Lantern Rock`, in the order they were reached; 🆕 is
-  one no earlier activity reached. Below them the distance, the climbing and the number of different summits of the
-  year so far, up to and with the activity: `🚴 2027: ➡️ 1,234 km • ⬆️ 12,345 m • ⛰️ 12` for rides, `🦶 …` for walks,
-  hikes and runs, `🏊 …` for swims. Virtual rides count in the rides, as in Strava's own totals, but have no line
-  themselves.
+  one no earlier activity reached.
+- **The new towns** (`TownLine`): `🏘️ 🆕 Riverton • Lakeside`, those no earlier activity was in, at most 8 and then
+  `+19 more`. No line without one. It waits until every earlier activity was checked for towns, as only then is it known
+  which are new; the number of towns below waits too.
+- **The year so far** (`YearLine`), up to and with the activity: the distance, the climbing and the number of different
+  summits and towns, `🚴 2027: ➡️ 1,234 km • ⬆️ 12,345 m • ⛰️ 12 • 🏘️ 120` for rides, `🦶 …` for walks, hikes and runs,
+  `🏊 …` for swims. Virtual rides count in the rides, as in Strava's own totals, but have no line themselves.
 - **The weather** (`WeatherLine`): `🌧️ 7 °C (feels like 4 °C) • 💨 13 km/h NW, gusts 30 km/h`. The sign is the sky; 🌡️
   when it is not known.
 

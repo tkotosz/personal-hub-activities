@@ -46,6 +46,8 @@ framework:
             App\Application\Jobs\FindWeatherRequested: jobs
             App\Application\Jobs\FindEndsRequested: jobs
             App\Application\Jobs\RefreshPeaksRequested: jobs
+            App\Application\Jobs\FindTownsRequested: jobs
+            App\Application\Jobs\RefreshTownsRequested: jobs
 
 when@memory:
     framework:

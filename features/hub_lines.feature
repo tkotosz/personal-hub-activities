@@ -1,6 +1,6 @@
 Feature: The hub's own lines on Strava
-  The hub adds lines of its own below the description on Strava: the summits the activity reached and
-  the weather it had. They take the place of the apps that did so before.
+  The hub adds lines of its own below the description on Strava: the summits the activity reached, the
+  towns that were new and the weather it had. They take the place of the apps that did so before.
 
   Rules:
   - The hub's description stays the owner's text. The lines are only added when it is sent, and only
@@ -11,7 +11,9 @@ Feature: The hub's own lines on Strava
   - A Strava export has the hub's lines in its descriptions: an import leaves them out. The lines of
     other apps stay.
   - A summit no earlier activity reached is marked as new.
-  - Below the summits are the distance, the climbing and the number of different summits of the activity's
+  - The towns no earlier activity was in are named, eight at most. They wait until every earlier
+    activity was looked at, as only then is it known which are new.
+  - Below the summits are the distance, the climbing and the number of different summits and towns of the activity's
     year so far, with itself: rides together, walks, hikes and runs together, and swims. Virtual rides count, as in Strava's own totals,
     but have no line themselves.
 
@@ -235,6 +237,63 @@ Feature: The hub's own lines on Strava
       🚴 2027: ➡️ 40 km • ⬆️ 300 m • ⛰️ 2
       """
 
+  Scenario: The new towns are named, and all of the year counted
+    Given the hub has the "cycling" activity 90 "Lakeside Cycling" started "2026-12-31 08:00"
+    And activity 90 was in the towns "Riverton"
+    And the hub has the "hiking" activity 91 "Riverton Hiking" started "2027-01-01 07:00"
+    And activity 91 was in the towns "Cedar Falls"
+    And the hub has the "road_biking" activity 92 "Riverton Cycling" started "2027-01-01 10:00"
+    And activity 92 was in the towns "Birch Hollow"
+    And activity 101 reached the summits:
+      | name        | height |
+      | Kettle Hill | 1204   |
+    And activity 101 was in the towns "Riverton, Maple Grove, Birch Hollow, Copper Creek"
+    When the names owed are sent
+    Then Strava has activity 101 described as:
+      """
+      ⛰️ Kettle Hill (1,204 m) 🆕
+      🏘️ 🆕 Maple Grove • Copper Creek
+      🚴 2027: ➡️ 40 km • ⬆️ 300 m • ⛰️ 1 • 🏘️ 4
+      """
+
+  Scenario: Without a new town, only their number
+    Given the hub has the "cycling" activity 90 "Lakeside Cycling" started "2026-12-31 08:00"
+    And activity 90 was in the towns "Riverton"
+    And activity 101 reached no summits
+    And activity 101 was in the towns "Riverton"
+    When the names owed are sent
+    Then Strava has activity 101 described as:
+      """
+      🚴 2027: ➡️ 20 km • ⬆️ 150 m • 🏘️ 1
+      """
+
+  Scenario: Many new towns are cut short
+    Given activity 101 reached no summits
+    And activity 101 was in the towns "Aa, Bb, Cc, Dd, Ee, Ff, Gg, Hh, Ii, Jj, Kk"
+    When the names owed are sent
+    Then Strava has activity 101 described as:
+      """
+      🏘️ 🆕 Aa • Bb • Cc • Dd • Ee • Ff • Gg • Hh • +3 more
+      🚴 2027: ➡️ 20 km • ⬆️ 150 m • 🏘️ 11
+      """
+
+  Scenario: The towns wait for the history
+    Given the hub has the "cycling" activity 90 "Lakeside Cycling" started "2026-12-31 08:00"
+    And activity 101 reached no summits
+    And activity 101 was in the towns "Riverton, Lakeside"
+    When the names owed are sent
+    Then Strava has activity 101 described as:
+      """
+      🚴 2027: ➡️ 20 km • ⬆️ 150 m
+      """
+    When activity 90 was in the towns "Riverton"
+    And it is 15 minutes later and the names owed are sent
+    Then Strava has activity 101 described as:
+      """
+      🏘️ 🆕 Lakeside
+      🚴 2027: ➡️ 20 km • ⬆️ 150 m • 🏘️ 2
+      """
+
   Scenario: Walks, hikes and runs together
     Given the hub has the "running" activity 90 "Riverton Running" started "2027-01-01 07:00"
     And the hub has the "hiking" activity 102 "Riverton Hiking" started "2027-01-02 09:00"
@@ -260,7 +319,7 @@ Feature: The hub's own lines on Strava
     When the names owed are sent
     Then Strava has not been sent activity 102
 
-  Scenario: An import leaves out the hub's summits, not those of another app
+  Scenario: An import leaves out the hub's summits and towns, not the summits of another app
     Given the Strava export "activities/export.zip" has "Coffee ride" started "2027-01-02 08:00" described as:
       """
       With Alex.
@@ -269,6 +328,8 @@ Feature: The hub's own lines on Strava
       🚴 2027: ➡️ 1,234 km • ⬆️ 12,345 m
       🚴 2027: ➡️ 1,234 km • ⬆️ 12,345 m • ⛰️ 12
       🏊 2027: ➡️ 3.5 km
+      🚴 2027: ➡️ 1,234 km • ⬆️ 12,345 m • ⛰️ 12 • 🏘️ 1,120
+      🏘️ 🆕 Riverton • Lakeside • +19 more
       ⛰️ Lantern Rock 🆕 • ⛰️ Kettle Hill (1,204 m)
       """
     When the owner imports the Strava export "activities/export.zip"

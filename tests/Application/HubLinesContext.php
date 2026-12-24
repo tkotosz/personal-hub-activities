@@ -12,11 +12,16 @@ use App\Domain\Peaks;
 use App\Domain\Sky;
 use App\Domain\SummitVisit;
 use App\Domain\SummitVisits;
+use App\Domain\Town;
+use App\Domain\Towns;
+use App\Domain\TownVisit;
+use App\Domain\TownVisits;
 use App\Infrastructure\InMemoryActivities;
 use App\Tests\Fakes\FrozenClock;
 use App\Tests\Fakes\RideWithGpsTarget;
 use App\Tests\Fakes\StravaTarget;
 use App\Tests\TestPeak;
+use App\Tests\TestTown;
 use Behat\Behat\Context\Context;
 use Behat\Gherkin\Node\PyStringNode;
 use Behat\Gherkin\Node\TableNode;
@@ -33,6 +38,8 @@ final class HubLinesContext implements Context
         private readonly ActivityWeathers $weathers,
         private readonly SummitVisits $visits,
         private readonly Peaks $peaks,
+        private readonly TownVisits $townVisits,
+        private readonly Towns $towns,
         private readonly FrozenClock $clock,
         private readonly StravaTarget $strava,
         private readonly RideWithGpsTarget $rideWithGps,
@@ -90,6 +97,24 @@ final class HubLinesContext implements Context
     public function reachedNone(string $garminId): void
     {
         $this->visits->record($this->idOf($garminId), null, [], $this->clock->now());
+    }
+
+    /** Ten minutes from one town to the next. */
+    #[Given('activity :garminId was in the towns :names')]
+    public function wasIn(string $garminId, string $names): void
+    {
+        $activity = Find::activity($this->activities, $garminId);
+        $towns = array_map(
+            static fn (string $name): Town => TestTown::of($name, 47.5, 47.6, 19.0, 19.1),
+            explode(', ', $names),
+        );
+        $visits = [];
+        foreach ($towns as $i => $town) {
+            $at = $activity->startedAt->modify(sprintf('+%d minutes', $i * 10));
+            $visits[] = new TownVisit($town->id, $town->name, $at);
+        }
+        $this->towns->refresh('HU', $towns, $this->clock->now());
+        $this->townVisits->record($activity->id, new Area(47.4, 47.6, 18.9, 19.1), $visits, $this->clock->now());
     }
 
     #[Then('activity :garminId is described as:')]

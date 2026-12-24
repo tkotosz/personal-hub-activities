@@ -19,6 +19,10 @@ use App\Application\ListSummits\ListSummits;
 use App\Application\ListSummits\ReadModel\PeakCountryView;
 use App\Application\ListSummits\ReadModel\SummitView;
 use App\Application\ListSummits\ReadModel\SummitVisitView;
+use App\Application\ListTowns\ListTowns;
+use App\Application\ListTowns\ReadModel\TownCountryView;
+use App\Application\ListTowns\ReadModel\TownView;
+use App\Application\ListTowns\ReadModel\TownVisitView;
 use App\Application\RenameActivity\Data\RenameCommand;
 use App\Application\RenameActivity\Error\ActivityNotFound;
 use App\Application\RenameActivity\RenameActivity;
@@ -60,6 +64,7 @@ final readonly class ActivitiesSchema
         private ActivityTotals $totals,
         private GetTrack $track,
         private ListSummits $summits,
+        private ListTowns $towns,
         private ActivityWeathers $weathers,
         private ActivityEnds $ends,
         private RenameActivity $rename,
@@ -88,6 +93,10 @@ final readonly class ActivitiesSchema
             'Query.summits' => fn (): array => array_map(self::summit(...), $this->summits->all()),
             'Query.summitsStatus' => $this->summitsStatus(...),
             'Activity.summits' => $this->summitsOf(...),
+            'Query.towns' => fn (): array => array_map(self::town(...), $this->towns->all()),
+            'Query.townsStatus' => $this->townsStatus(...),
+            'Activity.towns' => $this->townsOf(...),
+            'Town.visits' => $this->visitsToTown(...),
             'Activity.weather' => $this->weatherOf(...),
             'Activity.ends' => $this->endsOf(...),
             'Summit.visits' => $this->visitsTo(...),
@@ -204,6 +213,59 @@ final readonly class ActivitiesSchema
         $id = is_array($activity) && is_string($activity['id'] ?? null) ? $activity['id'] : '';
 
         return array_map(self::visit(...), $this->summits->ofActivity($id));
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function townsOf(mixed $activity): array
+    {
+        $id = is_array($activity) && is_string($activity['id'] ?? null) ? $activity['id'] : '';
+
+        return array_map(self::townVisit(...), $this->towns->ofActivity($id));
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function visitsToTown(mixed $town): array
+    {
+        $id = is_array($town) && is_string($town['id'] ?? null) ? $town['id'] : '';
+
+        return array_map(fn (TownVisitView $v): array => [
+            ...self::townVisit($v),
+            'activity' => self::activityOrNull($this->list->one($v->activityId)),
+        ], $this->towns->toTown($id));
+    }
+
+    /** @return array<string, mixed> */
+    private function townsStatus(): array
+    {
+        return ['countries' => array_map(static fn (TownCountryView $c): array => [
+            'country' => $c->country,
+            'towns' => $c->towns,
+            'refreshedAt' => self::time($c->refreshedAt),
+        ], $this->towns->countries())];
+    }
+
+    /** @return array<string, mixed> */
+    private static function townVisit(TownVisitView $v): array
+    {
+        return [
+            'town' => self::town($v->town),
+            'enteredAt' => self::time($v->enteredAt),
+            'isFirst' => $v->enteredAt->getTimestamp() === $v->town->firstVisitAt->getTimestamp(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private static function town(TownView $t): array
+    {
+        return [
+            'id' => $t->id,
+            'name' => $t->name,
+            'country' => $t->country,
+            'shape' => $t->shape,
+            'visitCount' => $t->visitCount,
+            'firstVisitAt' => self::time($t->firstVisitAt),
+            'lastVisitAt' => self::time($t->lastVisitAt),
+        ];
     }
 
     /** @return ?array<string, mixed> */

@@ -18,6 +18,9 @@ use App\Domain\Position;
 use App\Domain\Sky;
 use App\Domain\SummitVisit;
 use App\Domain\SummitVisits;
+use App\Domain\Towns;
+use App\Domain\TownVisit;
+use App\Domain\TownVisits;
 use App\Domain\TrackEnds;
 use App\Infrastructure\InMemoryActivities;
 use App\Kernel;
@@ -27,6 +30,7 @@ use App\Tests\TestActivity;
 use App\Tests\TestContainer;
 use App\Tests\TestFit;
 use App\Tests\TestPeak;
+use App\Tests\TestTown;
 use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
@@ -188,6 +192,46 @@ final class GraphQLTest extends TestCase
                 'isFirst' => true,
             ]],
             self::at($answer, 'data', 'activities', 'nodes', 0, 'summits'),
+        );
+    }
+
+    public function testShowsTheTowns(): void
+    {
+        $activity = TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'Ride');
+        $this->activities()->add($activity);
+        $towns = $this->container->get(Towns::class);
+        $visits = $this->container->get(TownVisits::class);
+        self::assertInstanceOf(Towns::class, $towns);
+        self::assertInstanceOf(TownVisits::class, $visits);
+        $town = TestTown::of('Riverton', 47.5, 47.6, 19.0, 19.1);
+        $at = new DateTimeImmutable('2026-12-01T09:00:00Z');
+        $towns->refresh('HU', [$town], $at);
+        $visit = new TownVisit($town->id, $town->name, $at);
+        $visits->record($activity->id, new Area(47.5, 47.6, 19.0, 19.1), [$visit], $at);
+
+        $answer = $this->query('{ towns { id name country shape visitCount firstVisitAt lastVisitAt'
+            . ' visits { activity { name } enteredAt isFirst } }'
+            . ' townsStatus { countries { country towns refreshedAt } }'
+            . ' activities { nodes { towns { town { name } enteredAt isFirst } } } }');
+
+        $time = '2026-12-01T09:00:00.000+00:00';
+        self::assertEquals([[
+            'id' => $town->id,
+            'name' => 'Riverton',
+            'country' => 'HU',
+            'shape' => [[47.5, 19.0, 47.6, 19.0, 47.6, 19.1, 47.5, 19.1]],
+            'visitCount' => 1,
+            'firstVisitAt' => $time,
+            'lastVisitAt' => $time,
+            'visits' => [['activity' => ['name' => 'Ride'], 'enteredAt' => $time, 'isFirst' => true]],
+        ]], self::at($answer, 'data', 'towns'));
+        self::assertSame(
+            ['countries' => [['country' => 'HU', 'towns' => 1, 'refreshedAt' => $time]]],
+            self::at($answer, 'data', 'townsStatus'),
+        );
+        self::assertSame(
+            [['town' => ['name' => 'Riverton'], 'enteredAt' => $time, 'isFirst' => true]],
+            self::at($answer, 'data', 'activities', 'nodes', 0, 'towns'),
         );
     }
 

@@ -10,28 +10,21 @@ use DateTimeImmutable;
  * Finds the summits a track reached: the peaks and passes that the line through its recorded
  * points comes within REACHED_WITHIN_METERS of.
  *
- * No line is drawn between two points far apart (a gap in the recording): what was in between is
- * not known. Two entries of the map for one summit (close together, one's name in the other's)
- * count once, the closer one.
+ * No line is drawn over a pause in the recording (Pause): what was in between is not known. Two
+ * entries of the map for one summit (close together, one's name in the other's) count once, the
+ * closer one.
  */
 final readonly class Summits
 {
     public const float REACHED_WITHIN_METERS = 70.0;
-    /**
-     * Two points this far apart in both distance and time are a pause in the recording: the owner
-     * may have gone any way between them, so no line joins them.
-     */
-    public const float PAUSE_METERS = 200.0;
-    public const int PAUSE_SECONDS = 120;
-    /** No line is longer than this, however quickly the next point came. */
-    public const float LONGEST_LINE_METERS = 1000.0;
     /** Two entries this close to each other, with the same name, are one summit. */
     public const float SAME_SUMMIT_METERS = 400.0;
     /** How far outside a track's area a peak may be and still be reached, with room to spare. */
     public const float MARGIN_DEGREES = 0.01;
     /**
      * The map is cut into squares of this many degrees, and a line is compared with the peaks in
-     * the squares around its end only: wide enough for LONGEST_LINE_METERS up to 60 degrees north or south.
+     * the squares around its end only: wide enough for Pause::LONGEST_LINE_METERS up to 60 degrees
+     * north or south.
      */
     private const float SQUARE_DEGREES = 0.02;
 
@@ -64,7 +57,7 @@ final readonly class Summits
             if ($here instanceof InvalidValue) {
                 continue;
             }
-            [$from, $fromTime] = $previous !== null && self::joined($previous, [$here, $point->time])
+            [$from, $fromTime] = $previous !== null && !Pause::isBetween(...$previous, to: $here, toTime: $point->time)
                 ? $previous
                 : [$here, $point->time];
             foreach ($this->around($here) as $peak) {
@@ -82,19 +75,6 @@ final readonly class Summits
         }
 
         return self::inOrder(self::withoutDoubles(array_values($closest)));
-    }
-
-    /**
-     * @param array{Position, DateTimeImmutable} $from
-     * @param array{Position, DateTimeImmutable} $to
-     */
-    private static function joined(array $from, array $to): bool
-    {
-        $meters = $from[0]->metersTo($to[0]);
-        $seconds = $to[1]->getTimestamp() - $from[1]->getTimestamp();
-
-        return $meters <= self::PAUSE_METERS
-            || ($meters <= self::LONGEST_LINE_METERS && $seconds <= self::PAUSE_SECONDS);
     }
 
     /** @return iterable<Peak> */

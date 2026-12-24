@@ -1,0 +1,51 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain;
+
+use DateTimeImmutable;
+
+/** Which towns each activity went through, and which activities were checked for them. */
+interface TownVisits
+{
+    /**
+     * The activities still to be checked, newest first: with a file, not of the given sports, and
+     * never checked, or checked before a town in their area was added or its border changed.
+     *
+     * @param list<string> $sportsLeftOut
+     * @return list<ActivityId>
+     */
+    public function due(array $sportsLeftOut, int $limit): array;
+
+    /**
+     * Whether every activity that started by then, with a file and not of the given sports, was
+     * checked at least once: only then is it known which towns were new to an activity.
+     *
+     * @param list<string> $sportsLeftOut
+     */
+    public function checkedUntil(DateTimeImmutable $at, array $sportsLeftOut): bool;
+
+    /**
+     * What a check found, in place of what an earlier one did. A visit to a town the map no longer
+     * has stays.
+     *
+     * @param ?Area $area where the activity was; null when it has no positions
+     * @param list<TownVisit> $visits
+     */
+    public function record(ActivityId $activity, ?Area $area, array $visits, DateTimeImmutable $now): void;
+
+    /** @return ?list<TownVisit> in the order they were entered; null when it was not checked yet */
+    public function of(ActivityId $activity): ?array;
+
+    /** Whether any activity was in the town before then. */
+    public function enteredBefore(string $townId, DateTimeImmutable $at): bool;
+
+    /**
+     * How many different towns activities of these sports went through that started between the two
+     * times, both included.
+     *
+     * @param non-empty-list<string> $sports
+     */
+    public function countEntered(array $sports, DateTimeImmutable $from, DateTimeImmutable $to): int;
+}
