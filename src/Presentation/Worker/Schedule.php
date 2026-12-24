@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Presentation\Worker;
 
+use App\Application\Jobs\FindEndsRequested;
 use App\Application\Jobs\FindLinksRequested;
 use App\Application\Jobs\FindSummitsRequested;
 use App\Application\Jobs\FindWeatherRequested;
@@ -16,8 +17,8 @@ use Symfony\Component\Scheduler\Schedule as SymfonySchedule;
 use Symfony\Component\Scheduler\ScheduleProviderInterface;
 
 /**
- * Every hour a Garmin sync, the links, the peaks that are due, the summits and the weather; every 15
- * minutes the title pushes (run by the worker).
+ * Every hour a Garmin sync, the links, the peaks that are due, the summits, the weather and the
+ * starts and ends; every 15 minutes the title pushes (run by the worker).
  */
 #[AsSchedule('activities')]
 final readonly class Schedule implements ScheduleProviderInterface
@@ -30,6 +31,7 @@ final readonly class Schedule implements ScheduleProviderInterface
             ->add(RecurringMessage::every('1 hour', new FindLinksRequested()))
             ->add(RecurringMessage::every('1 hour', new RefreshPeaksRequested()))
             ->add(RecurringMessage::every('1 hour', new FindSummitsRequested()))
-            ->add(RecurringMessage::every('1 hour', new FindWeatherRequested()));
+            ->add(RecurringMessage::every('1 hour', new FindWeatherRequested()))
+            ->add(RecurringMessage::every('1 hour', new FindEndsRequested()));
     }
 }

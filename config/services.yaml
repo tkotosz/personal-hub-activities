@@ -66,6 +66,8 @@ services:
         arguments:
             $countries: '%env(csv:default:empty:PEAK_COUNTRIES)%'
 
+    App\Domain\ActivityEnds: '@App\Infrastructure\DbalActivityEnds'
+
     # --- The weather each activity had, from Open-Meteo; an HTTP client without a logger, as the
     # addresses hold where the owner was.
     App\Domain\ActivityWeathers: '@App\Infrastructure\DbalActivityWeathers'
@@ -215,6 +217,7 @@ when@memory:
         App\Infrastructure\InMemorySummitViews: ~
         App\Tests\Fakes\FakePeakSource: ~
         App\Infrastructure\InMemoryActivityWeathers: ~
+        App\Infrastructure\InMemoryActivityEnds: ~
         App\Infrastructure\InMemorySentLines: ~
         App\Tests\Fakes\FakePastWeather: ~
         App\Tests\Fakes\FakeGarmin: ~
@@ -261,6 +264,7 @@ when@memory:
             arguments:
                 $countries: [HU, AT]
         App\Domain\ActivityWeathers: '@App\Infrastructure\InMemoryActivityWeathers'
+        App\Domain\ActivityEnds: '@App\Infrastructure\InMemoryActivityEnds'
         App\Domain\PastWeather: '@App\Tests\Fakes\FakePastWeather'
         App\Domain\SentLines: '@App\Infrastructure\InMemorySentLines'
         # After the days of every other feature, which has no lines (features/hub_lines.feature).

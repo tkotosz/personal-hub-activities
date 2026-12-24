@@ -6,6 +6,7 @@ use App\Tests\Application\ActivitiesContext;
 use App\Tests\Application\ActivityLinksContext;
 use App\Tests\Application\ActivityTotalsContext;
 use App\Tests\Application\ClockContext;
+use App\Tests\Application\FindEndsContext;
 use App\Tests\Application\FindSummitsContext;
 use App\Tests\Application\FindWeatherContext;
 use App\Tests\Application\GarminContext;
@@ -50,6 +51,7 @@ return new Config()->withProfile(
             PeaksContext::class,
             FindSummitsContext::class,
             FindWeatherContext::class,
+            FindEndsContext::class,
             HubLinesContext::class,
         ),
     ),
