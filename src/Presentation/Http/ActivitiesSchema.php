@@ -97,6 +97,7 @@ final readonly class ActivitiesSchema
             'Query.summitsStatus' => $this->summitsStatus(...),
             'Activity.summits' => $this->summitsOf(...),
             'Query.towns' => fn (): array => array_map(self::town(...), $this->towns->all()),
+            'Query.passedTowns' => fn (): array => array_map(self::town(...), $this->towns->passed()),
             'Query.town' => $this->oneTown(...),
             'Query.counties' => $this->countiesAround(...),
             'Query.townsStatus' => $this->townsStatus(...),
@@ -276,8 +277,8 @@ final readonly class ActivitiesSchema
     {
         return [
             'town' => self::town($v->town),
-            'enteredAt' => self::time($v->enteredAt),
-            'isFirst' => $v->enteredAt->getTimestamp() === $v->town->firstVisitAt->getTimestamp(),
+            'enteredAt' => self::time($v->at),
+            'isFirst' => $v->at->getTimestamp() === $v->town->firstVisitAt->getTimestamp(),
         ];
     }
 
@@ -288,6 +289,7 @@ final readonly class ActivitiesSchema
             'id' => $t->id,
             'name' => $t->name,
             'country' => $t->country,
+            'isCollected' => $t->isCollected,
             'shape' => $t->shape,
             'visitCount' => $t->visitCount,
             'firstVisitAt' => self::time($t->firstVisitAt),

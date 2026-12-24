@@ -60,8 +60,8 @@ final readonly class DbalTownVisits implements TownVisits
         );
         foreach ($visits as $visit) {
             $this->db->executeStatement(
-                'INSERT INTO town_visits (activity_id, town_id, entered_at) VALUES (?::uuid, ?, ?)',
-                [$id, $visit->townId, $visit->enteredAt->format(DATE_ATOM)],
+                'INSERT INTO town_visits (activity_id, town_id, entered_at, reached_at) VALUES (?::uuid, ?, ?, ?)',
+                [$id, $visit->townId, $visit->enteredAt->format(DATE_ATOM), $visit->reachedAt?->format(DATE_ATOM)],
             );
         }
         $this->db->executeStatement(
@@ -84,26 +84,27 @@ final readonly class DbalTownVisits implements TownVisits
             Row::string($row, 'id'),
             Row::string($row, 'name'),
             Row::time($row, 'entered_at'),
+            Row::nullableTime($row, 'reached_at'),
         ), $this->db->fetchAllAssociative(
-            'SELECT t.id, t.name, v.entered_at FROM town_visits v JOIN towns t ON t.id = v.town_id'
+            'SELECT t.id, t.name, v.entered_at, v.reached_at FROM town_visits v JOIN towns t ON t.id = v.town_id'
             . ' WHERE v.activity_id = ?::uuid ORDER BY v.entered_at, t.id',
             [$id],
         ));
     }
 
-    public function enteredBefore(string $townId, DateTimeImmutable $at): bool
+    public function reachedBefore(string $townId, DateTimeImmutable $at): bool
     {
         return $this->db->fetchOne(
-            'SELECT 1 FROM town_visits WHERE town_id = ? AND entered_at < ? LIMIT 1',
+            'SELECT 1 FROM town_visits WHERE town_id = ? AND reached_at < ? LIMIT 1',
             [$townId, $at->format(self::TIME)],
         ) !== false;
     }
 
-    public function countEntered(array $sports, DateTimeImmutable $from, DateTimeImmutable $to): int
+    public function countReached(array $sports, DateTimeImmutable $from, DateTimeImmutable $to): int
     {
         $row = $this->db->fetchAssociative(
             'SELECT count(DISTINCT v.town_id) AS towns FROM town_visits v JOIN activities a ON a.id = v.activity_id'
-            . ' WHERE a.sport IN (:sports) AND a.started_at BETWEEN :from AND :to',
+            . ' WHERE v.reached_at IS NOT NULL AND a.sport IN (:sports) AND a.started_at BETWEEN :from AND :to',
             ['sports' => $sports, 'from' => $from->format(self::TIME), 'to' => $to->format(self::TIME)],
             ['sports' => ArrayParameterType::STRING],
         );

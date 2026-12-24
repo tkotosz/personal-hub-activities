@@ -207,17 +207,22 @@ final class GraphQLTest extends TestCase
         self::assertInstanceOf(TownVisits::class, $visits);
         $town = TestTown::of('Riverton', 47.5, 47.6, 19.0, 19.1);
         $at = new DateTimeImmutable('2026-12-01T09:00:00Z');
-        $towns->refresh('HU', [$town], $at);
-        $visit = new TownVisit($town->id, $town->name, $at);
+        $passed = TestTown::of('Lakeside', 47.6, 47.7, 19.0, 19.1);
+        $entered = [
+            new TownVisit($town->id, $town->name, $at, $at),
+            new TownVisit($passed->id, $passed->name, $at, null),
+        ];
+        $towns->refresh('HU', [$town, $passed], $at);
         $counties = $this->container->get(Counties::class);
         self::assertInstanceOf(Counties::class, $counties);
         $around = TestTown::of('Eastshire', 47.0, 48.0, 18.0, 20.0)->shape;
         $counties->refresh('HU', [County::fromTrusted('relation/7', 'Eastshire', $around)], $at);
-        $visits->record($activity->id, new Area(47.5, 47.6, 19.0, 19.1), [$visit], $at);
+        $visits->record($activity->id, new Area(47.5, 47.6, 19.0, 19.1), $entered, $at);
 
-        $answer = $this->query('{ towns { id name country shape visitCount firstVisitAt lastVisitAt'
+        $answer = $this->query('{ towns { id name country isCollected shape visitCount firstVisitAt lastVisitAt'
             . ' visits { activity { name } enteredAt isFirst } }'
             . ' town(id: "' . $town->id . '") { name visits { activity { name } } }'
+            . ' passedTowns { name isCollected visitCount visits { activity { name } } }'
             . ' none: town(id: "relation/0") { name }'
             . ' counties { id name country shape }'
             . ' townsStatus { countries { country towns refreshedAt } }'
@@ -228,6 +233,7 @@ final class GraphQLTest extends TestCase
             'id' => $town->id,
             'name' => 'Riverton',
             'country' => 'HU',
+            'isCollected' => true,
             'shape' => [[47.5, 19.0, 47.6, 19.0, 47.6, 19.1, 47.5, 19.1]],
             'visitCount' => 1,
             'firstVisitAt' => $time,
@@ -238,13 +244,19 @@ final class GraphQLTest extends TestCase
             ['name' => 'Riverton', 'visits' => [['activity' => ['name' => 'Ride']]]],
             self::at($answer, 'data', 'town'),
         );
+        self::assertSame([[
+            'name' => 'Lakeside',
+            'isCollected' => false,
+            'visitCount' => 1,
+            'visits' => [['activity' => ['name' => 'Ride']]],
+        ]], self::at($answer, 'data', 'passedTowns'));
         self::assertNull(self::at($answer, 'data', 'none'));
         self::assertEquals(
             [['id' => 'relation/7', 'name' => 'Eastshire', 'country' => 'HU', 'shape' => $around->rings]],
             self::at($answer, 'data', 'counties'),
         );
         self::assertSame(
-            ['countries' => [['country' => 'HU', 'towns' => 1, 'refreshedAt' => $time]]],
+            ['countries' => [['country' => 'HU', 'towns' => 2, 'refreshedAt' => $time]]],
             self::at($answer, 'data', 'townsStatus'),
         );
         self::assertSame(

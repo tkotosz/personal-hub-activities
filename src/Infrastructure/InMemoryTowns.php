@@ -31,7 +31,10 @@ final class InMemoryTowns implements Towns
             unset($this->towns[$id]);
         }
         foreach ($towns as $town) {
-            $isSame = ($before[$town->id] ?? null)?->outline->rings === $town->outline->rings;
+            $old = $before[$town->id] ?? null;
+            $isSame = $old !== null && $old->outline->rings === $town->outline->rings
+                && $old->center?->latitude === $town->center?->latitude
+                && $old->center?->longitude === $town->center?->longitude;
             $this->towns[$town->id] = $this->known[$town->id] = $town;
             $this->countryOf[$town->id] = $country;
             $this->changedAt[$town->id] = $isSame ? $this->changedAt[$town->id] : $now;
@@ -63,7 +66,7 @@ final class InMemoryTowns implements Towns
         return isset($this->towns[$id]);
     }
 
-    /** Whether a town in the area was added or its border changed after the given time. */
+    /** Whether a town in the area was added or its border or center changed after the given time. */
     public function changedWithin(Area $area, DateTimeImmutable $since): bool
     {
         return array_any($this->within($area), fn (Town $t): bool => $this->changedAt[$t->id] > $since);

@@ -1,10 +1,12 @@
-Feature: Towns an activity went through
+Feature: Towns an activity reached
   The hub collects the towns and villages the owner was in, from the recorded track.
 
   Rules:
-  - A town is collected when the track goes inside its official border, fields and forests included.
-  - Every activity with a file is checked once, and again when a town around it is added or its
-    border changes.
+  - A town is collected when the track comes within a kilometer of its center, inside its official
+    border. In these towns the center is in the middle.
+  - A town whose border was only crossed is passed: known, but still to visit.
+  - Every activity with a file is checked once, and again when a town around it is added, or its
+    border or center changes.
   - Nothing is checked before the towns of every country are known.
   - Virtual rides and skiing on slopes do not count.
   - A visit stays when the map loses the town.
@@ -20,6 +22,21 @@ Feature: Towns an activity went through
     And the hub has the "cycling" activity 101 recorded from 47.6500, 19.0500 to 47.5500, 19.0500
     When the towns gone through are looked for
     Then activity 101 went through "Lakeside, Riverton"
+
+  Scenario: Crossing only the outskirts is not being there
+    Given the towns are refreshed
+    And the hub has the "cycling" activity 101 recorded from 47.6500, 19.0700 to 47.5500, 19.0700
+    When the towns gone through are looked for
+    Then activity 101 went through no town
+    And "Lakeside, Riverton" are still to visit
+
+  Scenario: A town passed before and reached now is collected
+    Given the towns are refreshed
+    And the hub has the "cycling" activity 101 recorded from 47.5700, 19.0500 to 47.5800, 19.0500
+    And the hub has the "cycling" activity 102 recorded from 47.5700, 19.0500 to 47.5500, 19.0500
+    When the towns gone through are looked for
+    Then the owner was in "Riverton" 1 times
+    And no town is still to visit
 
   Scenario: Passing by outside the border is not being there
     Given the towns are refreshed
@@ -57,7 +74,7 @@ Feature: Towns an activity went through
   Scenario: A town whose border grew is found in the history
     Given the map has the town "Birch Hollow" from 47.80 to 47.90
     And the towns are refreshed
-    And the hub has the "cycling" activity 101 recorded from 47.7500, 19.0500 to 47.6500, 19.0500
+    And the hub has the "cycling" activity 101 recorded from 47.7950, 19.0500 to 47.6500, 19.0500
     And the towns gone through were looked for
     When it is 31 days later
     And the map has the town "Birch Hollow" from 47.70 to 47.90

@@ -32,7 +32,7 @@ type Activity @key(fields: "id") {
   pendingTitlePushes: [PendingTitlePush!]!
   "The peaks and passes its track came within 70 meters of, in the order reached; none for virtual rides and skiing."
   summits: [ActivitySummit!]!
-  "The towns and villages its track went inside the official border of, in the order entered; none for virtual rides and skiing."
+  "The towns and villages it reached: its track came within a kilometer of their center, inside the official border. In that order; none for virtual rides and skiing."
   towns: [ActivityTown!]!
   "The weather it had, looked up once soon after it came in; null for virtual rides, indoors, and until then."
   weather: ActivityWeather
@@ -147,7 +147,9 @@ type Town {
   country: String!
   "Its border, simplified to about 100 meters, to draw it: closed rings, each a list latitude, longitude, latitude, …; a ring within another one is a hole."
   shape: [[Float!]!]!
-  "Activities that went through it."
+  "Whether any activity reached it, coming within a kilometer of its center. False for one of `passedTowns`; then the visits are the activities that only went inside its border."
+  isCollected: Boolean!
+  "Activities that reached it."
   visitCount: Int!
   firstVisitAt: DateTime!
   lastVisitAt: DateTime!
@@ -166,16 +168,16 @@ type County {
   shape: [[Float!]!]!
 }
 
-"A town an activity went through."
+"A town an activity reached."
 type ActivityTown {
   town: Town!
-  "When it first went in."
+  "When it came near its center first."
   enteredAt: DateTime!
   "Whether the owner had not been in it before."
   isFirst: Boolean!
 }
 
-"An activity that went through a town."
+"An activity that reached a town; of one of `passedTowns`, that went inside its border."
 type TownVisit {
   activity: Activity!
   enteredAt: DateTime!
@@ -316,11 +318,13 @@ type Query {
   "Every summit reached, the one reached first most recently at the top."
   summits: [Summit!]!
   summitsStatus: SummitsStatus!
-  "Every town the owner was in, the one entered first most recently at the top."
+  "Every collected town, the one reached first most recently at the top."
   towns: [Town!]!
-  "One of them, to ask for its visits: for every town at once they take seconds. Null when no activity went through it."
+  "The towns whose official border was crossed, but that no activity reached: still to visit."
+  passedTowns: [Town!]!
+  "One of them, to ask for its visits: for every town at once they take seconds. Null when no activity went inside its border."
   town(id: ID!): Town
-  "The counties with a town the owner was in, to draw them around the towns; none for a country without counties."
+  "The counties with a collected town, to draw them around the towns; none for a country without counties."
   counties: [County!]!
   townsStatus: TownsStatus!
   titleTargets: [TitleTarget!]!

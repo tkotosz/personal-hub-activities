@@ -6,6 +6,7 @@ namespace App\Infrastructure;
 
 use App\Domain\Area;
 use App\Domain\Outline;
+use App\Domain\Position;
 use App\Domain\Town;
 use App\Domain\Towns;
 use DateTimeImmutable;
@@ -66,7 +67,7 @@ final readonly class DbalTowns implements Towns
     public function within(Area $area): array
     {
         $rows = $this->db->fetchAllAssociative(
-            'SELECT id, name, outline, shape FROM towns WHERE gone_at IS NULL'
+            'SELECT id, name, outline, shape, center_latitude, center_longitude FROM towns WHERE gone_at IS NULL'
             . ' AND south <= ? AND north >= ? AND west <= ? AND east >= ? ORDER BY id',
             [$area->north, $area->south, $area->east, $area->west],
         );
@@ -76,6 +77,10 @@ final readonly class DbalTowns implements Towns
             Row::string($row, 'name'),
             Outline::fromTrusted(Rings::read(Row::string($row, 'outline'))),
             Outline::fromTrusted(Rings::read(Row::string($row, 'shape'))),
+            $row['center_latitude'] === null ? null : Position::fromTrusted(
+                Row::float($row, 'center_latitude'),
+                Row::float($row, 'center_longitude'),
+            ),
         ), $rows);
     }
 
@@ -87,16 +92,22 @@ final readonly class DbalTowns implements Towns
         }
         $this->db->executeStatement(<<<'SQL'
             INSERT INTO towns
-                (id, country, name, south, north, west, east, outline, shape, changed_at, seen_at, gone_at)
-            SELECT id, :country, name, south, north, west, east, outline, shape, :now::timestamptz,
-                :now::timestamptz, NULL
+                (id, country, name, south, north, west, east, outline, shape,
+                    center_latitude, center_longitude, changed_at, seen_at, gone_at)
+            SELECT id, :country, name, south, north, west, east, outline, shape,
+                center_latitude, center_longitude, :now::timestamptz, :now::timestamptz, NULL
             FROM jsonb_to_recordset(:rows::jsonb) AS r (id text, name text, south double precision,
-                north double precision, west double precision, east double precision, outline jsonb, shape jsonb)
+                north double precision, west double precision, east double precision, outline jsonb, shape jsonb,
+                center_latitude double precision, center_longitude double precision)
             ON CONFLICT (id) DO UPDATE SET country = excluded.country, name = excluded.name,
                 south = excluded.south, north = excluded.north, west = excluded.west, east = excluded.east,
-                outline = excluded.outline, shape = excluded.shape, seen_at = excluded.seen_at, gone_at = NULL,
+                outline = excluded.outline, shape = excluded.shape,
+                center_latitude = excluded.center_latitude, center_longitude = excluded.center_longitude,
+                seen_at = excluded.seen_at, gone_at = NULL,
                 changed_at = CASE
-                    WHEN towns.gone_at IS NOT NULL OR towns.outline <> excluded.outline THEN excluded.changed_at
+                    WHEN towns.gone_at IS NOT NULL OR towns.outline <> excluded.outline
+                        OR towns.center_latitude IS DISTINCT FROM excluded.center_latitude
+                        OR towns.center_longitude IS DISTINCT FROM excluded.center_longitude THEN excluded.changed_at
                     ELSE towns.changed_at END
             SQL, ['country' => $country, 'now' => $at, 'rows' => json_encode(array_values($rows))]);
     }
@@ -115,6 +126,8 @@ final readonly class DbalTowns implements Towns
             'east' => $area->east,
             'outline' => $town->outline->rings,
             'shape' => $town->shape->rings,
+            'center_latitude' => $town->center?->latitude,
+            'center_longitude' => $town->center?->longitude,
         ];
     }
 }

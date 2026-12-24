@@ -66,22 +66,25 @@ final class InMemoryTownVisits implements TownVisits
         return $visits;
     }
 
-    public function enteredBefore(string $townId, DateTimeImmutable $at): bool
+    public function reachedBefore(string $townId, DateTimeImmutable $at): bool
     {
         return array_any(
             array_merge(...array_values($this->all())),
-            static fn (TownVisit $v): bool => $v->townId === $townId && $v->enteredAt < $at,
+            static fn (TownVisit $v): bool => $v->townId === $townId
+                && $v->reachedAt !== null && $v->reachedAt < $at,
         );
     }
 
-    public function countEntered(array $sports, DateTimeImmutable $from, DateTimeImmutable $to): int
+    public function countReached(array $sports, DateTimeImmutable $from, DateTimeImmutable $to): int
     {
         $towns = [];
         foreach ($this->activities->all() as $activity) {
             $counts = in_array($activity->sport->asString(), $sports, true)
                 && $activity->startedAt >= $from && $activity->startedAt <= $to;
             foreach ($counts ? $this->visits[$activity->id->asString()] ?? [] : [] as $visit) {
-                $towns[$visit->townId] = true;
+                if ($visit->reachedAt !== null) {
+                    $towns[$visit->townId] = true;
+                }
             }
         }
 

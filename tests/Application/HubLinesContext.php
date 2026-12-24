@@ -111,7 +111,7 @@ final class HubLinesContext implements Context
         $visits = [];
         foreach ($towns as $i => $town) {
             $at = $activity->startedAt->modify(sprintf('+%d minutes', $i * 10));
-            $visits[] = new TownVisit($town->id, $town->name, $at);
+            $visits[] = new TownVisit($town->id, $town->name, $at, $at);
         }
         $this->towns->refresh('HU', $towns, $this->clock->now());
         $this->townVisits->record($activity->id, new Area(47.4, 47.6, 18.9, 19.1), $visits, $this->clock->now());

@@ -16,13 +16,19 @@ final readonly class ListTowns
     {
     }
 
-    /** @return list<TownView> */
+    /** @return list<TownView> the collected ones */
     public function all(): array
     {
         return $this->views->all();
     }
 
-    /** Null: no activity went through it. */
+    /** @return list<TownView> those whose border was crossed, but that no activity reached */
+    public function passed(): array
+    {
+        return $this->views->passed();
+    }
+
+    /** Null: no activity went inside its border. */
     public function one(string $townId): ?TownView
     {
         return $this->views->one($townId);

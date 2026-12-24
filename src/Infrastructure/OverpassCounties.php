@@ -26,12 +26,12 @@ final readonly class OverpassCounties implements CountySource
         $level = self::LEVEL[$country] ?? self::LEVEL_MOSTLY;
         $marked = sprintf('[admin_level=%d]["ISO3166-2"~"^%s-"]', $level, $country);
         $counties = [];
-        foreach ($this->borders->of($country, $marked) as ['id' => $id, 'name' => $name, 'border' => $border]) {
-            $shape = $border->simpler(OverpassBorders::SHAPE_METERS)->outline();
-            $county = $shape === null ? null : County::from($id, $name, $shape);
+        foreach ($this->borders->of($country, $marked) as $found) {
+            $shape = $found->lines->simpler(OverpassBorders::SHAPE_METERS)->outline();
+            $county = $shape === null ? null : County::from($found->id, $found->name, $shape);
             if ($county instanceof County) {
                 // by id: the map may name one twice
-                $counties[$id] = $county;
+                $counties[$found->id] = $county;
             }
         }
 

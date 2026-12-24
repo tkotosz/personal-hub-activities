@@ -19,11 +19,12 @@ final readonly class InMemoryTownViews implements TownViews
 
     public function all(): array
     {
-        $towns = array_values($this->views());
-        usort($towns, static fn (TownView $a, TownView $b): int
-            => [$b->firstVisitAt, $a->id] <=> [$a->firstVisitAt, $b->id]);
+        return $this->towns(true);
+    }
 
-        return $towns;
+    public function passed(): array
+    {
+        return $this->towns(false);
     }
 
     public function one(string $townId): ?TownView
@@ -33,24 +34,36 @@ final readonly class InMemoryTownViews implements TownViews
 
     public function ofActivity(string $activityId): array
     {
-        $visits = array_values(array_filter(
-            $this->visitViews(),
-            static fn (TownVisitView $v): bool => $v->activityId === strtolower($activityId),
-        ));
-        usort($visits, static fn (TownVisitView $a, TownVisitView $b): int => $a->enteredAt <=> $b->enteredAt);
+        $towns = $this->views();
+        $reached = [];
+        foreach ($this->visits->all()[strtolower($activityId)] ?? [] as $visit) {
+            if ($visit->reachedAt !== null) {
+                $reached[] = new TownVisitView($towns[$visit->townId], strtolower($activityId), $visit->reachedAt);
+            }
+        }
+        usort($reached, static fn (TownVisitView $a, TownVisitView $b): int => $a->at <=> $b->at);
 
-        return $visits;
+        return $reached;
     }
 
     public function toTown(string $townId): array
     {
-        $visits = array_values(array_filter(
-            $this->visitViews(),
-            static fn (TownVisitView $v): bool => $v->town->id === $townId,
-        ));
-        usort($visits, static fn (TownVisitView $a, TownVisitView $b): int => $b->enteredAt <=> $a->enteredAt);
+        $town = $this->one($townId);
+        if ($town === null) {
+            return [];
+        }
+        $views = [];
+        foreach ($this->visits->all() as $activityId => $visits) {
+            foreach ($visits as $visit) {
+                $at = $town->isCollected ? $visit->reachedAt : $visit->enteredAt;
+                if ($visit->townId === $townId && $at !== null) {
+                    $views[] = new TownVisitView($town, $activityId, $at);
+                }
+            }
+        }
+        usort($views, static fn (TownVisitView $a, TownVisitView $b): int => $b->at <=> $a->at);
 
-        return $visits;
+        return $views;
     }
 
     public function countries(): array
@@ -63,18 +76,17 @@ final readonly class InMemoryTownViews implements TownViews
         return $views;
     }
 
-    /** @return list<TownVisitView> */
-    private function visitViews(): array
+    /** @return list<TownView> */
+    private function towns(bool $isCollected): array
     {
-        $towns = $this->views();
-        $views = [];
-        foreach ($this->visits->all() as $activityId => $visits) {
-            foreach ($visits as $visit) {
-                $views[] = new TownVisitView($towns[$visit->townId], $activityId, $visit->enteredAt);
-            }
-        }
+        $towns = array_values(array_filter(
+            $this->views(),
+            static fn (TownView $t): bool => $t->isCollected === $isCollected,
+        ));
+        usort($towns, static fn (TownView $a, TownView $b): int
+            => [$b->firstVisitAt, $a->id] <=> [$a->firstVisitAt, $b->id]);
 
-        return $views;
+        return $towns;
     }
 
     /** @return array<string, TownView> by id */
@@ -90,14 +102,16 @@ final readonly class InMemoryTownViews implements TownViews
 
         return array_map(function (array $visits): TownView {
             $town = $this->towns->known($visits[0]->townId);
-            $times = array_map(static fn (TownVisit $v) => $v->enteredAt, $visits);
+            $reached = array_filter(array_map(static fn (TownVisit $v) => $v->reachedAt, $visits));
+            $times = $reached === [] ? array_map(static fn (TownVisit $v) => $v->enteredAt, $visits) : $reached;
 
             return new TownView(
                 $town->id,
                 $town->name,
                 $this->towns->countryOf($town->id),
+                $reached !== [],
                 $town->shape->rings,
-                count($visits),
+                count($times),
                 min($times),
                 max($times),
             );
