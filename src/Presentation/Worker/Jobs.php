@@ -113,6 +113,11 @@ final readonly class Jobs
             $this->logger->info('Peaks refreshed.', ['countries' => implode(', ', $report->refreshed)]);
             $this->bus->dispatch(new FindSummitsRequested());
         }
+        // a country that came through starts the waits from the shortest again
+        $next = $report->busy ? ($report->refreshed === [] ? $job : new RefreshPeaksRequested())->next() : null;
+        if ($next !== null) {
+            $this->bus->dispatch($next, [new DelayStamp($next->waitMilliseconds())]);
+        }
     }
 
     #[AsMessageHandler]
