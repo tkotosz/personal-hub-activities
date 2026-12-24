@@ -71,10 +71,15 @@ services:
     App\Domain\TownVisits: '@App\Infrastructure\DbalTownVisits'
     App\Domain\TownSource: '@App\Infrastructure\OverpassTowns'
     App\Application\ListTowns\ReadModel\TownViews: '@App\Infrastructure\DbalTownViews'
-    App\Infrastructure\OverpassTowns:
+    App\Domain\Counties: '@App\Infrastructure\DbalCounties'
+    App\Domain\CountySource: '@App\Infrastructure\OverpassCounties'
+    App\Infrastructure\OverpassBorders:
         arguments:
             $url: '%env(default:overpass_url:OVERPASS_URL)%'
     App\Application\RefreshTowns\RefreshTowns:
+        arguments:
+            $countries: '%env(csv:default:empty:PEAK_COUNTRIES)%'
+    App\Application\RefreshCounties\RefreshCounties:
         arguments:
             $countries: '%env(csv:default:empty:PEAK_COUNTRIES)%'
     App\Application\FindTowns\FindTowns:
@@ -239,6 +244,8 @@ when@memory:
         App\Infrastructure\InMemoryTownVisits: ~
         App\Infrastructure\InMemoryTownViews: ~
         App\Tests\Fakes\FakeTownSource: ~
+        App\Infrastructure\InMemoryCounties: ~
+        App\Tests\Fakes\FakeCountySource: ~
         App\Infrastructure\InMemoryActivityWeathers: ~
         App\Infrastructure\InMemoryActivityEnds: ~
         App\Infrastructure\InMemorySentLines: ~
@@ -289,8 +296,13 @@ when@memory:
         App\Domain\Towns: '@App\Infrastructure\InMemoryTowns'
         App\Domain\TownVisits: '@App\Infrastructure\InMemoryTownVisits'
         App\Domain\TownSource: '@App\Tests\Fakes\FakeTownSource'
+        App\Domain\Counties: '@App\Infrastructure\InMemoryCounties'
+        App\Domain\CountySource: '@App\Tests\Fakes\FakeCountySource'
         App\Application\ListTowns\ReadModel\TownViews: '@App\Infrastructure\InMemoryTownViews'
         App\Application\RefreshTowns\RefreshTowns:
+            arguments:
+                $countries: [HU, AT]
+        App\Application\RefreshCounties\RefreshCounties:
             arguments:
                 $countries: [HU, AT]
         App\Application\FindTowns\FindTowns:

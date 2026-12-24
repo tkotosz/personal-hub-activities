@@ -155,6 +155,17 @@ type Town {
   visits: [TownVisit!]!
 }
 
+"A county, province or state. The data is from OpenStreetMap (ODbL): whoever shows it names '© OpenStreetMap contributors'."
+type County {
+  "OpenStreetMap's id of it, e.g. relation/123."
+  id: ID!
+  name: String!
+  "ISO code of its country, e.g. HU."
+  country: String!
+  "Its border as a town's shape; where two counties or a county and a town meet, they have the same corners."
+  shape: [[Float!]!]!
+}
+
 "A town an activity went through."
 type ActivityTown {
   town: Town!
@@ -309,6 +320,8 @@ type Query {
   towns: [Town!]!
   "One of them, to ask for its visits: for every town at once they take seconds. Null when no activity went through it."
   town(id: ID!): Town
+  "The counties with a town the owner was in, to draw them around the towns; none for a country without counties."
+  counties: [County!]!
   townsStatus: TownsStatus!
   titleTargets: [TitleTarget!]!
 }

@@ -19,7 +19,9 @@ use App\Application\ListSummits\ListSummits;
 use App\Application\ListSummits\ReadModel\PeakCountryView;
 use App\Application\ListSummits\ReadModel\SummitView;
 use App\Application\ListSummits\ReadModel\SummitVisitView;
+use App\Application\ListTowns\CountiesAround;
 use App\Application\ListTowns\ListTowns;
+use App\Application\ListTowns\ReadModel\CountyView;
 use App\Application\ListTowns\ReadModel\TownCountryView;
 use App\Application\ListTowns\ReadModel\TownView;
 use App\Application\ListTowns\ReadModel\TownVisitView;
@@ -65,6 +67,7 @@ final readonly class ActivitiesSchema
         private GetTrack $track,
         private ListSummits $summits,
         private ListTowns $towns,
+        private CountiesAround $counties,
         private ActivityWeathers $weathers,
         private ActivityEnds $ends,
         private RenameActivity $rename,
@@ -95,6 +98,7 @@ final readonly class ActivitiesSchema
             'Activity.summits' => $this->summitsOf(...),
             'Query.towns' => fn (): array => array_map(self::town(...), $this->towns->all()),
             'Query.town' => $this->oneTown(...),
+            'Query.counties' => $this->countiesAround(...),
             'Query.townsStatus' => $this->townsStatus(...),
             'Activity.towns' => $this->townsOf(...),
             'Town.visits' => $this->visitsToTown(...),
@@ -244,6 +248,17 @@ final readonly class ActivitiesSchema
             ...self::townVisit($v),
             'activity' => self::activityOrNull($this->list->one($v->activityId)),
         ], $this->towns->toTown($id));
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function countiesAround(): array
+    {
+        return array_map(static fn (CountyView $c): array => [
+            'id' => $c->id,
+            'name' => $c->name,
+            'country' => $c->country,
+            'shape' => $c->shape,
+        ], $this->counties->run());
     }
 
     /** @return array<string, mixed> */

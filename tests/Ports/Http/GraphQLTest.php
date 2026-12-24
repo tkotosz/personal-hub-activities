@@ -11,6 +11,8 @@ use App\Domain\ActivityFiles;
 use App\Domain\ActivityWeather;
 use App\Domain\ActivityWeathers;
 use App\Domain\Area;
+use App\Domain\Counties;
+use App\Domain\County;
 use App\Domain\ExternalIds;
 use App\Domain\PeakKind;
 use App\Domain\Peaks;
@@ -207,12 +209,17 @@ final class GraphQLTest extends TestCase
         $at = new DateTimeImmutable('2026-12-01T09:00:00Z');
         $towns->refresh('HU', [$town], $at);
         $visit = new TownVisit($town->id, $town->name, $at);
+        $counties = $this->container->get(Counties::class);
+        self::assertInstanceOf(Counties::class, $counties);
+        $around = TestTown::of('Eastshire', 47.0, 48.0, 18.0, 20.0)->shape;
+        $counties->refresh('HU', [County::fromTrusted('relation/7', 'Eastshire', $around)], $at);
         $visits->record($activity->id, new Area(47.5, 47.6, 19.0, 19.1), [$visit], $at);
 
         $answer = $this->query('{ towns { id name country shape visitCount firstVisitAt lastVisitAt'
             . ' visits { activity { name } enteredAt isFirst } }'
             . ' town(id: "' . $town->id . '") { name visits { activity { name } } }'
             . ' none: town(id: "relation/0") { name }'
+            . ' counties { id name country shape }'
             . ' townsStatus { countries { country towns refreshedAt } }'
             . ' activities { nodes { towns { town { name } enteredAt isFirst } } } }');
 
@@ -232,6 +239,10 @@ final class GraphQLTest extends TestCase
             self::at($answer, 'data', 'town'),
         );
         self::assertNull(self::at($answer, 'data', 'none'));
+        self::assertEquals(
+            [['id' => 'relation/7', 'name' => 'Eastshire', 'country' => 'HU', 'shape' => $around->rings]],
+            self::at($answer, 'data', 'counties'),
+        );
         self::assertSame(
             ['countries' => [['country' => 'HU', 'towns' => 1, 'refreshedAt' => $time]]],
             self::at($answer, 'data', 'townsStatus'),
