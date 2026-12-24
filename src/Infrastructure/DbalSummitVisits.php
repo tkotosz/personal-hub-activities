@@ -89,4 +89,12 @@ final readonly class DbalSummitVisits implements SummitVisits
             [$id],
         ));
     }
+
+    public function reachedBefore(string $peakId, DateTimeImmutable $at): bool
+    {
+        return $this->db->fetchOne(
+            'SELECT 1 FROM summit_visits WHERE peak_id = ? AND reached_at < ? LIMIT 1',
+            [$peakId, $at->format('Y-m-d\TH:i:s.uP')],
+        ) !== false;
+    }
 }

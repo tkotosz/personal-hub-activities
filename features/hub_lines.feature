@@ -10,7 +10,8 @@ Feature: The hub's own lines on Strava
   - A name never waits for the lines: they follow with the next names that are sent.
   - A Strava export has the hub's lines in its descriptions: an import leaves them out. The lines of
     other apps stay.
-  - An activity without a summit has the climbing of its year so far, with itself: rides together, and
+  - A summit no earlier activity reached is marked as new.
+  - Below the summits is the climbing of the activity's year so far, with itself: rides together, and
     walks, hikes and runs together. Virtual rides count, as in Strava's own totals, but have no line
     themselves.
 
@@ -174,11 +175,28 @@ Feature: The hub's own lines on Strava
     When the names owed are sent
     Then Strava has activity 101 described as:
       """
-      ⛰️ Lantern Rock • ⛰️ Kettle Hill (1,204 m)
+      ⛰️ Lantern Rock 🆕 • ⛰️ Kettle Hill (1,204 m) 🆕
+      🚴⬆️ 2027 = 150 m
       🌡️ 7 °C (feels like 4 °C) • 💨 13 km/h NW, gusts 30 km/h
       """
 
-  Scenario: Without a summit, the climbing of the year so far
+  Scenario: Only a summit reached for the first time is marked as new
+    Given the hub has the "hiking" activity 90 "Riverton Hiking" started "2026-06-01 07:00"
+    And activity 90 reached the summits:
+      | name        | height |
+      | Kettle Hill | 1204   |
+    And activity 101 reached the summits:
+      | name         | height |
+      | Kettle Hill  | 1204   |
+      | Lantern Rock |        |
+    When the names owed are sent
+    Then Strava has activity 101 described as:
+      """
+      ⛰️ Kettle Hill (1,204 m) • ⛰️ Lantern Rock 🆕
+      🚴⬆️ 2027 = 150 m
+      """
+
+  Scenario: Without a summit, only the climbing of the year so far
     Given the hub has the "hiking" activity 90 "Riverton Hiking" started "2027-01-01 07:00"
     And the hub has the "road_biking" activity 91 "Riverton Cycling" started "2027-01-01 10:00"
     And the hub has the "virtual_ride" activity 92 "Virtual Cycling" started "2027-01-01 18:00"
@@ -216,7 +234,7 @@ Feature: The hub's own lines on Strava
       ⛰️ Kettle Hill (437 m) | 🌐 summits.example.com
 
       🚴⬆️ 2027 = 12,345 m
-      ⛰️ Lantern Rock • ⛰️ Kettle Hill (1,204 m)
+      ⛰️ Lantern Rock 🆕 • ⛰️ Kettle Hill (1,204 m)
       """
     When the owner imports the Strava export "activities/export.zip"
     Then activity 101 is described as:

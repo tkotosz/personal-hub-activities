@@ -15,9 +15,10 @@ use DateTimeZone;
 use function Safe\preg_match;
 
 /**
- * The summits in the order they were reached: `⛰️ Kettle Hill (1,204 m) • ⛰️ Lantern Rock`; the
- * height is left out when the map does not say it. An activity without a summit has the climbing
- * of its year so far, up to and with itself, so a later activity never changes it:
+ * The summits in the order they were reached: `⛰️ Kettle Hill (1,204 m) 🆕 • ⛰️ Lantern Rock`; the
+ * height is left out when the map does not say it, and 🆕 is one no earlier activity reached.
+ * Below them, or alone without a summit, the climbing of the activity's year so far, up to and with
+ * itself, so a later activity never changes it:
  * `🚴⬆️ 2027 = 12,345 m` for rides, `🦶⬆️ …` for walks, hikes and runs, none for other sports.
  * Virtual rides count in the rides, as in Strava's own totals, but have no line themselves: the app
  * they were ridden in writes their description.
@@ -25,6 +26,7 @@ use function Safe\preg_match;
 final readonly class SummitLine implements HubLine
 {
     private const string SUMMIT = '⛰️ ';
+    private const string FIRST_TIME = ' 🆕';
     /** Garmin's sports by the sign of their climbing. */
     private const array CLIMBING = [
         '🚴' => [
@@ -49,11 +51,14 @@ final readonly class SummitLine implements HubLine
         // Without a recording there is nothing to look for summits in.
         $visits = $activity->filePath === null ? [] : $this->visits->of($activity->id);
         if ($visits === null) {
-            // Not looked for yet: the line follows once it is known which one it is.
+            // Not looked for yet: the climbing waits for them, so that both are sent at once.
             return null;
         }
 
-        return $visits === [] ? $this->climbing($activity) : implode(' • ', array_map(self::summit(...), $visits));
+        $lines = [implode(' • ', array_map($this->summit(...), $visits)), $this->climbing($activity) ?? ''];
+        $lines = array_filter($lines, static fn (string $line): bool => $line !== '');
+
+        return $lines === [] ? null : implode("\n", $lines);
     }
 
     public function recognizes(string $line): bool
@@ -63,11 +68,13 @@ final readonly class SummitLine implements HubLine
             || preg_match('/^(🚴|🦶)⬆️ \d{4} = [\d,]+ m$/u', $line) === 1;
     }
 
-    private static function summit(SummitVisit $visit): string
+    private function summit(SummitVisit $visit): string
     {
         $height = $visit->peak->elevationMeters;
 
-        return self::SUMMIT . $visit->peak->name . ($height === null ? '' : sprintf(' (%s m)', number_format($height)));
+        return self::SUMMIT . $visit->peak->name
+            . ($height === null ? '' : sprintf(' (%s m)', number_format($height)))
+            . ($this->visits->reachedBefore($visit->peak->id, $visit->reachedAt) ? '' : self::FIRST_TIME);
     }
 
     private function climbing(Activity $activity): ?string
