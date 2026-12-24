@@ -50,8 +50,8 @@ final readonly class OverpassTowns implements TownSource
         // the code of the municipality; a city that is a district too has a higher level
         'AT' => '[admin_level~"^[468]$"]["ref:at:gkz"~"^[0-9]{5}$"]',
         'DE' => '["de:amtlicher_gemeindeschluessel"~"^[0-9]{8}$"]',
-        // the capital is a county too
-        'HR' => '[admin_level~"^[67]$"][name~"^(Grad|Općina) | općina$"]',
+        // the capital is a county too, at level 4
+        'HR' => '[admin_level~"^[467]$"][name~"^(Grad|Općina) | općina$"]',
         'PL' => '[admin_level=7]',
     ];
     /** What some countries write before the name: "Town of …", "Municipality of …". */
