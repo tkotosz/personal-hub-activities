@@ -46,4 +46,10 @@ final readonly class Area
         return $position->latitude >= $this->south && $position->latitude <= $this->north
             && $position->longitude >= $this->west && $position->longitude <= $this->east;
     }
+
+    public function overlaps(self $other): bool
+    {
+        return $this->south <= $other->north && $this->north >= $other->south
+            && $this->west <= $other->east && $this->east >= $other->west;
+    }
 }

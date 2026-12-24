@@ -66,6 +66,21 @@ services:
         arguments:
             $countries: '%env(csv:default:empty:PEAK_COUNTRIES)%'
 
+    # --- Towns: those of OpenStreetMap, with their borders, for the same countries
+    App\Domain\Towns: '@App\Infrastructure\DbalTowns'
+    App\Domain\TownVisits: '@App\Infrastructure\DbalTownVisits'
+    App\Domain\TownSource: '@App\Infrastructure\OverpassTowns'
+    App\Application\ListTowns\ReadModel\TownViews: '@App\Infrastructure\DbalTownViews'
+    App\Infrastructure\OverpassTowns:
+        arguments:
+            $url: '%env(default:overpass_url:OVERPASS_URL)%'
+    App\Application\RefreshTowns\RefreshTowns:
+        arguments:
+            $countries: '%env(csv:default:empty:PEAK_COUNTRIES)%'
+    App\Application\FindTowns\FindTowns:
+        arguments:
+            $countries: '%env(csv:default:empty:PEAK_COUNTRIES)%'
+
     App\Domain\ActivityEnds: '@App\Infrastructure\DbalActivityEnds'
 
     # --- The weather each activity had, from Open-Meteo; an HTTP client without a logger, as the
@@ -85,7 +100,11 @@ services:
     App\Domain\SentLines: '@App\Infrastructure\DbalSentLines'
     App\Application\HubLines\HubLines:
         arguments:
-            $lines: ['@App\Application\HubLines\SummitLine', '@App\Application\HubLines\WeatherLine']
+            $lines:
+                - '@App\Application\HubLines\SummitLine'
+                - '@App\Application\HubLines\TownLine'
+                - '@App\Application\HubLines\YearLine'
+                - '@App\Application\HubLines\WeatherLine'
             $from: '%env(default:empty:STRAVA_LINES_FROM)%'
 
     # The owner's outside credentials (the Garmin key, the Strava and Ride with GPS tokens) from
@@ -216,6 +235,10 @@ when@memory:
         App\Infrastructure\InMemorySummitVisits: ~
         App\Infrastructure\InMemorySummitViews: ~
         App\Tests\Fakes\FakePeakSource: ~
+        App\Infrastructure\InMemoryTowns: ~
+        App\Infrastructure\InMemoryTownVisits: ~
+        App\Infrastructure\InMemoryTownViews: ~
+        App\Tests\Fakes\FakeTownSource: ~
         App\Infrastructure\InMemoryActivityWeathers: ~
         App\Infrastructure\InMemoryActivityEnds: ~
         App\Infrastructure\InMemorySentLines: ~
@@ -263,6 +286,16 @@ when@memory:
         App\Application\RefreshPeaks\RefreshPeaks:
             arguments:
                 $countries: [HU, AT]
+        App\Domain\Towns: '@App\Infrastructure\InMemoryTowns'
+        App\Domain\TownVisits: '@App\Infrastructure\InMemoryTownVisits'
+        App\Domain\TownSource: '@App\Tests\Fakes\FakeTownSource'
+        App\Application\ListTowns\ReadModel\TownViews: '@App\Infrastructure\InMemoryTownViews'
+        App\Application\RefreshTowns\RefreshTowns:
+            arguments:
+                $countries: [HU, AT]
+        App\Application\FindTowns\FindTowns:
+            arguments:
+                $countries: [HU, AT]
         App\Domain\ActivityWeathers: '@App\Infrastructure\InMemoryActivityWeathers'
         App\Domain\ActivityEnds: '@App\Infrastructure\InMemoryActivityEnds'
         App\Domain\PastWeather: '@App\Tests\Fakes\FakePastWeather'
@@ -270,6 +303,10 @@ when@memory:
         # After the days of every other feature, which has no lines (features/hub_lines.feature).
         App\Application\HubLines\HubLines:
             arguments:
-                $lines: ['@App\Application\HubLines\SummitLine', '@App\Application\HubLines\WeatherLine']
+                $lines:
+                - '@App\Application\HubLines\SummitLine'
+                - '@App\Application\HubLines\TownLine'
+                - '@App\Application\HubLines\YearLine'
+                - '@App\Application\HubLines\WeatherLine'
                 $from: '2027-01-01'
         Psr\Clock\ClockInterface: '@App\Tests\Fakes\FrozenClock'

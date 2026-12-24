@@ -8,6 +8,7 @@ use App\Tests\Application\ActivityTotalsContext;
 use App\Tests\Application\ClockContext;
 use App\Tests\Application\FindEndsContext;
 use App\Tests\Application\FindSummitsContext;
+use App\Tests\Application\FindTownsContext;
 use App\Tests\Application\FindWeatherContext;
 use App\Tests\Application\GarminContext;
 use App\Tests\Application\HubLinesContext;
@@ -20,6 +21,7 @@ use App\Tests\Application\RenameActivityContext;
 use App\Tests\Application\ResendSearchDocumentsContext;
 use App\Tests\Application\SyncActivitiesContext;
 use App\Tests\Application\TitlePushesContext;
+use App\Tests\Application\TownsContext;
 use App\Tests\TestContainer;
 use Behat\Config\Config;
 use Behat\Config\Profile;
@@ -50,6 +52,8 @@ return new Config()->withProfile(
             ResendSearchDocumentsContext::class,
             PeaksContext::class,
             FindSummitsContext::class,
+            TownsContext::class,
+            FindTownsContext::class,
             FindWeatherContext::class,
             FindEndsContext::class,
             HubLinesContext::class,

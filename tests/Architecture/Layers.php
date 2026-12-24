@@ -68,6 +68,8 @@ final class Layers
                 // the hub's files, through Flysystem (tkotosz/personal-hub-flysystem)
                 Selector::inNamespace('Tkotosz\PersonalHubFlysystem'),
                 Selector::inNamespace('Symfony\Contracts\HttpClient'),
+                // a long JSON answer, read as it comes
+                Selector::inNamespace('JsonMachine'),
                 Selector::classname('Symfony\Component\Uid\UuidV7'),
                 Selector::classname('Psr\Clock\ClockInterface'),
                 Selector::classname('Psr\Log\LoggerInterface'),
