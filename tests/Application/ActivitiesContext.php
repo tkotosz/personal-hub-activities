@@ -45,6 +45,19 @@ final class ActivitiesContext implements Context
         );
     }
 
+    #[Given('the hub has the :sport activity :garminId :name started :start of :meters meters without climbing')]
+    public function theHubHasFlat(string $sport, string $garminId, string $name, string $start, float $meters): void
+    {
+        $this->activities->add(TestActivity::fromGarmin(
+            $garminId,
+            Times::of($start)->format('c'),
+            $name,
+            sport: $sport,
+            meters: $meters,
+            climb: null,
+        ));
+    }
+
     /** An activity added earlier from a Strava export, its FIT file in the hub's files. */
     #[Given('the hub has the activity :name from a Strava export, started :start')]
     public function theHubHasFromExport(string $name, string $start): void
