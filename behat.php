@@ -6,6 +6,7 @@ use App\Tests\Application\ActivitiesContext;
 use App\Tests\Application\ActivityLinksContext;
 use App\Tests\Application\ActivityTotalsContext;
 use App\Tests\Application\ClockContext;
+use App\Tests\Application\CountiesContext;
 use App\Tests\Application\FindEndsContext;
 use App\Tests\Application\FindSummitsContext;
 use App\Tests\Application\FindTownsContext;
@@ -53,6 +54,7 @@ return new Config()->withProfile(
             PeaksContext::class,
             FindSummitsContext::class,
             TownsContext::class,
+            CountiesContext::class,
             FindTownsContext::class,
             FindWeatherContext::class,
             FindEndsContext::class,

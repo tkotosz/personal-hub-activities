@@ -7,6 +7,7 @@ namespace App\Tests\Unit\Infrastructure;
 use App\Domain\Position;
 use App\Domain\Town;
 use App\Domain\TownsUnavailable;
+use App\Infrastructure\OverpassBorders;
 use App\Infrastructure\OverpassTowns;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -35,7 +36,7 @@ final class OverpassTownsTest extends TestCase
             return new MockResponse($answer);
         });
 
-        $towns = iterator_to_array(new OverpassTowns($http, 'https://map.test/api')->townsOf('HU'), false);
+        $towns = iterator_to_array(self::source($http)->townsOf('HU'), false);
 
         self::assertSame(
             [['relation/1', 'Riverton'], ['relation/2', 'Lakeside'], ['relation/3', 'Gradville']],
@@ -58,7 +59,7 @@ final class OverpassTownsTest extends TestCase
             return new MockResponse(self::answer(self::element(1, 'Grad Capital', 47.5)));
         });
 
-        $towns = iterator_to_array(new OverpassTowns($http, 'https://map.test/api')->townsOf('HR'), false);
+        $towns = iterator_to_array(self::source($http)->townsOf('HR'), false);
 
         self::assertSame('Capital', $towns[0]->name);
         self::assertStringContainsString('[admin_level~"^[467]$"]', $asked);
@@ -81,7 +82,7 @@ final class OverpassTownsTest extends TestCase
     {
         $this->expectException(TownsUnavailable::class);
 
-        iterator_to_array(new OverpassTowns(new MockHttpClient($answer), 'https://map.test/api')->townsOf('HU'), false);
+        iterator_to_array(self::source(new MockHttpClient($answer))->townsOf('HU'), false);
     }
 
     /** @return iterable<string, array{int, bool}> */
@@ -97,7 +98,7 @@ final class OverpassTownsTest extends TestCase
     {
         $http = new MockHttpClient(new MockResponse('', ['http_code' => $status]));
         try {
-            iterator_to_array(new OverpassTowns($http, 'https://map.test/api')->townsOf('HU'), false);
+            iterator_to_array(self::source($http)->townsOf('HU'), false);
             self::fail('It gave towns.');
         } catch (TownsUnavailable $e) {
             self::assertSame($busy, $e->busy);
@@ -109,7 +110,12 @@ final class OverpassTownsTest extends TestCase
         $this->expectException(TownsUnavailable::class);
 
         $http = new MockHttpClient(static fn () => self::fail('no request'));
-        iterator_to_array(new OverpassTowns($http, 'https://map.test/api')->townsOf('HU"];out;'), false);
+        iterator_to_array(self::source($http)->townsOf('HU"];out;'), false);
+    }
+
+    private static function source(MockHttpClient $http): OverpassTowns
+    {
+        return new OverpassTowns(new OverpassBorders($http, 'https://map.test/api'));
     }
 
     /** @return array<string, mixed> a tenth of a degree high and wide, its border in two lines */

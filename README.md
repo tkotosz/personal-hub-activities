@@ -162,6 +162,8 @@ recording, virtual rides and skiing are left out as with the summits.
   One is checked again when a town in its area was added or its border changed. A visit to a town the map no longer has
   stays.
 - `towns`, `town`, `Activity.towns` and `townsStatus` show them, under the same license as the peaks.
+- **The counties** (`counties`) are drawn around the towns, only those with a town the owner was in. They are read
+  after the towns, for the same countries: the parts with a code in ISO 3166-2, at the level `OverpassCounties` names.
 
 ## Where activities started and ended
 
