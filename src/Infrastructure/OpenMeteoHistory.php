@@ -24,7 +24,8 @@ use function Safe\json_decode;
  *
  * - **What is sent:** the places, rounded to two decimals (about a kilometer), and the days.
  *   Nothing else. Give it an HTTP client without a logger: the addresses hold the places.
- * - **The hour** taken is the one closest to each point's time.
+ * - **The hour** taken is the one closest to each point's time. Not for the sky: rain is told of the
+ *   hour before (14:00 has what fell from 13:00), so it is the hour the point is in, by its end.
  * - **Slow at first:** days it has not read lately take it some seconds, and those of 2023 took 15 to
  *   43 seconds (measured 2026-12-24). It gets 75: the worker does nothing else meanwhile, but only
  *   the history is that slow, and names go out in a job of their own.
@@ -41,7 +42,8 @@ final readonly class OpenMeteoHistory implements PastWeather
         'wind_direction_10m',
     ];
     /** Not every hour has to have them. */
-    private const array SKY = ['weather_code', 'precipitation', 'is_day'];
+    private const array SKY = ['weather_code', 'precipitation'];
+    private const string DAYLIGHT = 'is_day';
 
     public function __construct(private HttpClientInterface $http, private string $url)
     {
@@ -59,8 +61,8 @@ final readonly class OpenMeteoHistory implements PastWeather
             'latitude' => self::degrees($latitudes),
             'longitude' => self::degrees($longitudes),
             'start_date' => gmdate('Y-m-d', min($hours)),
-            'end_date' => gmdate('Y-m-d', max($hours)),
-            'hourly' => implode(',', [...self::VALUES, ...self::SKY]),
+            'end_date' => gmdate('Y-m-d', max(array_map(self::hourEnd(...), $points))),
+            'hourly' => implode(',', [...self::VALUES, ...self::SKY, self::DAYLIGHT]),
             'timeformat' => 'unixtime',
             'wind_speed_unit' => 'ms',
         ]);
@@ -69,7 +71,7 @@ final readonly class OpenMeteoHistory implements PastWeather
         }
         $known = [];
         foreach ($places as $i => $place) {
-            $weather = self::read($place, $hours[$i]);
+            $weather = self::read($place, $hours[$i], self::hourEnd($points[$i]));
             if ($weather !== null) {
                 $known[] = $weather;
             }
@@ -109,16 +111,16 @@ final readonly class OpenMeteoHistory implements PastWeather
     }
 
     /** The weather of one hour; null when a value is not known for it. */
-    private static function read(mixed $place, int $hour): ?PointWeather
+    private static function read(mixed $place, int $hour, int $skyHour): ?PointWeather
     {
         $hourly = is_array($place) ? $place['hourly'] ?? null : null;
         $times = is_array($hourly) ? $hourly['time'] ?? null : null;
         if (!is_array($hourly) || !is_array($times)) {
             throw new WeatherUnavailable('Open-Meteo answered something that is no weather.');
         }
-        $row = array_search($hour, $times, true);
         $values = [];
-        foreach ([...self::VALUES, ...self::SKY] as $name) {
+        foreach ([...self::VALUES, ...self::SKY, self::DAYLIGHT] as $name) {
+            $row = array_search(in_array($name, self::SKY, true) ? $skyHour : $hour, $times, true);
             $column = $hourly[$name] ?? null;
             $value = is_array($column) && $row !== false ? $column[$row] ?? null : null;
             $values[$name] = is_int($value) || is_float($value) ? (float) $value : null;
@@ -142,13 +144,18 @@ final readonly class OpenMeteoHistory implements PastWeather
             $values['weather_code'] === null || $values['precipitation'] === null
                 ? Sky::Unknown
                 : Sky::of((int) $values['weather_code'], $values['precipitation']),
-            $values['is_day'] !== 0.0,
+            $values[self::DAYLIGHT] !== 0.0,
         );
     }
 
     private static function hour(WeatherPoint $point): int
     {
         return (int) round($point->time->getTimestamp() / self::HOUR) * self::HOUR;
+    }
+
+    private static function hourEnd(WeatherPoint $point): int
+    {
+        return (int) ceil($point->time->getTimestamp() / self::HOUR) * self::HOUR;
     }
 
     /** @param list<float> $degrees */

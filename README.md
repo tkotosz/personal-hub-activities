@@ -152,7 +152,7 @@ Each activity gets the weather it had, once: the sky, temperature, feels like, w
 for where the owner was at the start, every half an hour and at the end, at most 12 times, and made into averages.
 Virtual rides and activities without positions have none.
 
-- **The sky** (`Sky`) is rain or snow when it fell at any of these points, otherwise the most common one. Under 0.3 mm of
+- **The sky** (`Sky`) is rain or snow when it fell at any of these points, otherwise the most common one. Under 0.2 mm of
   rain in an hour (0.1 of snow) counts as overcast: the model tells of rain also when next to nothing fell.
 - **The source** is Open-Meteo's Historical Forecast API, free for private use up to 10,000 places a day, with data since
   2017. It is sent the places, rounded to about a kilometer, and the days.

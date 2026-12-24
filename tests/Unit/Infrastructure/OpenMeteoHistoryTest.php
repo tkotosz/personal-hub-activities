@@ -96,6 +96,25 @@ final class OpenMeteoHistoryTest extends TestCase
         self::assertSame(Sky::Unknown, $at(10)->sky);
     }
 
+    public function testTheRainIsOfTheHourThePointIsIn(): void
+    {
+        $http = new MockHttpClient(static fn (): MockResponse => new MockResponse(json_encode(self::place(
+            '2026-12-01',
+            24,
+            [
+                'temperature_2m' => [14 => 9.5],
+                'weather_code' => [14 => 61],
+                'precipitation' => [14 => 2.0],
+            ],
+        ))));
+        $at = static fn (string $time): PointWeather => self::history($http)->at([
+            self::point(10.0, 20.0, "2026-12-01T$time:00Z"),
+        ])[0];
+
+        self::assertSame([7.5, Sky::Rain], [$at('13:09')->temperature, $at('13:09')->sky], 'it fell from 13 to 14');
+        self::assertSame([9.5, Sky::Overcast], [$at('14:09')->temperature, $at('14:09')->sky], 'over by then');
+    }
+
     public function testNothingIsAskedFromBeforeItsRecords(): void
     {
         $http = new MockHttpClient(static fn () => self::fail('no request'));

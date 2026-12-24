@@ -38,10 +38,10 @@ enum Sky: string
     private const array DRY = [self::Clear, self::MostlyClear, self::PartlyCloudy, self::Overcast, self::Fog];
     /**
      * Millimeters in an hour that make it rain. The model tells of rain also when next to nothing
-     * fell: counting that, twice as many summer mornings are rainy as had half a millimeter
-     * (measured 2026-12-24 for three cities).
+     * fell. Of the summer mornings in three cities, 15% have rain from 0.1 on, 10% from 0.2 and 9%
+     * from 0.3 (measured 2026-12-24), and with 0.3 a ride known to be rainy was not.
      */
-    private const float RAIN_FROM = 0.3;
+    private const float RAIN_FROM = 0.2;
     /** As water: a millimeter of snow, which are easily seen. */
     private const float SNOW_FROM = 0.1;
 

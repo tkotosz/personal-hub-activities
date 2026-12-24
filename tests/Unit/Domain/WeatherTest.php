@@ -84,8 +84,8 @@ final class WeatherTest extends TestCase
     {
         yield 'sunny' => [0, 0.0, Sky::Clear];
         yield 'fog' => [48, 0.0, Sky::Fog];
-        yield 'rain' => [61, 0.3, Sky::Rain];
-        yield 'a few drops' => [61, 0.2, Sky::Overcast];
+        yield 'rain' => [61, 0.2, Sky::Rain];
+        yield 'a few drops' => [61, 0.1, Sky::Overcast];
         yield 'showers' => [80, 1.2, Sky::Showers];
         yield 'a cloudburst' => [82, 9.0, Sky::HeavyRain];
         yield 'light snow' => [71, 0.1, Sky::Snow];
