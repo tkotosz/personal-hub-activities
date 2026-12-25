@@ -42,7 +42,7 @@ Feature: Import a Strava export
     When the owner imports the Strava export "uploads/export.zip"
     Then the hub has 1 activity
     And the activity named "Maroslele es vissza" came from the Strava export, with its file kept as plain GPX
-    And the activity named "Maroslele es vissza" is a "road_biking" activity of 34620.5 meters in 4200 seconds, climbing 120 meters
+    And the activity named "Maroslele es vissza" is a "cycling" activity of 34620.5 meters in 4200 seconds, climbing 120 meters
     And the track of the activity named "Maroslele es vissza" has 3 points
 
   Scenario: An activity the hub lacks comes from its TCX file
@@ -71,7 +71,7 @@ Feature: Import a Strava export
 
     Examples:
       | type       | sport         |
-      | Ride       | road_biking   |
+      | Ride       | cycling       |
       | Walk       | walking       |
       | Hike       | hiking        |
       | Run        | running       |
