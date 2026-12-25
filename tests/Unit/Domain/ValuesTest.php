@@ -56,9 +56,19 @@ final class ValuesTest extends TestCase
 
     public function testASportIsALowerCaseKey(): void
     {
-        self::assertSame('road_biking', self::valid(Sport::from('Road_Biking'))->asString());
+        self::assertSame('trail_running', self::valid(Sport::from('Trail_Running'))->asString());
         self::assertInstanceOf(InvalidValue::class, Sport::from('road biking'));
         self::assertInstanceOf(InvalidValue::class, Sport::from(''));
+    }
+
+    public function testEveryOutdoorRideIsCycling(): void
+    {
+        foreach (['cycling', 'road_biking', 'Gravel_Cycling', 'mountain_biking', 'e_bike_fitness'] as $key) {
+            self::assertSame('cycling', self::valid(Sport::from($key))->asString());
+        }
+        foreach (['virtual_ride', 'indoor_cycling'] as $key) {
+            self::assertSame($key, self::valid(Sport::from($key))->asString());
+        }
     }
 
     private static function invalid(mixed $value): InvalidValue

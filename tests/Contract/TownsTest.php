@@ -159,7 +159,7 @@ final class TownsTest extends TestCase
             ['1', '2026-12-01T08:00:00Z', 'cycling', [$c]],
             ['2', '2026-12-02T08:00:00Z', 'cycling', [$a, $b]],
             ['3', '2026-12-03T08:00:00Z', 'hiking', [$c]],
-            ['4', '2026-12-04T08:00:00Z', 'road_biking', [$a]],
+            ['4', '2026-12-04T08:00:00Z', 'virtual_ride', [$a]],
         ];
         foreach ($rides as [$id, $start, $sport, $entered]) {
             $activities->add($activity = TestActivity::fromGarmin($id, $start, 'Riverton', sport: $sport));
@@ -174,7 +174,7 @@ final class TownsTest extends TestCase
             new DateTimeImmutable($to),
         );
 
-        self::assertSame(2, $count('2026-12-02T08:00:00Z', '2026-12-04T08:00:00Z', 'cycling', 'road_biking'));
+        self::assertSame(2, $count('2026-12-02T08:00:00Z', '2026-12-04T08:00:00Z', 'cycling', 'virtual_ride'));
         self::assertSame(3, $count('2026-12-01T00:00:00Z', '2026-12-31T00:00:00Z', 'cycling'));
         self::assertSame(1, $count('2026-12-01T00:00:00Z', '2026-12-31T00:00:00Z', 'hiking'));
         self::assertSame(0, $count('2026-12-01T00:00:00Z', '2026-12-31T00:00:00Z'));

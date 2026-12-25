@@ -53,7 +53,7 @@ final class ZipGarminExportTest extends TestCase
         self::assertCount(1, $activities, 'an entry in an unexpected shape is left out');
         self::assertSame('201', $activities[0]->id->asString());
         self::assertSame('Morning Ride', $activities[0]->name->asString());
-        self::assertSame('road_biking', $activities[0]->sport->asString());
+        self::assertSame('cycling', $activities[0]->sport->asString());
         self::assertSame('2024-05-01T07:00:00+00:00', $activities[0]->startedAt->format('c'));
         self::assertSame(3600, $activities[0]->durationSeconds, 'milliseconds in the list');
         self::assertSame(25000.0, $activities[0]->distanceMeters, 'centimetres in the list');

@@ -33,10 +33,7 @@ final readonly class YearLine implements HubLine
     private const float SHORT_KILOMETERS = 10.0;
     /** Garmin's sports by the sign of their yearly totals. */
     private const array SPORTS = [
-        '🚴' => [
-            'cycling', 'road_biking', 'mountain_biking', 'gravel_cycling', 'cyclocross', 'downhill_biking',
-            'recumbent_cycling', 'e_bike_fitness', 'e_bike_mountain',
-        ],
+        '🚴' => ['cycling'],
         '🦶' => [
             'walking', 'casual_walking', 'speed_walking', 'hiking', 'rucking', 'mountaineering', 'running',
             'street_running', 'trail_running', 'track_running', 'ultra_run', 'obstacle_run',

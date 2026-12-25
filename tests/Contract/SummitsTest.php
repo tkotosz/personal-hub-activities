@@ -70,7 +70,7 @@ final class SummitsTest extends TestCase
             ['1', '2026-12-01T08:00:00Z', 'cycling', [$knob]],
             ['2', '2026-12-02T08:00:00Z', 'cycling', [$hill, $rock]],
             ['3', '2026-12-03T08:00:00Z', 'hiking', [$knob]],
-            ['4', '2026-12-04T08:00:00Z', 'road_biking', [$hill]],
+            ['4', '2026-12-04T08:00:00Z', 'virtual_ride', [$hill]],
             ['5', '2026-12-05T08:00:00Z', 'cycling', [$knob]],
         ];
         foreach ($rides as [$id, $start, $sport, $reached]) {
@@ -86,8 +86,8 @@ final class SummitsTest extends TestCase
             new DateTimeImmutable($to),
         );
 
-        self::assertSame(2, $count('2026-12-02T08:00:00Z', '2026-12-04T08:00:00Z', 'cycling', 'road_biking'));
-        self::assertSame(3, $count('2026-12-01T00:00:00Z', '2026-12-04T09:00:00+01:00', 'cycling', 'road_biking'));
+        self::assertSame(2, $count('2026-12-02T08:00:00Z', '2026-12-04T08:00:00Z', 'cycling', 'virtual_ride'));
+        self::assertSame(3, $count('2026-12-01T00:00:00Z', '2026-12-04T09:00:00+01:00', 'cycling', 'virtual_ride'));
         self::assertSame(1, $count('2026-12-01T00:00:00Z', '2026-12-31T00:00:00Z', 'hiking'));
         self::assertSame(0, $count('2026-12-01T00:00:00Z', '2026-12-31T00:00:00Z'));
     }

@@ -81,6 +81,11 @@ the admin app's Files, folder `activities`, then on the Activities screen, or wi
 Either order works: the sync, the two imports and the start-time match (two recordings within
 two minutes are one activity) keep every activity once.
 
+### Sports
+
+An activity's sport is Garmin's type key (`running`, `hiking`, `virtual_ride`, …), except that every ride outdoors is
+`cycling`, whatever kind of ride Garmin calls it (`road_biking`, `gravel_cycling`, …; `Sport`).
+
 ### Matching, and two one-time repairs
 
 An activity from an export is the same as one the hub has when it starts within two minutes of
