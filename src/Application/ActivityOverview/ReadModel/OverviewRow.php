@@ -1,0 +1,29 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\ActivityOverview\ReadModel;
+
+use App\Domain\TrackEnds;
+use DateTimeImmutable;
+
+final readonly class OverviewRow
+{
+    /**
+     * @param ?TrackEnds $ends null without positions, and until the file was read
+     * @param ?list<string> $route encoded lines (Route), empty without positions or without a file;
+     *     null until the file was read, and when the routes were not asked for
+     */
+    public function __construct(
+        public string $id,
+        public string $name,
+        public string $sport,
+        public DateTimeImmutable $startedAt,
+        public int $durationSeconds,
+        public float $distanceMeters,
+        public ?float $elevationGainMeters,
+        public ?TrackEnds $ends,
+        public ?array $route,
+    ) {
+    }
+}

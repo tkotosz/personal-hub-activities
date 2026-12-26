@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Presentation\Http;
 
+use App\Application\ActivityOverview\ActivityOverview;
+use App\Application\ActivityOverview\ReadModel\OverviewRow;
 use App\Application\ActivityTotals\ActivityTotals;
 use App\Application\ActivityTotals\ReadModel\TotalsGroup;
 use App\Application\ActivityTotals\ReadModel\TotalsRow;
@@ -41,10 +43,12 @@ use App\Domain\Position;
 use App\Domain\SyncStatus;
 use App\Domain\TitlePushes;
 use App\Domain\TitleTargetAccount;
+use App\Domain\TrackEnds;
 use App\Domain\TrackPoint;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Exception;
+use GraphQL\Type\Definition\ResolveInfo;
 use PersonalHub\Sdk\GraphQL\Connection;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
@@ -63,6 +67,7 @@ final readonly class ActivitiesSchema
 {
     public function __construct(
         private ListActivities $list,
+        private ActivityOverview $overview,
         private ActivityTotals $totals,
         private GetTrack $track,
         private ListSummits $summits,
@@ -87,6 +92,7 @@ final readonly class ActivitiesSchema
         return new Subgraph(file_get_contents($this->schemaDir . '/admin.graphql'), [
             'Query.activities' => $this->activities(...),
             'Query.activity' => $this->activity(...),
+            'Query.activityOverview' => $this->activityOverview(...),
             'Query.activityTotals' => $this->activityTotals(...),
             'Query.garminStatus' => $this->garminStatus(...),
             'Query.titleTargets' => fn (): array => array_map(self::target(...), $this->accounts->all()),
@@ -131,6 +137,25 @@ final readonly class ActivitiesSchema
     private function reference(array $key): ?array
     {
         return self::activityOrNull($this->list->one(self::string($key, 'id')));
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return list<array<string, mixed>>
+     */
+    private function activityOverview(mixed $root, array $args, mixed $context, ResolveInfo $info): array
+    {
+        return array_map(static fn (OverviewRow $row): array => [
+            'id' => $row->id,
+            'name' => $row->name,
+            'sport' => $row->sport,
+            'startedAt' => self::time($row->startedAt),
+            'durationSeconds' => $row->durationSeconds,
+            'distanceMeters' => $row->distanceMeters,
+            'elevationGainMeters' => $row->elevationGainMeters,
+            'ends' => self::ends($row->ends),
+            'route' => $row->route,
+        ], $this->overview->run(withRoutes: array_key_exists('route', $info->getFieldSelection())));
     }
 
     /**
@@ -322,7 +347,13 @@ final readonly class ActivitiesSchema
     private function endsOf(mixed $activity): ?array
     {
         $id = ActivityId::from(is_array($activity) && is_string($activity['id'] ?? null) ? $activity['id'] : '');
-        $ends = $id instanceof InvalidValue ? null : $this->ends->of($id);
+
+        return self::ends($id instanceof InvalidValue ? null : $this->ends->of($id));
+    }
+
+    /** @return ?array<string, array{latitude: float, longitude: float}> */
+    private static function ends(?TrackEnds $ends): ?array
+    {
         $place = static fn (Position $p): array => ['latitude' => $p->latitude, 'longitude' => $p->longitude];
 
         return $ends === null ? null : ['start' => $place($ends->start), 'end' => $place($ends->end)];

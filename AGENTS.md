@@ -31,10 +31,11 @@ when a release needs a new setting, container or event label, which then changes
 - `src/Domain/`: the model (activities, names, tracks) and the interfaces of what it needs
   (the store, Garmin, the files, the title targets, events, a transaction).
 - `src/Application/<UseCase>/`: SyncActivities, RenameActivity, PushTitles, FindLinks (Strava),
-  MatchCopies (Ride with GPS), ImportStravaExport, ListActivities, ActivityTotals, GetTrack, RefreshPeaks,
-  RefreshTowns and RefreshCounties (OpenStreetMap), FindSummits, ListSummits, FindTowns, ListTowns, FindWeather
-  (Open-Meteo), FindEnds (where each started and ended), HubLines (what the hub adds on Strava); `Jobs/` the
-  messages the worker runs.
+  MatchCopies (Ride with GPS), ImportStravaExport, ListActivities, ActivityOverview (all of them at once,
+  with their routes), ActivityTotals, GetTrack, RefreshPeaks, RefreshTowns and RefreshCounties
+  (OpenStreetMap), FindSummits, ListSummits, FindTowns, ListTowns, FindWeather (Open-Meteo), FindEnds (where
+  each started and ended, and its route), HubLines (what the hub adds on Strava); `Jobs/` the messages the
+  worker runs.
 - `src/Infrastructure/`: PostgreSQL (DBAL) and in-memory adapters, Flysystem files with a cache
   (`FilesChoice`: the hub's files service, or a local folder), Garmin's Personal API
   (`HttpGarmin`), Strava and Ride with GPS for renames (`StravaApi`, a title target searched by

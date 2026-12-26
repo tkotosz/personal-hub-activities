@@ -72,6 +72,26 @@ type ActivityEnds {
   end: ActivityPlace!
 }
 
+"One of the owner's activities, with only what a list, its filters and a map need."
+type ActivityOverview {
+  "The activity's id: `activity` gives the rest of it."
+  id: ID!
+  name: String!
+  "Garmin's activity type key: cycling, running, walking, hiking, …"
+  sport: String!
+  startedAt: DateTime!
+  "Elapsed time, seconds."
+  durationSeconds: Int!
+  "Meters."
+  distanceMeters: Float!
+  "Meters climbed, when recorded."
+  elevationGainMeters: Float
+  "Where it started and ended, read once from the original file soon after it came in; null without positions (indoors), and until then."
+  ends: ActivityEnds
+  "Its route, to draw it: lines in Google's encoded polyline format (5 decimals, latitude first), simplified to 10 meters and cut at the pauses in the recording. Virtual rides have one too, in their game's world. Null until the original file was read, soon after it came in; empty without positions or without a file."
+  route: [String!]
+}
+
 "In degrees."
 type ActivityPlace {
   latitude: Float!
@@ -312,6 +332,8 @@ type Query {
   "Newest first. from is inclusive, to exclusive."
   activities(first: Int = 20, after: String, from: DateTime, to: DateTime, sport: String): ActivityConnection!
   activity(id: ID!): Activity
+  "Every activity at once, newest first, to list, filter and draw them on the device. The routes are most of its size: leave `route` out when it is not needed."
+  activityOverview: [ActivityOverview!]!
   "Count, distance, time and climbing by year, month, week, sport or all."
   activityTotals(groupBy: TotalsGroup!, from: DateTime, to: DateTime, sport: String): [ActivityTotals!]!
   garminStatus: GarminStatus!
