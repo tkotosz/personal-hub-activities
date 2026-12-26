@@ -38,6 +38,8 @@ type Activity @key(fields: "id") {
   weather: ActivityWeather
   "Where it started and ended, read once from the original file soon after it came in; null without positions (indoors), and until then."
   ends: ActivityEnds
+  "Its route, to draw it, as in ActivityOverview."
+  route: [String!]
   "The activity on Garmin Connect, Strava and Ride with GPS, where the hub knows its id there."
   links: ActivityLinks!
 }

@@ -7,6 +7,7 @@ namespace App\Infrastructure;
 use App\Application\ActivityOverview\ReadModel\Overview;
 use App\Application\ActivityOverview\ReadModel\OverviewRow;
 use App\Domain\Activity;
+use App\Domain\ActivityId;
 
 final readonly class InMemoryOverview implements Overview
 {
@@ -28,12 +29,19 @@ final readonly class InMemoryOverview implements Overview
             $a->distanceMeters,
             $a->elevationGainMeters,
             $this->ends->of($a->id),
-            $withRoutes ? $this->routeOf($a) : null,
+            $withRoutes ? $this->route($a) : null,
         ), $activities);
     }
 
+    public function routeOf(ActivityId $id): ?array
+    {
+        $activity = array_find($this->activities->all(), static fn (Activity $a): bool => $a->id->equals($id));
+
+        return $activity === null ? null : $this->route($activity);
+    }
+
     /** @return ?list<string> */
-    private function routeOf(Activity $activity): ?array
+    private function route(Activity $activity): ?array
     {
         return $activity->filePath === null ? [] : $this->ends->routeOf($activity->id)?->lines;
     }

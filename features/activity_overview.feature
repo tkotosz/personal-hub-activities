@@ -4,7 +4,8 @@ Feature: All activities at once
 
   Rules:
   - Every activity is there, newest first, however many there are.
-  - The routes are most of the data, so they are given only when they are asked for.
+  - The routes are most of the data, so they are given only when they are asked for,
+    for all activities or for one.
   - An activity whose file was not read yet has no route yet. Without positions the route is empty.
 
   Scenario: Every activity, newest first
@@ -26,6 +27,13 @@ Feature: All activities at once
     When the owner asks for all activities at once, with their routes
     Then "Activity 101" is given from "10.000,20.000" to "10.001,20.001"
     And "Activity 101" is given with the route "10.000,20.000; 10.001,20.000; 10.001,20.001"
+
+  Scenario: The route of one activity
+    Given the hub has activity 101 recorded through "10.000,20.000; 10.001,20.000; 10.001,20.001"
+    And the hub has activity 102 recorded through "11.000,21.000; 11.001,21.000"
+    And the starts and ends are looked for
+    When the owner asks for the route of activity 101
+    Then its route is "10.000,20.000; 10.001,20.000; 10.001,20.001"
 
   Scenario: The routes are left out unless they are asked for
     Given the hub has activity 101 recorded through "10.000,20.000; 10.001,20.000"
