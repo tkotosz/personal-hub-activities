@@ -7,11 +7,17 @@ namespace App\Infrastructure;
 use App\Domain\ActivityEnds;
 use App\Domain\ActivityId;
 use App\Domain\Position;
+use App\Domain\Route;
 use App\Domain\TrackEnds;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 
-/** The ends in PostgreSQL (table `activity_ends`): a row for each activity read, without values when it has none. */
+use function Safe\json_encode;
+
+/**
+ * The ends and the routes in PostgreSQL (table `activity_ends`): a row for each activity read, without
+ * ends and with an empty route when it has none. A row without a route is from before routes were kept.
+ */
 final readonly class DbalActivityEnds implements ActivityEnds
 {
     public function __construct(private Connection $db)
@@ -22,7 +28,7 @@ final readonly class DbalActivityEnds implements ActivityEnds
     {
         $ids = $this->db->fetchFirstColumn(
             'SELECT a.id FROM activities a LEFT JOIN activity_ends e ON e.activity_id = a.id'
-            . ' WHERE a.file_path IS NOT NULL AND e.activity_id IS NULL ORDER BY a.started_at DESC LIMIT ?',
+            . ' WHERE a.file_path IS NOT NULL AND e.route IS NULL ORDER BY a.started_at DESC LIMIT ?',
             [$limit],
             [ParameterType::INTEGER],
         );
@@ -30,20 +36,21 @@ final readonly class DbalActivityEnds implements ActivityEnds
         return array_map(static fn (mixed $id): ActivityId => ActivityId::fromStored(is_string($id) ? $id : ''), $ids);
     }
 
-    public function record(ActivityId $activity, ?TrackEnds $ends): void
+    public function record(ActivityId $activity, ?TrackEnds $ends, Route $route): void
     {
         $this->db->executeStatement(
-            'INSERT INTO activity_ends (activity_id, start_latitude, start_longitude, end_latitude, end_longitude)'
-            . ' VALUES (?::uuid, ?, ?, ?, ?)'
+            'INSERT INTO activity_ends (activity_id, start_latitude, start_longitude, end_latitude, end_longitude,'
+            . ' route) VALUES (?::uuid, ?, ?, ?, ?, ?::jsonb)'
             . ' ON CONFLICT (activity_id) DO UPDATE SET start_latitude = excluded.start_latitude,'
             . ' start_longitude = excluded.start_longitude, end_latitude = excluded.end_latitude,'
-            . ' end_longitude = excluded.end_longitude',
+            . ' end_longitude = excluded.end_longitude, route = excluded.route',
             [
                 $activity->asString(),
                 $ends?->start->latitude,
                 $ends?->start->longitude,
                 $ends?->end->latitude,
                 $ends?->end->longitude,
+                json_encode($route->lines),
             ],
         );
     }
@@ -51,7 +58,8 @@ final readonly class DbalActivityEnds implements ActivityEnds
     public function of(ActivityId $activity): ?TrackEnds
     {
         $row = $this->db->fetchAssociative(
-            'SELECT * FROM activity_ends WHERE activity_id = ?::uuid AND start_latitude IS NOT NULL',
+            'SELECT start_latitude, start_longitude, end_latitude, end_longitude FROM activity_ends'
+            . ' WHERE activity_id = ?::uuid AND start_latitude IS NOT NULL',
             [$activity->asString()],
         );
 

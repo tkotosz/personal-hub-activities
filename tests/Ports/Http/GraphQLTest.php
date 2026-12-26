@@ -17,6 +17,7 @@ use App\Domain\ExternalIds;
 use App\Domain\PeakKind;
 use App\Domain\Peaks;
 use App\Domain\Position;
+use App\Domain\Route;
 use App\Domain\Sky;
 use App\Domain\SummitVisit;
 use App\Domain\SummitVisits;
@@ -301,6 +302,7 @@ final class GraphQLTest extends TestCase
         $ends->record(
             $known->id,
             new TrackEnds(Position::fromTrusted(10.5, 20.25), Position::fromTrusted(10.75, 20.5)),
+            new Route([]),
         );
 
         $answer = $this->query(
