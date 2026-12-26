@@ -29,7 +29,7 @@ final readonly class OverpassTowns implements TownSource
         // the code of the municipality; a city that is a district too has a higher level
         'AT' => '[admin_level~"^[468]$"]["ref:at:gkz"~"^[0-9]{5}$"]',
         'DE' => '["de:amtlicher_gemeindeschluessel"~"^[0-9]{8}$"]',
-        // the capital is a county too, at level 4
+        // the capital has level 4
         'HR' => '[admin_level~"^[467]$"][name~"^(Grad|Općina) | općina$"]',
         'PL' => '[admin_level=7]',
     ];
@@ -89,8 +89,6 @@ final readonly class OverpassTowns implements TownSource
             $found->id,
             preg_replace(self::TITLE, '', $found->name),
             $outline,
-            // a very small one can have nothing left when it is made this simple
-            $found->lines->simpler(OverpassBorders::SHAPE_METERS)->outline() ?? $outline,
             // one outside is a mistake on the map, or an office in the next town
             $found->center !== null && $outline->holds($found->center) ? $found->center : null,
         );

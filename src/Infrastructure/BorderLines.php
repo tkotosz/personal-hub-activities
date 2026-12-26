@@ -6,7 +6,6 @@ namespace App\Infrastructure;
 
 use App\Domain\InvalidValue;
 use App\Domain\Outline;
-use App\Domain\SimplerLine;
 
 /**
  * The lines a border is made of on the map, joined into closed rings.
@@ -19,14 +18,6 @@ final readonly class BorderLines
     /** @param list<list<array{float, float}>> $lines latitudes and longitudes, in degrees */
     public function __construct(private array $lines)
     {
-    }
-
-    public function simpler(float $toleranceMeters): self
-    {
-        return new self(array_map(
-            static fn (array $line): array => SimplerLine::of($line, $toleranceMeters),
-            $this->lines,
-        ));
     }
 
     /** Null when the lines do not close, or nothing is left between them. */

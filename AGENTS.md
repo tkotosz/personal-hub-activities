@@ -32,7 +32,7 @@ when a release needs a new setting, container or event label, which then changes
   (the store, Garmin, the files, the title targets, events, a transaction).
 - `src/Application/<UseCase>/`: SyncActivities, RenameActivity, PushTitles, FindLinks (Strava),
   MatchCopies (Ride with GPS), ImportStravaExport, ListActivities, ActivityOverview (all of them at once,
-  with their routes), ActivityTotals, GetTrack, RefreshPeaks, RefreshTowns and RefreshCounties
+  with their routes), ActivityTotals, GetTrack, RefreshPeaks and RefreshTowns
   (OpenStreetMap), FindSummits, ListSummits, FindTowns, ListTowns, FindWeather (Open-Meteo), FindEnds (where
   each started and ended, and its route), HubLines (what the hub adds on Strava); `Jobs/` the messages the
   worker runs.

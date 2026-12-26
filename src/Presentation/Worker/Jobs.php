@@ -24,9 +24,7 @@ use App\Application\Jobs\RefreshTownsRequested;
 use App\Application\Jobs\SyncRequested;
 use App\Application\MatchCopies\MatchCopies;
 use App\Application\PushTitles\PushTitles;
-use App\Application\RefreshCounties\RefreshCounties;
 use App\Application\RefreshPeaks\RefreshPeaks;
-use App\Application\RefreshTowns\Data\TownsReport;
 use App\Application\RefreshTowns\RefreshTowns;
 use App\Application\SyncActivities\SyncActivities;
 use Psr\Clock\ClockInterface;
@@ -57,7 +55,6 @@ final readonly class Jobs
         private RefreshPeaks $refreshPeaks,
         private FindSummits $findSummits,
         private RefreshTowns $refreshTowns,
-        private RefreshCounties $refreshCounties,
         private FindTowns $findTowns,
         private FindWeather $findWeather,
         private FindEnds $findEnds,
@@ -159,28 +156,11 @@ final readonly class Jobs
             $this->logger->info('Towns refreshed.', ['countries' => implode(', ', $report->refreshed)]);
             $this->bus->dispatch(new FindTownsRequested());
         }
-        if ($report->error === null) {
-            $report = $this->refreshCounties();
-        }
         // a country that came through starts the waits from the shortest again
         $next = $report->busy ? ($report->refreshed === [] ? $job : new RefreshTownsRequested())->next() : null;
         if ($next !== null) {
             $this->bus->dispatch($next, [new DelayStamp($next->waitMilliseconds())]);
         }
-    }
-
-    /** After the towns, as the map's server has little time for one asking. */
-    private function refreshCounties(): TownsReport
-    {
-        $report = $this->refreshCounties->run($this->clock->now());
-        if ($report->error !== null) {
-            $this->logger->warning('Counties not refreshed: {error}', ['error' => $report->error]);
-        }
-        if ($report->refreshed !== []) {
-            $this->logger->info('Counties refreshed.', ['countries' => implode(', ', $report->refreshed)]);
-        }
-
-        return $report;
     }
 
     #[AsMessageHandler]

@@ -49,7 +49,7 @@ final class OverpassTownsTest extends TestCase
         self::assertStringContainsString('[admin_level=8]', $asked);
     }
 
-    public function testAsksForACapitalThatIsACountyToo(): void
+    public function testAsksForACapitalOfAnotherLevel(): void
     {
         $asked = '';
         $http = new MockHttpClient(static function (string $method, string $url, array $o) use (&$asked): MockResponse {

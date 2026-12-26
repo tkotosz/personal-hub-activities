@@ -6,13 +6,18 @@ namespace App\Application\ListTowns\ReadModel;
 
 use DateTimeImmutable;
 
-/** One visit: the town, the activity, and when it reached the town; when none did, when it went inside the border. */
+/** A town an activity reached. */
 final readonly class TownVisitView
 {
     public function __construct(
-        public TownView $town,
-        public string $activityId,
+        /** The map's id of it, e.g. `relation/123`. */
+        public string $townId,
+        public string $name,
+        /** The ISO code of its country. */
+        public string $country,
         public DateTimeImmutable $at,
+        /** Whether no activity reached it before. */
+        public bool $isFirst,
     ) {
     }
 }

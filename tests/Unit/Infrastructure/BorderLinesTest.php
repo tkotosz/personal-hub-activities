@@ -32,10 +32,8 @@ final class BorderLinesTest extends TestCase
         self::assertNull(new BorderLines([[]])->outline());
     }
 
-    public function testABorderMadeTooSimpleIsNone(): void
+    public function testABorderOfNothingButALineIsNone(): void
     {
-        $ring = [[0.0, 0.0], [0.0, 0.01], [0.01, 0.01], [0.01, 0.0], [0.0, 0.0]];
-
-        self::assertNull(new BorderLines([$ring])->simpler(5000.0)->outline());
+        self::assertNull(new BorderLines([[[0.0, 0.0], [0.0, 0.01], [0.0, 0.0]]])->outline());
     }
 }

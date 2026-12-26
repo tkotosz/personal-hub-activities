@@ -21,6 +21,6 @@ final class TestTown
 
         $center = Position::fromTrusted(($south + $north) / 2, ($west + $east) / 2);
 
-        return Town::fromTrusted('relation/' . crc32($name), $name, $outline, $outline, $center);
+        return Town::fromTrusted('relation/' . crc32($name), $name, $outline, $center);
     }
 }

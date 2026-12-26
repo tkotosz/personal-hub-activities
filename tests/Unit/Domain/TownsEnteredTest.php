@@ -64,7 +64,7 @@ final class TownsEnteredTest extends TestCase
     public function testWithoutAKnownCenterTheBorderIsEnough(): void
     {
         $outline = TestTown::of('Riverton', 47.5, 47.6, 19.0, 19.1)->outline;
-        $town = Town::fromTrusted('relation/1', 'Riverton', $outline, $outline, null);
+        $town = Town::fromTrusted('relation/1', 'Riverton', $outline, null);
         $at = new DateTimeImmutable('2026-12-01T08:00:00Z');
 
         $visits = new TownsEntered([$town])->enteredBy(

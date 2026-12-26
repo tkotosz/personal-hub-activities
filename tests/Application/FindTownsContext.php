@@ -7,9 +7,10 @@ namespace App\Tests\Application;
 use App\Application\FindTowns\Data\TownVisitsReport;
 use App\Application\FindTowns\FindTowns;
 use App\Application\ListTowns\ListTowns;
-use App\Application\ListTowns\ReadModel\TownView;
 use App\Application\ListTowns\ReadModel\TownVisitView;
+use App\Domain\TownVisit;
 use App\Infrastructure\InMemoryActivities;
+use App\Infrastructure\InMemoryTownVisits;
 use App\Tests\Fakes\FrozenClock;
 use Behat\Behat\Context\Context;
 use Behat\Step\Given;
@@ -24,6 +25,7 @@ final class FindTownsContext implements Context
         private readonly InMemoryActivities $activities,
         private readonly FindTowns $find,
         private readonly ListTowns $towns,
+        private readonly InMemoryTownVisits $visits,
         private readonly FrozenClock $clock,
         private readonly LastResult $lastResult,
     ) {
@@ -64,32 +66,48 @@ final class FindTownsContext implements Context
     #[Then('the owner was in :name :count times')]
     public function wasIn(string $name, int $count): void
     {
-        $counts = [];
-        foreach ($this->towns->all() as $town) {
-            $counts[$town->name] = $town->visitCount;
-        }
-        Assert::same($counts[$name] ?? 0, $count);
+        $reached = array_filter(
+            array_merge(...array_values($this->visits->all())),
+            static fn (TownVisit $v): bool => $v->name === $name && $v->reachedAt !== null,
+        );
+        Assert::count($reached, $count);
     }
 
     #[Then(':names are still to visit')]
     public function stillToVisit(string $names): void
     {
-        $passed = array_map(static fn (TownView $t): string => $t->name, $this->towns->passed());
-        sort($passed);
-        Assert::same(implode(', ', $passed), $names);
+        Assert::same(implode(', ', $this->passed()), $names);
     }
 
     #[Then('no town is still to visit')]
     public function noneToVisit(): void
     {
-        Assert::same($this->towns->passed(), []);
+        Assert::same($this->passed(), []);
+    }
+
+    /** @return list<string> the towns no activity reached, only their border was crossed */
+    private function passed(): array
+    {
+        $entered = $reached = [];
+        foreach ($this->visits->all() as $visits) {
+            foreach ($visits as $visit) {
+                $entered[] = $visit->name;
+                if ($visit->reachedAt !== null) {
+                    $reached[] = $visit->name;
+                }
+            }
+        }
+        $passed = array_values(array_unique(array_diff($entered, $reached)));
+        sort($passed);
+
+        return $passed;
     }
 
     /** @return list<string> */
     private function namesOf(string $garminId): array
     {
         return array_map(
-            static fn (TownVisitView $v): string => $v->town->name,
+            static fn (TownVisitView $v): string => $v->name,
             $this->towns->ofActivity(Find::activity($this->activities, $garminId)->id->asString()),
         );
     }

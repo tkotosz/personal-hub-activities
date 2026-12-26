@@ -17,8 +17,6 @@ final readonly class Town
         public string $name,
         /** Its official border, exact to about 10 meters. */
         public Outline $outline,
-        /** The same border with fewer corners, to draw it. */
-        public Outline $shape,
         /** Where its middle is, a point the map gives; null: the map knows none. */
         public ?Position $center,
     ) {
@@ -28,7 +26,6 @@ final readonly class Town
         string $id,
         string $name,
         Outline $outline,
-        Outline $shape,
         ?Position $center,
     ): self|InvalidValue {
         $name = trim($name);
@@ -38,7 +35,7 @@ final readonly class Town
             $name === '' => new InvalidValue('name', 'REQUIRED', 'The town has no name.'),
             mb_strlen($name) > self::MAX_NAME_LENGTH
                 => new InvalidValue('name', 'TOO_LONG', 'The name of the town is too long.'),
-            default => new self($id, $name, $outline, $shape, $center),
+            default => new self($id, $name, $outline, $center),
         };
     }
 
@@ -47,10 +44,9 @@ final readonly class Town
         string $id,
         string $name,
         Outline $outline,
-        Outline $shape,
         ?Position $center,
     ): self {
-        $town = self::from($id, $name, $outline, $shape, $center);
+        $town = self::from($id, $name, $outline, $center);
         if ($town instanceof InvalidValue) {
             throw new RuntimeException(sprintf('Stored town "%s" is not valid: %s', $id, $town->message));
         }
@@ -60,6 +56,6 @@ final readonly class Town
 
     public function withCenter(Position $center): self
     {
-        return new self($this->id, $this->name, $this->outline, $this->shape, $center);
+        return new self($this->id, $this->name, $this->outline, $center);
     }
 }
