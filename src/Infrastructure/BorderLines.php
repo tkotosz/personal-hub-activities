@@ -6,6 +6,7 @@ namespace App\Infrastructure;
 
 use App\Domain\InvalidValue;
 use App\Domain\Outline;
+use App\Domain\SimplerLine;
 
 /**
  * The lines a border is made of on the map, joined into closed rings.

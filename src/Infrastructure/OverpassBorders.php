@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Infrastructure;
 
 use App\Domain\Position;
+use App\Domain\SimplerLine;
 use App\Domain\TownsUnavailable;
 use Generator;
 use JsonMachine\Exception\JsonMachineException;
