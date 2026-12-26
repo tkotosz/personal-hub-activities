@@ -173,10 +173,18 @@ recording, virtual rides and skiing are left out as with the summits.
 - **The counties** (`counties`) are drawn around the towns, only those with a collected town. They are read
   after the towns, for the same countries: the parts with a code in ISO 3166-2, at the level `OverpassCounties` names.
 
-## Where activities started and ended
+## Where activities started and ended, and their routes
 
 Read once from each activity's original file, soon after it comes in (the history batch by batch), so a list of all the
-activities can say it: `Activity.ends`. Null for activities without positions.
+activities can say it without reading their files.
+
+- **The start and the end**: `Activity.ends`. Null for activities without positions.
+- **The route** (`Route`): the recorded places as lines, made simpler so that none is more than 10 meters off, and cut at the
+  pauses in the recording as with the summits. Every sport has one, virtual rides too: whoever draws them picks the sports.
+  It is kept as Google's encoded polylines (5 decimals), as the API gives it.
+- **All activities at once** (`activityOverview`): every activity with its numbers, ends and route in one answer, so that a client
+  lists, filters and draws them on the device. The routes are most of its size and are read only when `route` is asked for. A
+  `route` is null until the file was read, and empty when there is nothing to draw.
 
 ## Weather
 

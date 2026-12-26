@@ -8,7 +8,7 @@ namespace App\Application\FindEnds\Data;
 final readonly class EndsReport
 {
     public function __construct(
-        /** Activities whose start and end are known now. */
+        /** Activities whose start, end and route are known now. */
         public int $found,
         /** Activities without any: no positions, or a file that cannot be read. */
         public int $without,

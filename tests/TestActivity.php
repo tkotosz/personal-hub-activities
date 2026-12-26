@@ -33,6 +33,7 @@ final class TestActivity
         float $meters = 20000.0,
         int $seconds = 3600,
         ?float $climb = 150.0,
+        bool $manual = false,
     ): Activity {
         $startedAt = new DateTimeImmutable($start);
 
@@ -49,7 +50,7 @@ final class TestActivity
             Description::fromTrusted($description),
             $garminName ?? $name,
             $garminDescription,
-            'activities/' . $startedAt->format('Y') . '/' . $garminId . '.fit',
+            $manual ? null : 'activities/' . $startedAt->format('Y') . '/' . $garminId . '.fit',
         );
     }
 

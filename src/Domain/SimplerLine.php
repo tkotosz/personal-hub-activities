@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Infrastructure;
+namespace App\Domain;
 
 /**
  * A line with fewer corners, none of the left out ones farther from it than a tolerance (the
@@ -26,7 +26,7 @@ final class SimplerLine
         if ($count < 3) {
             return $line;
         }
-        // On a flat map in meters, exact enough for the border of a town.
+        // On a flat map in meters, exact enough for the border of a town and the route of a day.
         $eastward = self::METERS_PER_DEGREE * cos(deg2rad($line[0][0]));
         $kept = [0 => true, $count - 1 => true];
         $parts = [[0, $count - 1]];

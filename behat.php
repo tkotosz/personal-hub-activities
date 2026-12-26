@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Tests\Application\ActivitiesContext;
 use App\Tests\Application\ActivityLinksContext;
+use App\Tests\Application\ActivityOverviewContext;
 use App\Tests\Application\ActivityTotalsContext;
 use App\Tests\Application\ClockContext;
 use App\Tests\Application\CountiesContext;
@@ -47,6 +48,7 @@ return new Config()->withProfile(
             ImportStravaExportContext::class,
             ImportGarminExportContext::class,
             MergeDuplicatesContext::class,
+            ActivityOverviewContext::class,
             ActivityTotalsContext::class,
             ActivityLinksContext::class,
             MatchCopiesContext::class,

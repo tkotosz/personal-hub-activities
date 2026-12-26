@@ -217,10 +217,10 @@ final readonly class Jobs
     {
         $report = $this->findEnds->run();
         if ($report->error !== null) {
-            $this->logger->warning('Starts and ends not read: {error}', ['error' => $report->error]);
+            $this->logger->warning('Starts, ends and routes not read: {error}', ['error' => $report->error]);
         }
         if ($report->found + $report->without > 0) {
-            $this->logger->info('Starts and ends read.', (array) $report);
+            $this->logger->info('Starts, ends and routes read.', (array) $report);
         }
         if ($report->more) {
             // the history: batch by batch, other jobs in between

@@ -51,6 +51,7 @@ services:
     App\Domain\GarminExports: '@App\Infrastructure\ZipGarminExports'
     App\Domain\ActivityFiles: '@App\Infrastructure\CachedActivityFiles'
     App\Application\ListActivities\ReadModel\ActivityViews: '@App\Infrastructure\DbalActivityViews'
+    App\Application\ActivityOverview\ReadModel\Overview: '@App\Infrastructure\DbalOverview'
     App\Application\ActivityTotals\ReadModel\Totals: '@App\Infrastructure\DbalTotals'
     App\Infrastructure\Settings: '@App\Infrastructure\DbalSettings'
 
@@ -235,6 +236,7 @@ when@memory:
         App\Infrastructure\InMemorySettings: ~
         App\Infrastructure\ImmediateTransaction: ~
         App\Infrastructure\InMemoryActivityViews: ~
+        App\Infrastructure\InMemoryOverview: ~
         App\Infrastructure\InMemoryTotals: ~
         App\Infrastructure\InMemoryPeaks: ~
         App\Infrastructure\InMemorySummitVisits: ~
@@ -285,6 +287,7 @@ when@memory:
         App\Domain\GarminExports: '@App\Tests\Fakes\FakeGarminExports'
         App\Infrastructure\Settings: '@App\Infrastructure\InMemorySettings'
         App\Application\ListActivities\ReadModel\ActivityViews: '@App\Infrastructure\InMemoryActivityViews'
+        App\Application\ActivityOverview\ReadModel\Overview: '@App\Infrastructure\InMemoryOverview'
         App\Application\ActivityTotals\ReadModel\Totals: '@App\Infrastructure\InMemoryTotals'
         App\Domain\Peaks: '@App\Infrastructure\InMemoryPeaks'
         App\Domain\SummitVisits: '@App\Infrastructure\InMemorySummitVisits'

@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Tests\Application;
 
 use App\Application\FindEnds\FindEnds;
-use App\Domain\ActivityEnds;
 use App\Domain\ActivityFiles;
-use App\Domain\Position;
+use App\Domain\Route;
 use App\Domain\TrackEnds;
 use App\Infrastructure\InMemoryActivities;
+use App\Infrastructure\InMemoryActivityEnds;
 use App\Tests\TestActivity;
 use App\Tests\TestFit;
 use Behat\Behat\Context\Context;
@@ -25,7 +25,7 @@ final class FindEndsContext implements Context
 
     public function __construct(
         private readonly InMemoryActivities $activities,
-        private readonly ActivityEnds $ends,
+        private readonly InMemoryActivityEnds $ends,
         private readonly ActivityFiles $files,
         private readonly FindEnds $find,
     ) {
@@ -34,6 +34,12 @@ final class FindEndsContext implements Context
     /** A point a minute; "none" is one without a position. */
     #[Given('the hub has activity :garminId recorded through :places')]
     public function recorded(string $garminId, string $places): void
+    {
+        $this->recordedSport('cycling', $garminId, $places);
+    }
+
+    #[Given('the hub has the :sport activity :garminId recorded through :places')]
+    public function recordedSport(string $sport, string $garminId, string $places): void
     {
         $points = [];
         foreach (explode('; ', $places) as $minute => $place) {
@@ -44,13 +50,20 @@ final class FindEndsContext implements Context
             }
             $points[] = $point;
         }
-        $this->keep($garminId, TestFit::of(2, self::START, 3600, 20000.0, 0, $points));
+        $this->keep($sport, $garminId, TestFit::of(2, self::START, 3600, 20000.0, 0, $points));
     }
 
     #[Given('the hub has activity :garminId with a broken file')]
     public function broken(string $garminId): void
     {
-        $this->keep($garminId, 'not an activity');
+        $this->keep('cycling', $garminId, 'not an activity');
+    }
+
+    #[Given('activity :garminId was read before the routes were kept')]
+    public function readBefore(string $garminId): void
+    {
+        $this->find->run();
+        $this->ends->forgetRoute(Find::activity($this->activities, $garminId)->id);
     }
 
     #[When('the starts and ends are looked for')]
@@ -64,8 +77,8 @@ final class FindEndsContext implements Context
     {
         $ends = $this->endsOf($garminId);
         Assert::notNull($ends);
-        Assert::same(self::written($ends->start), $start);
-        Assert::same(self::written($ends->end), $end);
+        Assert::same(Places::of($ends->start), $start);
+        Assert::same(Places::of($ends->end), $end);
     }
 
     #[Then('activity :garminId has no start and end')]
@@ -74,15 +87,33 @@ final class FindEndsContext implements Context
         Assert::null($this->endsOf($garminId));
     }
 
+    #[Then('activity :garminId has the route :route')]
+    public function hasRoute(string $garminId, string $route): void
+    {
+        Assert::same(Places::ofRoute($this->routeOf($garminId)->lines ?? []), $route);
+    }
+
+    #[Then('activity :garminId has an empty route')]
+    public function hasEmptyRoute(string $garminId): void
+    {
+        Assert::same($this->routeOf($garminId)?->lines, []);
+    }
+
+    #[Then('activity :garminId has no route yet')]
+    public function hasNoRouteYet(string $garminId): void
+    {
+        Assert::null($this->routeOf($garminId));
+    }
+
     #[Then('no start or end is left to look for')]
     public function noneLeft(): void
     {
         Assert::same($this->ends->due(10), []);
     }
 
-    private function keep(string $garminId, string $contents): void
+    private function keep(string $sport, string $garminId, string $contents): void
     {
-        $activity = TestActivity::fromGarmin($garminId, self::START, 'Activity ' . $garminId);
+        $activity = TestActivity::fromGarmin($garminId, self::START, 'Activity ' . $garminId, sport: $sport);
         $this->activities->add($activity);
         Assert::notNull($activity->filePath);
         $this->files->write($activity->filePath, $contents);
@@ -93,8 +124,8 @@ final class FindEndsContext implements Context
         return $this->ends->of(Find::activity($this->activities, $garminId)->id);
     }
 
-    private static function written(Position $position): string
+    private function routeOf(string $garminId): ?Route
     {
-        return sprintf('%.1f,%.1f', $position->latitude, $position->longitude);
+        return $this->ends->routeOf(Find::activity($this->activities, $garminId)->id);
     }
 }

@@ -8,6 +8,7 @@ use App\Domain\Activities;
 use App\Domain\ActivityEnds;
 use App\Domain\ActivityId;
 use App\Domain\Position;
+use App\Domain\Route;
 use App\Domain\TrackEnds;
 use App\Infrastructure\DbalActivities;
 use App\Infrastructure\DbalActivityEnds;
@@ -19,25 +20,36 @@ use Closure;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-/** Where the activities started and ended: the same from PostgreSQL and from memory. */
+/**
+ * Where the activities started and ended, and which of them are still to be read: the same from
+ * PostgreSQL and from memory. The routes are read back through the overview (ActivityOverviewTest).
+ */
 final class ActivityEndsTest extends TestCase
 {
-    /** @return iterable<string, array{Closure(): array{Activities, ActivityEnds}}> */
+    /** @return iterable<string, array{Closure(): array{Activities, ActivityEnds, Closure(ActivityId): mixed}}> */
     public static function stores(): iterable
     {
         yield 'in memory' => [static function (): array {
             $activities = new InMemoryActivities();
+            $ends = new InMemoryActivityEnds($activities);
 
-            return [$activities, new InMemoryActivityEnds($activities)];
+            return [$activities, $ends, $ends->forgetRoute(...)];
         }];
         yield 'PostgreSQL' => [static function (): array {
             $db = TestDatabase::emptied();
 
-            return [new DbalActivities($db), new DbalActivityEnds($db)];
+            return [
+                new DbalActivities($db),
+                new DbalActivityEnds($db),
+                static fn (ActivityId $id): int|string => $db->executeStatement(
+                    'UPDATE activity_ends SET route = NULL WHERE activity_id = ?',
+                    [$id->asString()],
+                ),
+            ];
         }];
     }
 
-    /** @param Closure(): array{Activities, ActivityEnds} $make */
+    /** @param Closure(): array{Activities, ActivityEnds, Closure(ActivityId): mixed} $make */
     #[DataProvider('stores')]
     public function testDueAreTheNewestNotReadYet(Closure $make): void
     {
@@ -49,14 +61,14 @@ final class ActivityEndsTest extends TestCase
         foreach ([$oldest, $known, $without, $newest] as $activity) {
             $activities->add($activity);
         }
-        $ends->record($known->id, self::ends());
-        $ends->record($without->id, null);
+        $ends->record($known->id, self::ends(), new Route(['_ibE_seK?gE']));
+        $ends->record($without->id, null, new Route([]));
 
         self::assertSame(self::ids($newest->id, $oldest->id), self::ids(...$ends->due(9)));
         self::assertSame(self::ids($newest->id), self::ids(...$ends->due(1)));
     }
 
-    /** @param Closure(): array{Activities, ActivityEnds} $make */
+    /** @param Closure(): array{Activities, ActivityEnds, Closure(ActivityId): mixed} $make */
     #[DataProvider('stores')]
     public function testKeepsTheEnds(Closure $make): void
     {
@@ -65,11 +77,25 @@ final class ActivityEndsTest extends TestCase
         $activities->add($activity);
         self::assertNull($ends->of($activity->id));
 
-        $ends->record($activity->id, self::ends());
+        $ends->record($activity->id, self::ends(), new Route([]));
         self::assertEquals(self::ends(), $ends->of($activity->id));
 
-        $ends->record($activity->id, null);
+        $ends->record($activity->id, null, new Route([]));
         self::assertNull($ends->of($activity->id));
+    }
+
+    /** @param Closure(): array{Activities, ActivityEnds, Closure(ActivityId): mixed} $make */
+    #[DataProvider('stores')]
+    public function testOneReadBeforeTheRoutesWereKeptIsDueAndKeepsItsEnds(Closure $make): void
+    {
+        [$activities, $ends, $forgetRoute] = $make();
+        $activity = TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'A');
+        $activities->add($activity);
+        $ends->record($activity->id, self::ends(), new Route([]));
+        $forgetRoute($activity->id);
+
+        self::assertSame(self::ids($activity->id), self::ids(...$ends->due(9)));
+        self::assertEquals(self::ends(), $ends->of($activity->id));
     }
 
     private static function ends(): TrackEnds

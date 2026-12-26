@@ -17,6 +17,7 @@ use App\Domain\ExternalIds;
 use App\Domain\PeakKind;
 use App\Domain\Peaks;
 use App\Domain\Position;
+use App\Domain\Route;
 use App\Domain\Sky;
 use App\Domain\SummitVisit;
 use App\Domain\SummitVisits;
@@ -301,6 +302,7 @@ final class GraphQLTest extends TestCase
         $ends->record(
             $known->id,
             new TrackEnds(Position::fromTrusted(10.5, 20.25), Position::fromTrusted(10.75, 20.5)),
+            new Route([]),
         );
 
         $answer = $this->query(
@@ -314,6 +316,40 @@ final class GraphQLTest extends TestCase
             ]],
             ['ends' => null],
         ], self::at($answer, 'data', 'activities', 'nodes'));
+    }
+
+    public function testGivesEveryActivityAtOnce(): void
+    {
+        $known = TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'Ride', climb: null);
+        $this->activities()->add($known);
+        $this->activities()->add(TestActivity::fromGarmin('2', '2026-11-30T08:00:00Z', 'Not read yet'));
+        $ends = $this->container->get(ActivityEnds::class);
+        self::assertInstanceOf(ActivityEnds::class, $ends);
+        $ends->record(
+            $known->id,
+            new TrackEnds(Position::fromTrusted(10.5, 20.25), Position::fromTrusted(10.75, 20.5)),
+            new Route(['_p~iF~ps|U_ulLnnqC_mqNvxq`@']),
+        );
+
+        $answer = $this->query('{ activityOverview { id name sport startedAt durationSeconds distanceMeters'
+            . ' elevationGainMeters ends { start { latitude longitude } end { latitude longitude } } route } }');
+
+        self::assertEquals([
+            'id' => $known->id->asString(),
+            'name' => 'Ride',
+            'sport' => 'cycling',
+            'startedAt' => '2026-12-01T08:00:00.000+00:00',
+            'durationSeconds' => 3600,
+            'distanceMeters' => 20000,
+            'elevationGainMeters' => null,
+            'ends' => [
+                'start' => ['latitude' => 10.5, 'longitude' => 20.25],
+                'end' => ['latitude' => 10.75, 'longitude' => 20.5],
+            ],
+            'route' => ['_p~iF~ps|U_ulLnnqC_mqNvxq`@'],
+        ], self::at($answer, 'data', 'activityOverview', 0));
+        self::assertNull(self::at($answer, 'data', 'activityOverview', 1, 'ends'));
+        self::assertNull(self::at($answer, 'data', 'activityOverview', 1, 'route'));
     }
 
     public function testHandsLongWorkToTheWorker(): void
