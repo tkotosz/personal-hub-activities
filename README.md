@@ -155,7 +155,7 @@ The data is under the ODbL: whoever shows it names "© OpenStreetMap contributor
 
 The hub collects the towns and villages an activity reached: its track came within a kilometer of their center, inside
 the official border (`TownsEntered`). Where it only crossed the border, through fields or an outlying village, the town
-is kept as passed (`passedTowns`), not collected. A town is a place with a local government of its own. Pauses in the
+is kept as passed, not collected. A town is a place with a local government of its own. Pauses in the
 recording, virtual rides and skiing are left out as with the summits.
 
 - **The towns** come from the same Overpass API server as the peaks, for the same countries, each read whole and again
@@ -164,14 +164,13 @@ recording, virtual rides and skiing are left out as with the summits.
 - **Their centers** are the point the map names in the border's relation (`admin_centre`, else `label`). Where it names
   none, the settlement inside the border with the town's name, else the largest one; without any, the border is enough.
 - **The borders** of a large country are hundreds of megabytes, so the answer is read as it comes, one town at a time.
-  They are kept simplified to 10 meters, and to 100 meters to draw them. Each line is simplified before the borders are
-  joined, so neighbors keep the same border between them.
+  They are kept simplified to 10 meters. Each line is simplified before the borders are joined, so neighbors keep the
+  same border between them.
 - **The activities** are checked in batches of 25 like the summits, but not before the towns of every country are known.
   One is checked again when a town in its area was added, or its border or center changed. A visit to a town the map no longer has
   stays.
-- `towns`, `passedTowns`, `town`, `Activity.towns` and `townsStatus` show them, under the same license as the peaks.
-- **The counties** (`counties`) are drawn around the towns, only those with a collected town. They are read
-  after the towns, for the same countries: the parts with a code in ISO 3166-2, at the level `OverpassCounties` names.
+- `Activity.towns` and `townsStatus` show them, under the same license as the peaks. Where the owner has been altogether,
+  with maps, is the explore service's: it reads the towns itself, and counts photos too.
 
 ## Where activities started and ended, and their routes
 

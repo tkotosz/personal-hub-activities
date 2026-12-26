@@ -18,7 +18,7 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 use function Safe\preg_match;
 
 /**
- * Named borders of a country (its towns, its counties) from a public Overpass API server, as
+ * Named borders of a country (its towns) from a public Overpass API server, as
  * OverpassPeaks. The data is under the ODbL: whoever shows it names "© OpenStreetMap contributors".
  *
  * - **The answer** can have hundreds of megabytes, and a single province tens of them, so it is read as
@@ -29,10 +29,8 @@ use function Safe\preg_match;
  */
 final readonly class OverpassBorders
 {
-    /** How exact a border is that is only drawn: the same for all, so that those of a town and its county meet. */
-    public const float SHAPE_METERS = 100.0;
-    /** How exact the one is that decides what is inside. */
-    public const float OUTLINE_METERS = 10.0;
+    /** How exact a border is. */
+    private const float OUTLINE_METERS = 10.0;
 
     /** What is read of the answer, in the order it comes in. */
     private const string ID = '/elements/-/id';
@@ -59,34 +57,18 @@ final readonly class OverpassBorders
 
     /**
      * @param string $marked which of the country's boundary relations, in Overpass's language
-     * @return Generator<int, MapBorder> exact to OUTLINE_METERS
+     * @return Generator<int, MapBorder|MapPlace> the borders, exact to OUTLINE_METERS, and after the last one
+     *     every settlement of the country
      * @throws TownsUnavailable also in the middle, when the map does not answer with the whole list
-     */
-    public function of(string $country, string $marked): Generator
-    {
-        foreach ($this->read($country, self::borders($marked)) as $found) {
-            if ($found instanceof MapBorder) {
-                yield $found;
-            }
-        }
-    }
-
-    /**
-     * The same, and after the last border every settlement of the country.
-     *
-     * @return Generator<int, MapBorder|MapPlace>
-     * @throws TownsUnavailable
      */
     public function withPlaces(string $country, string $marked): Generator
     {
         $places = sprintf('node(area.country)[name][place~"^(%s)$"];out;', implode('|', MapPlace::KINDS));
 
-        return $this->read($country, self::borders($marked) . $places);
-    }
-
-    private static function borders(string $marked): string
-    {
-        return sprintf('rel(area.country)[boundary=administrative][name]%s;out geom;', $marked);
+        return $this->read(
+            $country,
+            sprintf('rel(area.country)[boundary=administrative][name]%s;out geom;', $marked) . $places,
+        );
     }
 
     /**

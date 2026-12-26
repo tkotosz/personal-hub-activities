@@ -21,11 +21,8 @@ use App\Application\ListSummits\ListSummits;
 use App\Application\ListSummits\ReadModel\PeakCountryView;
 use App\Application\ListSummits\ReadModel\SummitView;
 use App\Application\ListSummits\ReadModel\SummitVisitView;
-use App\Application\ListTowns\CountiesAround;
 use App\Application\ListTowns\ListTowns;
-use App\Application\ListTowns\ReadModel\CountyView;
 use App\Application\ListTowns\ReadModel\TownCountryView;
-use App\Application\ListTowns\ReadModel\TownView;
 use App\Application\ListTowns\ReadModel\TownVisitView;
 use App\Application\RenameActivity\Data\RenameCommand;
 use App\Application\RenameActivity\Error\ActivityNotFound;
@@ -72,7 +69,6 @@ final readonly class ActivitiesSchema
         private GetTrack $track,
         private ListSummits $summits,
         private ListTowns $towns,
-        private CountiesAround $counties,
         private ActivityWeathers $weathers,
         private ActivityEnds $ends,
         private RenameActivity $rename,
@@ -102,13 +98,8 @@ final readonly class ActivitiesSchema
             'Query.summits' => fn (): array => array_map(self::summit(...), $this->summits->all()),
             'Query.summitsStatus' => $this->summitsStatus(...),
             'Activity.summits' => $this->summitsOf(...),
-            'Query.towns' => fn (): array => array_map(self::town(...), $this->towns->all()),
-            'Query.passedTowns' => fn (): array => array_map(self::town(...), $this->towns->passed()),
-            'Query.town' => $this->oneTown(...),
-            'Query.counties' => $this->countiesAround(...),
             'Query.townsStatus' => $this->townsStatus(...),
             'Activity.towns' => $this->townsOf(...),
-            'Town.visits' => $this->visitsToTown(...),
             'Activity.weather' => $this->weatherOf(...),
             'Activity.ends' => $this->endsOf(...),
             'Summit.visits' => $this->visitsTo(...),
@@ -254,39 +245,6 @@ final readonly class ActivitiesSchema
         return array_map(self::townVisit(...), $this->towns->ofActivity($id));
     }
 
-    /**
-     * @param array<string, mixed> $args
-     * @return ?array<string, mixed>
-     */
-    private function oneTown(mixed $root, array $args): ?array
-    {
-        $town = $this->towns->one(is_string($args['id'] ?? null) ? $args['id'] : '');
-
-        return $town === null ? null : self::town($town);
-    }
-
-    /** @return list<array<string, mixed>> */
-    private function visitsToTown(mixed $town): array
-    {
-        $id = is_array($town) && is_string($town['id'] ?? null) ? $town['id'] : '';
-
-        return array_map(fn (TownVisitView $v): array => [
-            ...self::townVisit($v),
-            'activity' => self::activityOrNull($this->list->one($v->activityId)),
-        ], $this->towns->toTown($id));
-    }
-
-    /** @return list<array<string, mixed>> */
-    private function countiesAround(): array
-    {
-        return array_map(static fn (CountyView $c): array => [
-            'id' => $c->id,
-            'name' => $c->name,
-            'country' => $c->country,
-            'shape' => $c->shape,
-        ], $this->counties->run());
-    }
-
     /** @return array<string, mixed> */
     private function townsStatus(): array
     {
@@ -301,24 +259,9 @@ final readonly class ActivitiesSchema
     private static function townVisit(TownVisitView $v): array
     {
         return [
-            'town' => self::town($v->town),
+            'town' => ['id' => $v->townId, 'name' => $v->name, 'country' => $v->country],
             'enteredAt' => self::time($v->at),
-            'isFirst' => $v->at->getTimestamp() === $v->town->firstVisitAt->getTimestamp(),
-        ];
-    }
-
-    /** @return array<string, mixed> */
-    private static function town(TownView $t): array
-    {
-        return [
-            'id' => $t->id,
-            'name' => $t->name,
-            'country' => $t->country,
-            'isCollected' => $t->isCollected,
-            'shape' => $t->shape,
-            'visitCount' => $t->visitCount,
-            'firstVisitAt' => self::time($t->firstVisitAt),
-            'lastVisitAt' => self::time($t->lastVisitAt),
+            'isFirst' => $v->isFirst,
         ];
     }
 

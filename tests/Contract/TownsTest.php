@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Tests\Contract;
 
 use App\Application\ListTowns\ReadModel\TownCountryView;
-use App\Application\ListTowns\ReadModel\TownView;
 use App\Application\ListTowns\ReadModel\TownViews;
 use App\Application\ListTowns\ReadModel\TownVisitView;
 use App\Domain\Activities;
@@ -206,31 +205,20 @@ final class TownsTest extends TestCase
             self::visit($a, '2026-12-02T10:00:00Z'),
         ], self::day(3));
 
+        self::assertEquals([
+            new TownVisitView($b->id, 'B', 'HU', new DateTimeImmutable('2026-12-02T09:00:00Z'), true),
+            new TownVisitView($a->id, 'A', 'HU', new DateTimeImmutable('2026-12-02T10:00:00Z'), false),
+        ], $views->ofActivity($second->id->asString()));
         self::assertEquals(
-            [['B', 'HU', $b->shape->rings, 1, '02 09', '02 09'], ['A', 'HU', $a->shape->rings, 2, '01 09', '02 10']],
-            array_map(static fn (TownView $t): array => [
-                $t->name,
-                $t->country,
-                $t->shape,
-                $t->visitCount,
-                $t->firstVisitAt->format('d H'),
-                $t->lastVisitAt->format('d H'),
-            ], $views->all()),
+            [new TownVisitView($a->id, 'A', 'HU', new DateTimeImmutable('2026-12-01T09:00:00Z'), true)],
+            $views->ofActivity($first->id->asString()),
         );
-        self::assertSame(['B', 'A'], self::entered($views, $second));
         self::assertEquals([
             self::visit($b, '2026-12-02T09:00:00Z'),
             self::visit($a, '2026-12-02T10:00:00Z'),
         ], $visits->of($second->id));
-        self::assertSame(
-            [$second->id->asString(), $first->id->asString()],
-            array_map(static fn (TownVisitView $v): string => $v->activityId, $views->toTown($a->id)),
-        );
         self::assertNull($visits->of(TestActivity::fromGarmin('9', '2026-12-09T08:00:00Z', 'Not checked')->id));
         self::assertSame([], $views->ofActivity('nope'));
-        self::assertSame([], $views->toTown('relation/0'));
-        self::assertEquals($views->all()[1], $views->one($a->id));
-        self::assertNull($views->one('relation/0'));
 
         // checked again: in place of the last time
         $visits->record($second->id, $area, [self::visit($b, '2026-12-02T09:00:00Z')], self::day(4));
@@ -243,7 +231,8 @@ final class TownsTest extends TestCase
 
         // the activity goes, and its visits with it
         $activities->remove($first->id);
-        self::assertSame(['B'], array_map(static fn (TownView $t): string => $t->name, $views->all()));
+        self::assertSame([], self::entered($views, $first));
+        self::assertSame(['B'], self::entered($views, $second));
     }
 
     /** @param Closure(): array{Activities, Towns, TownVisits, TownViews} $make */
@@ -263,19 +252,9 @@ final class TownsTest extends TestCase
         $reaching = self::passing($a, '2026-12-02T09:00:00Z')->reached(new DateTimeImmutable('2026-12-02T10:00:00Z'));
         $visits->record($second->id, null, [$reaching], self::day(3));
 
-        $shown = static fn (TownView $t): array
-            => [$t->name, $t->isCollected, $t->visitCount, $t->firstVisitAt->format('d H')];
-        self::assertSame([['A', true, 1, '02 10']], array_map($shown, $views->all()));
-        self::assertSame([['B', false, 1, '01 10']], array_map($shown, $views->passed()));
-        self::assertEquals($views->passed()[0], $views->one($b->id));
         self::assertSame([], self::entered($views, $first));
         self::assertSame(['A'], self::entered($views, $second));
-        $by = static fn (string $town): array => array_map(
-            static fn (TownVisitView $v): array => [$v->activityId, $v->at->format('d H')],
-            $views->toTown($town),
-        );
-        self::assertSame([[$second->id->asString(), '02 10']], $by($a->id));
-        self::assertSame([[$first->id->asString(), '01 10']], $by($b->id));
+        self::assertTrue($views->ofActivity($second->id->asString())[0]->isFirst);
         self::assertEquals([$reaching], $visits->of($second->id));
         self::assertFalse($visits->reachedBefore($a->id, new DateTimeImmutable('2026-12-02T10:00:00Z')));
         self::assertTrue($visits->reachedBefore($a->id, new DateTimeImmutable('2026-12-02T10:00:01Z')));
@@ -285,7 +264,7 @@ final class TownsTest extends TestCase
     private static function entered(TownViews $views, Activity $activity): array
     {
         return array_map(
-            static fn (TownVisitView $v): string => $v->town->name,
+            static fn (TownVisitView $v): string => $v->name,
             $views->ofActivity($activity->id->asString()),
         );
     }

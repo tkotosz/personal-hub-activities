@@ -11,8 +11,6 @@ use App\Domain\ActivityFiles;
 use App\Domain\ActivityWeather;
 use App\Domain\ActivityWeathers;
 use App\Domain\Area;
-use App\Domain\Counties;
-use App\Domain\County;
 use App\Domain\ExternalIds;
 use App\Domain\PeakKind;
 use App\Domain\Peaks;
@@ -214,54 +212,22 @@ final class GraphQLTest extends TestCase
             new TownVisit($passed->id, $passed->name, $at, null),
         ];
         $towns->refresh('HU', [$town, $passed], $at);
-        $counties = $this->container->get(Counties::class);
-        self::assertInstanceOf(Counties::class, $counties);
-        $around = TestTown::of('Eastshire', 47.0, 48.0, 18.0, 20.0)->shape;
-        $counties->refresh('HU', [County::fromTrusted('relation/7', 'Eastshire', $around)], $at);
         $visits->record($activity->id, new Area(47.5, 47.6, 19.0, 19.1), $entered, $at);
 
-        $answer = $this->query('{ towns { id name country isCollected shape visitCount firstVisitAt lastVisitAt'
-            . ' visits { activity { name } enteredAt isFirst } }'
-            . ' town(id: "' . $town->id . '") { name visits { activity { name } } }'
-            . ' passedTowns { name isCollected visitCount visits { activity { name } } }'
-            . ' none: town(id: "relation/0") { name }'
-            . ' counties { id name country shape }'
-            . ' townsStatus { countries { country towns refreshedAt } }'
-            . ' activities { nodes { towns { town { name } enteredAt isFirst } } } }');
+        $answer = $this->query('{ townsStatus { countries { country towns refreshedAt } }'
+            . ' activities { nodes { towns { town { id name country } enteredAt isFirst } } } }');
 
         $time = '2026-12-01T09:00:00.000+00:00';
-        self::assertEquals([[
-            'id' => $town->id,
-            'name' => 'Riverton',
-            'country' => 'HU',
-            'isCollected' => true,
-            'shape' => [[47.5, 19.0, 47.6, 19.0, 47.6, 19.1, 47.5, 19.1]],
-            'visitCount' => 1,
-            'firstVisitAt' => $time,
-            'lastVisitAt' => $time,
-            'visits' => [['activity' => ['name' => 'Ride'], 'enteredAt' => $time, 'isFirst' => true]],
-        ]], self::at($answer, 'data', 'towns'));
-        self::assertSame(
-            ['name' => 'Riverton', 'visits' => [['activity' => ['name' => 'Ride']]]],
-            self::at($answer, 'data', 'town'),
-        );
-        self::assertSame([[
-            'name' => 'Lakeside',
-            'isCollected' => false,
-            'visitCount' => 1,
-            'visits' => [['activity' => ['name' => 'Ride']]],
-        ]], self::at($answer, 'data', 'passedTowns'));
-        self::assertNull(self::at($answer, 'data', 'none'));
-        self::assertEquals(
-            [['id' => 'relation/7', 'name' => 'Eastshire', 'country' => 'HU', 'shape' => $around->rings]],
-            self::at($answer, 'data', 'counties'),
-        );
         self::assertSame(
             ['countries' => [['country' => 'HU', 'towns' => 2, 'refreshedAt' => $time]]],
             self::at($answer, 'data', 'townsStatus'),
         );
         self::assertSame(
-            [['town' => ['name' => 'Riverton'], 'enteredAt' => $time, 'isFirst' => true]],
+            [[
+                'town' => ['id' => $town->id, 'name' => 'Riverton', 'country' => 'HU'],
+                'enteredAt' => $time,
+                'isFirst' => true,
+            ]],
             self::at($answer, 'data', 'activities', 'nodes', 0, 'towns'),
         );
     }
