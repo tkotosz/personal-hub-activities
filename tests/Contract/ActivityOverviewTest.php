@@ -114,6 +114,25 @@ final class ActivityOverviewTest extends TestCase
         );
     }
 
+    /** @param Closure(): array{Activities, ActivityEnds, Overview} $make */
+    #[DataProvider('overviews')]
+    public function testGivesTheRouteOfOne(Closure $make): void
+    {
+        [$activities, $ends, $overview] = $make();
+        $unread = TestActivity::fromGarmin('1', '2026-12-03T08:00:00Z', 'Not read yet');
+        $manual = TestActivity::fromGarmin('2', '2026-12-02T08:00:00Z', 'Without a file', manual: true);
+        $read = TestActivity::fromGarmin('3', '2026-12-01T08:00:00Z', 'Read');
+        foreach ([$unread, $manual, $read] as $activity) {
+            $activities->add($activity);
+        }
+        $ends->record($read->id, null, new Route(['_ibE_seK?gE', '\\{}`~']));
+
+        self::assertSame(['_ibE_seK?gE', '\\{}`~'], $overview->routeOf($read->id));
+        self::assertSame([], $overview->routeOf($manual->id));
+        self::assertNull($overview->routeOf($unread->id));
+        self::assertNull($overview->routeOf(TestActivity::fromGarmin('4', '2026-12-01T08:00:00Z', 'Not kept')->id));
+    }
+
     /**
      * @param list<OverviewRow> $rows
      * @return array<string, ?list<string>> by name

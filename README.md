@@ -180,7 +180,7 @@ activities can say it without reading their files.
 - **The start and the end**: `Activity.ends`. Null for activities without positions.
 - **The route** (`Route`): the recorded places as lines, made simpler so that none is more than 10 meters off, and cut at the
   pauses in the recording as with the summits. Every sport has one, virtual rides too: whoever draws them picks the sports.
-  It is kept as Google's encoded polylines (5 decimals), as the API gives it.
+  It is kept as Google's encoded polylines (5 decimals), as the API gives it. `Activity.route` is that of one activity.
 - **All activities at once** (`activityOverview`): every activity with its numbers, ends and route in one answer, so that a client
   lists, filters and draws them on the device. The routes are most of its size and are read only when `route` is asked for. A
   `route` is null until the file was read, and empty when there is nothing to draw.

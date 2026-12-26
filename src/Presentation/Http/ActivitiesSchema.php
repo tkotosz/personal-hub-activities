@@ -102,6 +102,7 @@ final readonly class ActivitiesSchema
             'Activity.towns' => $this->townsOf(...),
             'Activity.weather' => $this->weatherOf(...),
             'Activity.ends' => $this->endsOf(...),
+            'Activity.route' => $this->routeOf(...),
             'Summit.visits' => $this->visitsTo(...),
             'Mutation.renameActivity' => $this->renameActivity(...),
             'Mutation.syncActivities' => fn (): array => $this->start(new SyncRequested()),
@@ -292,6 +293,14 @@ final readonly class ActivitiesSchema
         $id = ActivityId::from(is_array($activity) && is_string($activity['id'] ?? null) ? $activity['id'] : '');
 
         return self::ends($id instanceof InvalidValue ? null : $this->ends->of($id));
+    }
+
+    /** @return ?list<string> */
+    private function routeOf(mixed $activity): ?array
+    {
+        $id = ActivityId::from(is_array($activity) && is_string($activity['id'] ?? null) ? $activity['id'] : '');
+
+        return $id instanceof InvalidValue ? null : $this->overview->routeOf($id);
     }
 
     /** @return ?array<string, array{latitude: float, longitude: float}> */

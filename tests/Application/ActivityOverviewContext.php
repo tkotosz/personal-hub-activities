@@ -6,6 +6,7 @@ namespace App\Tests\Application;
 
 use App\Application\ActivityOverview\ActivityOverview;
 use App\Application\ActivityOverview\ReadModel\OverviewRow;
+use App\Infrastructure\InMemoryActivities;
 use Behat\Behat\Context\Context;
 use Behat\Gherkin\Node\TableNode;
 use Behat\Step\Then;
@@ -17,9 +18,13 @@ final class ActivityOverviewContext implements Context
 {
     /** @var list<OverviewRow> */
     private array $given = [];
+    /** @var ?list<string> of the one activity asked for */
+    private ?array $route = null;
 
-    public function __construct(private readonly ActivityOverview $overview)
-    {
+    public function __construct(
+        private readonly ActivityOverview $overview,
+        private readonly InMemoryActivities $activities,
+    ) {
     }
 
     #[When('the owner asks for all activities at once')]
@@ -32,6 +37,18 @@ final class ActivityOverviewContext implements Context
     public function allWithRoutes(): void
     {
         $this->given = $this->overview->run(withRoutes: true);
+    }
+
+    #[When('the owner asks for the route of activity :garminId')]
+    public function routeOf(string $garminId): void
+    {
+        $this->route = $this->overview->routeOf(Find::activity($this->activities, $garminId)->id);
+    }
+
+    #[Then('its route is :route')]
+    public function routeIs(string $route): void
+    {
+        Assert::same(Places::ofRoute($this->route ?? []), $route);
     }
 
     #[Then('all of these are given:')]

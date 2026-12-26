@@ -6,6 +6,7 @@ namespace App\Infrastructure;
 
 use App\Application\ActivityOverview\ReadModel\Overview;
 use App\Application\ActivityOverview\ReadModel\OverviewRow;
+use App\Domain\ActivityId;
 use App\Domain\Position;
 use App\Domain\TrackEnds;
 use Doctrine\DBAL\Connection;
@@ -20,7 +21,8 @@ final readonly class DbalOverview implements Overview
     private const string COLUMNS = 'a.id, a.name, a.sport, a.started_at, a.duration_seconds, a.distance_meters,'
         . ' a.elevation_gain_meters, e.start_latitude, e.start_longitude, e.end_latitude, e.end_longitude';
     /** An activity without a file is never read: it has no route, for good. */
-    private const string ROUTE = ", CASE WHEN a.file_path IS NULL THEN '[]'::jsonb ELSE e.route END AS route";
+    private const string ROUTE = "CASE WHEN a.file_path IS NULL THEN '[]'::jsonb ELSE e.route END AS route";
+    private const string TABLES = ' FROM activities a LEFT JOIN activity_ends e ON e.activity_id = a.id';
 
     public function __construct(private Connection $db)
     {
@@ -29,12 +31,22 @@ final readonly class DbalOverview implements Overview
     public function all(bool $withRoutes): array
     {
         $rows = $this->db->fetchAllAssociative(
-            'SELECT ' . self::COLUMNS . ($withRoutes ? self::ROUTE : '')
-            . ' FROM activities a LEFT JOIN activity_ends e ON e.activity_id = a.id'
+            'SELECT ' . self::COLUMNS . ($withRoutes ? ', ' . self::ROUTE : '') . self::TABLES
             . ' ORDER BY a.started_at DESC, a.id DESC',
         );
 
         return array_map(self::row(...), $rows);
+    }
+
+    public function routeOf(ActivityId $id): ?array
+    {
+        $row = $this->db->fetchAssociative(
+            'SELECT ' . self::ROUTE . self::TABLES . ' WHERE a.id = ?::uuid',
+            [$id->asString()],
+        );
+        $route = $row === false ? null : Row::nullableString($row, 'route');
+
+        return $route === null ? null : self::lines($route);
     }
 
     /** @param array<string, mixed> $row */

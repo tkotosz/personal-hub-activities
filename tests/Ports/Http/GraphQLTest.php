@@ -318,6 +318,28 @@ final class GraphQLTest extends TestCase
         self::assertNull(self::at($answer, 'data', 'activityOverview', 1, 'route'));
     }
 
+    public function testGivesTheRouteOfOneActivity(): void
+    {
+        $known = TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'Ride');
+        $unread = TestActivity::fromGarmin('2', '2026-11-30T08:00:00Z', 'Not read yet');
+        $this->activities()->add($known);
+        $this->activities()->add($unread);
+        $ends = $this->container->get(ActivityEnds::class);
+        self::assertInstanceOf(ActivityEnds::class, $ends);
+        $ends->record($known->id, null, new Route(['_p~iF~ps|U_ulLnnqC_mqNvxq`@']));
+
+        $answer = $this->query(sprintf(
+            '{ read: activity(id: "%s") { route } unread: activity(id: "%s") { route } }',
+            $known->id->asString(),
+            $unread->id->asString(),
+        ));
+
+        self::assertSame([
+            'read' => ['route' => ['_p~iF~ps|U_ulLnnqC_mqNvxq`@']],
+            'unread' => ['route' => null],
+        ], self::at($answer, 'data'));
+    }
+
     public function testHandsLongWorkToTheWorker(): void
     {
         $started = $this->query('mutation { syncActivities { started userErrors { code } } }');
