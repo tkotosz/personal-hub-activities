@@ -196,6 +196,29 @@ final class GraphQLTest extends TestCase
         );
     }
 
+    public function testShowsThePeaksOfACountry(): void
+    {
+        $peaks = $this->container->get(Peaks::class);
+        self::assertInstanceOf(Peaks::class, $peaks);
+        $at = new DateTimeImmutable('2026-12-01T09:00:00Z');
+        $peaks->refresh('HU', [TestPeak::of('Kettle Hill', 47.5, 19.25, 437, 'node/1')], $at);
+
+        $answer = $this->query('{ hu: peaks(country: "HU") { id name elevationMeters latitude longitude isReached }'
+            . ' at: peaks(country: "AT") { id } }');
+
+        self::assertSame([
+            'hu' => [[
+                'id' => 'node/1',
+                'name' => 'Kettle Hill',
+                'elevationMeters' => 437,
+                'latitude' => 47.5,
+                'longitude' => 19.25,
+                'isReached' => false,
+            ]],
+            'at' => [],
+        ], self::at($answer, 'data'));
+    }
+
     public function testShowsTheTowns(): void
     {
         $activity = TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'Ride');

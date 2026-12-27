@@ -52,6 +52,15 @@ final class InMemoryPeaks implements Peaks
         return array_values(array_filter($this->peaks, static fn (Peak $p): bool => $area->holds($p->position)));
     }
 
+    /** @return list<Peak> */
+    public function ofCountry(string $country): array
+    {
+        return array_values(array_intersect_key(
+            $this->peaks,
+            array_flip(array_keys($this->countryOf, $country, true)),
+        ));
+    }
+
     /** Whether the map still has it. */
     public function has(string $id): bool
     {

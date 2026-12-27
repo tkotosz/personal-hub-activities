@@ -10,6 +10,9 @@ interface SummitViews
     /** @return list<SummitView> every summit reached, the latest first visit first */
     public function all(): array;
 
+    /** @return list<PeakView> the peaks the map has in a country, without passes, by id */
+    public function peaksOf(string $country): array;
+
     /** @return list<SummitVisitView> what an activity reached, in that order */
     public function ofActivity(string $activityId): array;
 

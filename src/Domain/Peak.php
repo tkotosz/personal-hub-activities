@@ -10,6 +10,8 @@ use RuntimeException;
 final readonly class Peak
 {
     public const int MAX_NAME_LENGTH = 200;
+    /** Two entries this close to each other, with the same name, are one summit. */
+    private const float SAME_SUMMIT_METERS = 400.0;
 
     private function __construct(
         /** The map's own id of it, e.g. `node/123`. */
@@ -56,8 +58,15 @@ final readonly class Peak
         return $peak;
     }
 
+    /** Whether the map has one summit twice: two entries close together, one's name in the other's. */
+    public function isSameSummitAs(self $other): bool
+    {
+        return $this->position->metersTo($other->position) <= self::SAME_SUMMIT_METERS
+            && $this->sharesNameWith($other);
+    }
+
     /** Whether the words of one name are all in the other: "Debeli" and "Debeli / Punta Grossa". */
-    public function sharesNameWith(self $other): bool
+    private function sharesNameWith(self $other): bool
     {
         $mine = self::words($this->name);
         $theirs = self::words($other->name);

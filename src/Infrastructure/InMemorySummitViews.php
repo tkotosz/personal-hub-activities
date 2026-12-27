@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace App\Infrastructure;
 
 use App\Application\ListSummits\ReadModel\PeakCountryView;
+use App\Application\ListSummits\ReadModel\PeakView;
 use App\Application\ListSummits\ReadModel\SummitView;
 use App\Application\ListSummits\ReadModel\SummitViews;
 use App\Application\ListSummits\ReadModel\SummitVisitView;
+use App\Domain\Peak;
+use App\Domain\PeakKind;
 use App\Domain\SummitVisit;
 
 /** The read model from the in-memory stores, as DbalSummitViews from the tables. */
@@ -29,6 +32,18 @@ final readonly class InMemorySummitViews implements SummitViews
             => [$b->firstVisitAt, $a->id] <=> [$a->firstVisitAt, $b->id]);
 
         return $summits;
+    }
+
+    public function peaksOf(string $country): array
+    {
+        $reached = $this->summits();
+        $peaks = array_filter(
+            $this->peaks->ofCountry($country),
+            static fn (Peak $p): bool => $p->kind === PeakKind::Peak,
+        );
+        usort($peaks, static fn (Peak $a, Peak $b): int => $a->id <=> $b->id);
+
+        return array_map(static fn (Peak $p): PeakView => new PeakView($p, isset($reached[$p->id])), $peaks);
     }
 
     public function ofActivity(string $activityId): array

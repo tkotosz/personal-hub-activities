@@ -37,6 +37,9 @@ final class FindSummitsContext implements Context
 
     /** A straight way in 40 steps, a minute each. */
     #[Given('the hub has the :sport activity :garminId recorded from :south, :west to :north, :east')]
+    #[Given(
+        'the hub has the :sport activity :garminId recorded from :south, :west to :north, :east at :height meters',
+    )]
     public function recorded(
         string $sport,
         string $garminId,
@@ -44,6 +47,7 @@ final class FindSummitsContext implements Context
         float $west,
         float $north,
         float $east,
+        ?float $height = null,
     ): void {
         $points = [];
         for ($i = 0; $i <= 40; $i++) {
@@ -51,6 +55,7 @@ final class FindSummitsContext implements Context
                 'time' => Times::of(self::START)->modify("+$i minutes")->format('c'),
                 'lat' => $south + ($north - $south) * $i / 40,
                 'lon' => $west + ($east - $west) * $i / 40,
+                ...($height === null ? [] : ['alt' => $height]),
             ];
         }
         $this->keep($sport, $garminId, TestFit::of(17, self::START, 2400, 2200.0, 0, $points));

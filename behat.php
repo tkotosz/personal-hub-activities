@@ -15,6 +15,7 @@ use App\Tests\Application\GarminContext;
 use App\Tests\Application\HubLinesContext;
 use App\Tests\Application\ImportGarminExportContext;
 use App\Tests\Application\ImportStravaExportContext;
+use App\Tests\Application\ListSummitsContext;
 use App\Tests\Application\MatchCopiesContext;
 use App\Tests\Application\MergeDuplicatesContext;
 use App\Tests\Application\PeaksContext;
@@ -54,6 +55,7 @@ return new Config()->withProfile(
             ResendSearchDocumentsContext::class,
             PeaksContext::class,
             FindSummitsContext::class,
+            ListSummitsContext::class,
             TownsContext::class,
             FindTownsContext::class,
             FindWeatherContext::class,
