@@ -273,6 +273,33 @@ final class SummitsTest extends TestCase
 
     /** @param Closure(): array{Activities, Peaks, SummitVisits, SummitViews} $make */
     #[DataProvider('stores')]
+    public function testAPeakOnABorderBelongsToBothCountriesUntilNeitherHasIt(Closure $make): void
+    {
+        [, $peaks, , $views] = $make();
+        $all = new Area(-90.0, 90.0, -180.0, 180.0);
+        $border = TestPeak::of('Border', 47.5, 16.4, 884, 'node/1');
+        $inner = TestPeak::of('Inner', 47.6, 17.0, null, 'node/2');
+        $names = static fn (string $country): array => array_map(
+            static fn (PeakView $v): string => $v->peak->name,
+            $views->peaksOf($country),
+        );
+        $peaks->refresh('HU', [$border, $inner], self::day(1));
+        $peaks->refresh('AT', [$border], self::day(2));
+
+        self::assertSame([['Border', 'Inner'], ['Border']], [$names('HU'), $names('AT')]);
+        self::assertSame(['Border', 'Inner'], self::peakNames($peaks->within($all)));
+
+        $peaks->refresh('AT', [], self::day(3));
+        self::assertSame([['Border', 'Inner'], []], [$names('HU'), $names('AT')]);
+        self::assertSame(['Border', 'Inner'], self::peakNames($peaks->within($all)));
+
+        $peaks->refresh('HU', [$inner], self::day(4));
+        self::assertSame(['Inner'], $names('HU'));
+        self::assertSame(['Inner'], self::peakNames($peaks->within($all)));
+    }
+
+    /** @param Closure(): array{Activities, Peaks, SummitVisits, SummitViews} $make */
+    #[DataProvider('stores')]
     public function testTellsWhereNoPeakIsKnown(Closure $make): void
     {
         [$activities, $peaks, $visits, $views] = $make();

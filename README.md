@@ -148,7 +148,7 @@ than a kilometer. Virtual rides and skiing on slopes are left out.
 - **The activities** are checked in batches of 25: after a sync that added some, every hour, and all of the history after
   a country was added. One is checked again when a peak in its area was added or moved. A visit to a peak the map no
   longer has stays.
-- `peaks(country)` gives every peak of a country, with those still to reach. The map has some summits twice: the second
+- `peaks(country)` gives every peak of a country, with those still to reach; one on a border is in both countries. The map has some summits twice: the second
   entry of a reached one is left out, or it could never be reached.
 - `summits`, `Activity.summits` and `summitsStatus` show them. `summitsStatus` also lists the activities with no known
   peak within about 50 km: their country is probably missing from the setting.
