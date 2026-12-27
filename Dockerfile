@@ -1,5 +1,5 @@
 # activities: FrankenPHP serves HTTP; the same image runs migrations, the outbox relay and the sync.
-FROM dunglas/frankenphp:1.14.1-php8.5-alpine AS base
+FROM dunglas/frankenphp:1.14.3-php8.5-alpine AS base
 RUN install-php-extensions pdo_pgsql apcu opcache sockets pcntl intl zip opentelemetry amqp gmp
 COPY --from=composer:2.11.3 /usr/bin/composer /usr/bin/composer
 ENV APP_ENV=prod SERVER_NAME=":8080" COMPOSER_ALLOW_SUPERUSER=1
