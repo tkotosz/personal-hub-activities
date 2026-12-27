@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Contract;
 
 use App\Application\ListSummits\ReadModel\PeakCountryView;
+use App\Application\ListSummits\ReadModel\PeakView;
 use App\Application\ListSummits\ReadModel\SummitView;
 use App\Application\ListSummits\ReadModel\SummitViews;
 use App\Application\ListSummits\ReadModel\SummitVisitView;
@@ -13,6 +14,7 @@ use App\Domain\Activity;
 use App\Domain\ActivityId;
 use App\Domain\Area;
 use App\Domain\Peak;
+use App\Domain\PeakKind;
 use App\Domain\Peaks;
 use App\Domain\SummitVisit;
 use App\Domain\SummitVisits;
@@ -245,6 +247,28 @@ final class SummitsTest extends TestCase
         // the activity goes, and its visits with it
         $activities->remove($first->id);
         self::assertSame(['B'], array_map(static fn (SummitView $s): string => $s->name, $views->all()));
+    }
+
+    /** @param Closure(): array{Activities, Peaks, SummitVisits, SummitViews} $make */
+    #[DataProvider('stores')]
+    public function testShowsThePeaksOfACountryReachedAndNot(Closure $make): void
+    {
+        [$activities, $peaks, $visits, $views] = $make();
+        $activities->add($activity = TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'Hike'));
+        $a = TestPeak::of('A', 47.5, 19.0, 437, 'node/1');
+        $b = TestPeak::of('B', 47.6, 19.0, null, 'node/2');
+        $gone = TestPeak::of('Gone', 47.55, 19.0, null, 'node/3');
+        $pass = TestPeak::of('Pass', 47.5, 19.01, 300, 'node/4', PeakKind::Pass);
+        $peaks->refresh('HU', [$gone, $b, $pass, $a], self::day(1));
+        $peaks->refresh('AT', [TestPeak::of('C', 47.2, 13.0, null, 'node/5')], self::day(1));
+        $visits->record($activity->id, new Area(47.4, 47.7, 18.9, 19.1), [
+            self::visit($a, '2026-12-01T09:00:00Z', 5.0),
+            self::visit($gone, '2026-12-01T10:00:00Z', 5.0),
+        ], self::day(1));
+        $peaks->refresh('HU', [$b, $pass, $a], self::day(2));
+
+        self::assertEquals([new PeakView($a, true), new PeakView($b, false)], $views->peaksOf('HU'));
+        self::assertSame([], $views->peaksOf('SK'));
     }
 
     /** @param Closure(): array{Activities, Peaks, SummitVisits, SummitViews} $make */

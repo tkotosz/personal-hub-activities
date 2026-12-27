@@ -8,7 +8,9 @@ use DateTimeImmutable;
 
 /**
  * Finds the summits a track reached: the peaks and passes that the line through its recorded
- * points comes within REACHED_WITHIN_METERS of.
+ * points comes within REACHED_WITHIN_METERS of; or within LEVEL_WITHIN_METERS, when the height
+ * recorded there is the summit's (within LEVEL_METERS). The map's point is often a tower or a stone
+ * a few steps from where the way ends, while a road passing below a top is much lower.
  *
  * No line is drawn over a pause in the recording (Pause): what was in between is not known. Two
  * entries of the map for one summit (close together, one's name in the other's) count once, the
@@ -17,8 +19,9 @@ use DateTimeImmutable;
 final readonly class Summits
 {
     public const float REACHED_WITHIN_METERS = 70.0;
-    /** Two entries this close to each other, with the same name, are one summit. */
-    public const float SAME_SUMMIT_METERS = 400.0;
+    public const float LEVEL_WITHIN_METERS = 100.0;
+    /** Meters up or down: a recorded height is off by a few. */
+    public const float LEVEL_METERS = 10.0;
     /** How far outside a track's area a peak may be and still be reached, with room to spare. */
     public const float MARGIN_DEGREES = 0.01;
     /**
@@ -47,7 +50,7 @@ final readonly class Summits
     {
         /** @var array<string, SummitVisit> $closest */
         $closest = [];
-        /** @var ?array{Position, DateTimeImmutable} $previous */
+        /** @var ?array{Position, DateTimeImmutable, ?float} $previous the place, the time, the height */
         $previous = null;
         foreach ($track->points as $point) {
             if ($point->latitude === null || $point->longitude === null) {
@@ -57,13 +60,16 @@ final readonly class Summits
             if ($here instanceof InvalidValue) {
                 continue;
             }
-            [$from, $fromTime] = $previous !== null && !Pause::isBetween(...$previous, to: $here, toTime: $point->time)
-                ? $previous
-                : [$here, $point->time];
+            $now = [$here, $point->time, $point->elevationMeters];
+            [$from, $fromTime, $fromHeight] = $previous !== null
+                && !Pause::isBetween($previous[0], $previous[1], $here, $point->time) ? $previous : $now;
             foreach ($this->around($here) as $peak) {
                 [$meters, $share] = $peak->position->closestOnLine($from, $here);
                 $best = $closest[$peak->id] ?? null;
-                if ($meters <= self::REACHED_WITHIN_METERS && ($best === null || $meters < $best->distanceMeters)) {
+                if (
+                    ($best === null || $meters < $best->distanceMeters)
+                    && self::isReached($peak, $meters, self::heightAt($share, $fromHeight, $point->elevationMeters))
+                ) {
                     $closest[$peak->id] = new SummitVisit(
                         $peak,
                         self::between($fromTime, $point->time, $share),
@@ -71,10 +77,26 @@ final readonly class Summits
                     );
                 }
             }
-            $previous = [$here, $point->time];
+            $previous = $now;
         }
 
         return self::inOrder(self::withoutDoubles(array_values($closest)));
+    }
+
+    private static function isReached(Peak $peak, float $meters, ?float $height): bool
+    {
+        return $meters <= self::REACHED_WITHIN_METERS || (
+            $meters <= self::LEVEL_WITHIN_METERS
+            && $height !== null
+            && $peak->elevationMeters !== null
+            && abs($height - $peak->elevationMeters) <= self::LEVEL_METERS
+        );
+    }
+
+    /** The height on the way from one point to the next; null when one of them has none. */
+    private static function heightAt(float $share, ?float $from, ?float $to): ?float
+    {
+        return $from === null || $to === null ? null : $from + ($to - $from) * $share;
     }
 
     /** @return iterable<Peak> */
@@ -117,10 +139,7 @@ final readonly class Summits
         $kept = [];
         foreach ($visits as $visit) {
             foreach ($kept as $other) {
-                if (
-                    $visit->peak->sharesNameWith($other->peak)
-                    && $visit->peak->position->metersTo($other->peak->position) <= self::SAME_SUMMIT_METERS
-                ) {
+                if ($visit->peak->isSameSummitAs($other->peak)) {
                     continue 2;
                 }
             }

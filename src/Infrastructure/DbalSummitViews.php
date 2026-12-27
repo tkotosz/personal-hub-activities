@@ -5,9 +5,13 @@ declare(strict_types=1);
 namespace App\Infrastructure;
 
 use App\Application\ListSummits\ReadModel\PeakCountryView;
+use App\Application\ListSummits\ReadModel\PeakView;
 use App\Application\ListSummits\ReadModel\SummitView;
 use App\Application\ListSummits\ReadModel\SummitViews;
 use App\Application\ListSummits\ReadModel\SummitVisitView;
+use App\Domain\Peak;
+use App\Domain\PeakKind;
+use App\Domain\Position;
 use Doctrine\DBAL\Connection;
 
 use function Safe\preg_match;
@@ -32,6 +36,29 @@ final readonly class DbalSummitViews implements SummitViews
             self::summit(...),
             $this->db->fetchAllAssociative(self::SUMMITS . ' ORDER BY first_visit_at DESC, p.id'),
         );
+    }
+
+    public function peaksOf(string $country): array
+    {
+        // one row at a time: a large country has tens of thousands
+        $rows = $this->db->iterateAssociative(
+            'SELECT p.id, p.name, p.elevation_meters, p.latitude, p.longitude,'
+            . ' EXISTS (SELECT 1 FROM summit_visits v WHERE v.peak_id = p.id) AS is_reached FROM peaks p'
+            . ' WHERE p.country = ? AND p.kind = ? AND p.gone_at IS NULL ORDER BY p.id',
+            [$country, PeakKind::Peak->value],
+        );
+        $peaks = [];
+        foreach ($rows as $row) {
+            $peaks[] = new PeakView(Peak::fromTrusted(
+                Row::string($row, 'id'),
+                PeakKind::Peak,
+                Row::string($row, 'name'),
+                ($row['elevation_meters'] ?? null) === null ? null : Row::int($row, 'elevation_meters'),
+                Position::fromTrusted(Row::float($row, 'latitude'), Row::float($row, 'longitude')),
+            ), $row['is_reached'] === true);
+        }
+
+        return $peaks;
     }
 
     public function ofActivity(string $activityId): array

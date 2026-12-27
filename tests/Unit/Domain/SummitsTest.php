@@ -41,6 +41,54 @@ final class SummitsTest extends TestCase
         }
     }
 
+    /** @return iterable<string, array{float, ?int, ?float, ?float, bool}> */
+    public static function heights(): iterable
+    {
+        yield 'as high as the summit' => [99.0, 437, 437.0, 437.0, true];
+        yield 'too far away, as high as it is' => [101.0, 437, 437.0, 437.0, false];
+        yield '10 meters lower' => [99.0, 437, 427.0, 427.0, true];
+        yield '11 meters lower' => [99.0, 437, 426.0, 426.0, false];
+        yield '10 meters higher' => [99.0, 437, 447.0, 447.0, true];
+        yield '11 meters higher' => [99.0, 437, 448.0, 448.0, false];
+        yield 'the height where it was closest, halfway' => [99.0, 437, 407.0, 467.0, true];
+        yield 'as high only at the end of the line' => [99.0, 437, 377.0, 437.0, false];
+        yield 'the map does not say how high' => [99.0, null, 437.0, 437.0, false];
+        yield 'the recording does not say how high' => [99.0, 437, null, null, false];
+        yield 'no height at the start of the line' => [99.0, 437, null, 437.0, false];
+        yield 'no height at the end of the line' => [99.0, 437, 437.0, null, false];
+        yield 'close enough, far below it' => [69.0, 437, 300.0, 300.0, true];
+    }
+
+    #[DataProvider('heights')]
+    public function testReachedWithin100MetersAtTheHeightOfTheSummit(
+        float $meters,
+        ?int $summit,
+        ?float $from,
+        ?float $to,
+        bool $reached,
+    ): void {
+        $latitude = 47.5 + $meters / 111_195;
+        $track = self::track([0, $latitude, 18.9987, $from], [60, $latitude, 19.0013, $to]);
+
+        $visits = new Summits([TestPeak::of('Kettle Hill', 47.5, 19.0, $summit)])->reachedBy($track);
+
+        self::assertCount($reached ? 1 : 0, $visits);
+    }
+
+    public function testAMomentCloserByButTooLowDoesNotHideOneAtTheHeightOfTheSummit(): void
+    {
+        // 80 meters away on a road below it, then 95 meters away at its height
+        $below = 47.5 + 80 / 111_195;
+        $level = 47.5 - 95 / 111_195;
+        $track = self::track([0, $below, 19.0, 380.0], [3600, 47.52, 19.0, 380.0], [7200, $level, 19.0, 436.0]);
+
+        $visits = new Summits([TestPeak::of('Kettle Hill', 47.5, 19.0, 437)])->reachedBy($track);
+
+        self::assertCount(1, $visits);
+        self::assertSame('10:00:00', $visits[0]->reachedAt->format('H:i:s'));
+        self::assertEqualsWithDelta(95.0, $visits[0]->distanceMeters, 0.5);
+    }
+
     public function testNoLineIsDrawnOverAPauseInTheRecording(): void
     {
         $peak = TestPeak::of('Kettle Hill', 47.5, 19.0);
@@ -128,7 +176,7 @@ final class SummitsTest extends TestCase
         return array_map(static fn (SummitVisit $v): string => $v->peak->name, $visits);
     }
 
-    /** @param array{int, float, float} ...$points seconds after 8:00, latitude, longitude */
+    /** @param array{0: int, 1: float, 2: float, 3?: ?float} ...$points seconds after 8:00, latitude, longitude, height */
     private static function track(array ...$points): Track
     {
         $start = new DateTimeImmutable('2026-12-01T08:00:00Z');
@@ -137,7 +185,7 @@ final class SummitsTest extends TestCase
             $start->modify('+' . $p[0] . ' seconds'),
             $p[1],
             $p[2],
-            null,
+            $p[3] ?? null,
             null,
             null,
             null,

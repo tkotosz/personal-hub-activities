@@ -135,7 +135,9 @@ links nothing. A renamed trip that is gone there (404) loses its link.
 
 ## Summits
 
-The hub finds the named peaks and passes an activity reached: those its track came within 70 meters of (`Summits`).
+The hub finds the named peaks and passes an activity reached: those its track came within 70 meters of, or within 100
+when the height recorded there is at most 10 meters from the summit's (`Summits`): the map's point is often a few steps
+from where the way ends, and a road passing below a top is much lower.
 No line is drawn over a pause in the recording (two points more than 200 meters and two minutes apart), nor over more
 than a kilometer. Virtual rides and skiing on slopes are left out.
 
@@ -146,6 +148,8 @@ than a kilometer. Virtual rides and skiing on slopes are left out.
 - **The activities** are checked in batches of 25: after a sync that added some, every hour, and all of the history after
   a country was added. One is checked again when a peak in its area was added or moved. A visit to a peak the map no
   longer has stays.
+- `peaks(country)` gives every peak of a country, with those still to reach. The map has some summits twice: the second
+  entry of a reached one is left out, or it could never be reached.
 - `summits`, `Activity.summits` and `summitsStatus` show them. `summitsStatus` also lists the activities with no known
   peak within about 50 km: their country is probably missing from the setting.
 

@@ -3,7 +3,7 @@ Feature: Summits an activity reached
 
   Rules:
   - A summit is a named peak or pass of OpenStreetMap. It is reached when the track comes within 70
-    meters of it.
+    meters of it, or within 100 meters at the height of the summit (10 meters more or less).
   - Every activity with a file is checked once, and again when a peak around it is added or moved.
   - Virtual rides and skiing on slopes do not count: the owner was not there, or a lift was.
   - A visit stays when the map loses the peak.
@@ -23,6 +23,16 @@ Feature: Summits an activity reached
     Given the hub has the "hiking" activity 101 recorded from 47.5150, 19.0020 to 47.4950, 19.0020
     When the summits are looked for
     Then activity 101 reached no summit
+
+  Scenario Outline: A little farther away the height decides
+    Given the hub has the "cycling" activity 101 recorded from 47.4992, 18.9900 to 47.4992, 19.0100 at <height> meters
+    When the summits are looked for
+    Then "Kettle Hill" was reached <count> times
+
+    Examples: 89 meters from Kettle Hill, which is 437 meters high
+      | height | count |
+      | 430    | 1     |
+      | 380    | 0     |
 
   Scenario Outline: Sports that do not count
     Given the hub has the "<sport>" activity 101 recorded from 47.5150, 19.0000 to 47.4950, 19.0000

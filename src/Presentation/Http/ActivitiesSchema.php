@@ -19,6 +19,7 @@ use App\Application\ListActivities\ReadModel\ActivityFilter;
 use App\Application\ListActivities\ReadModel\ActivityView;
 use App\Application\ListSummits\ListSummits;
 use App\Application\ListSummits\ReadModel\PeakCountryView;
+use App\Application\ListSummits\ReadModel\PeakView;
 use App\Application\ListSummits\ReadModel\SummitView;
 use App\Application\ListSummits\ReadModel\SummitVisitView;
 use App\Application\ListTowns\ListTowns;
@@ -96,6 +97,7 @@ final readonly class ActivitiesSchema
             'Activity.track' => $this->trackOf(...),
             'Activity.pendingTitlePushes' => $this->pendingOf(...),
             'Query.summits' => fn (): array => array_map(self::summit(...), $this->summits->all()),
+            'Query.peaks' => $this->peaks(...),
             'Query.summitsStatus' => $this->summitsStatus(...),
             'Activity.summits' => $this->summitsOf(...),
             'Query.townsStatus' => $this->townsStatus(...),
@@ -320,6 +322,22 @@ final readonly class ActivitiesSchema
             ...self::visit($v),
             'activity' => self::activityOrNull($this->list->one($v->activityId)),
         ], $this->summits->toSummit($id));
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return list<array<string, mixed>>
+     */
+    private function peaks(mixed $root, array $args): array
+    {
+        return array_map(static fn (PeakView $v): array => [
+            'id' => $v->peak->id,
+            'name' => $v->peak->name,
+            'elevationMeters' => $v->peak->elevationMeters,
+            'latitude' => $v->peak->position->latitude,
+            'longitude' => $v->peak->position->longitude,
+            'isReached' => $v->isReached,
+        ], $this->summits->peaksOf(self::string($args, 'country')));
     }
 
     /** @return array<string, mixed> */
