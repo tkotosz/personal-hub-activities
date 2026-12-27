@@ -25,7 +25,8 @@ final class TestDatabase
     {
         $db = self::connection();
         $db->executeStatement(
-            'TRUNCATE activities, title_pushes, settings, messenger_messages, peaks, peak_countries, towns,'
+            'TRUNCATE activities, title_pushes, settings, messenger_messages, peaks, country_peaks,'
+            . ' peak_countries, towns,'
             . ' town_countries CASCADE',
         );
 

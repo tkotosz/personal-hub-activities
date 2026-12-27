@@ -14,7 +14,7 @@ use Doctrine\DBAL\Connection;
 
 use function Safe\json_encode;
 
-/** The peaks in PostgreSQL (tables `peaks` and `peak_countries`). */
+/** The peaks in PostgreSQL (tables `peaks`, `country_peaks` and `peak_countries`). */
 final readonly class DbalPeaks implements Peaks
 {
     private const int ROWS_AT_ONCE = 1000;
@@ -37,12 +37,12 @@ final readonly class DbalPeaks implements Peaks
             ], $some));
             $this->db->executeStatement(<<<'SQL'
                 INSERT INTO peaks
-                    (id, country, kind, name, elevation_meters, latitude, longitude, changed_at, seen_at, gone_at)
-                SELECT id, :country, kind, name, elevation_meters, latitude, longitude, :now::timestamptz,
+                    (id, kind, name, elevation_meters, latitude, longitude, changed_at, seen_at, gone_at)
+                SELECT id, kind, name, elevation_meters, latitude, longitude, :now::timestamptz,
                     :now::timestamptz, NULL
                 FROM jsonb_to_recordset(:rows::jsonb) AS r (id text, kind text, name text, elevation_meters integer,
                     latitude double precision, longitude double precision)
-                ON CONFLICT (id) DO UPDATE SET country = excluded.country, kind = excluded.kind,
+                ON CONFLICT (id) DO UPDATE SET kind = excluded.kind,
                     name = excluded.name, elevation_meters = excluded.elevation_meters,
                     latitude = excluded.latitude, longitude = excluded.longitude, seen_at = excluded.seen_at,
                     gone_at = NULL,
@@ -50,11 +50,20 @@ final readonly class DbalPeaks implements Peaks
                         WHEN peaks.gone_at IS NOT NULL OR peaks.latitude <> excluded.latitude
                             OR peaks.longitude <> excluded.longitude THEN excluded.changed_at
                         ELSE peaks.changed_at END
-                SQL, ['country' => $country, 'now' => $at, 'rows' => $rows]);
+                SQL, ['now' => $at, 'rows' => $rows]);
         }
+        // A peak on a border is in the list of both countries, and only gone when none has it any more.
+        $ids = json_encode(array_map(static fn (Peak $p): string => $p->id, $peaks));
+        $this->db->executeStatement('DELETE FROM country_peaks WHERE country = ?', [$country]);
         $this->db->executeStatement(
-            'UPDATE peaks SET gone_at = :now WHERE country = :country AND gone_at IS NULL AND seen_at <> :now',
-            ['now' => $at, 'country' => $country],
+            'INSERT INTO country_peaks (country, peak_id)'
+            . ' SELECT DISTINCT ?, id FROM jsonb_array_elements_text(?::jsonb) AS id',
+            [$country, $ids],
+        );
+        $this->db->executeStatement(
+            'UPDATE peaks p SET gone_at = ? WHERE gone_at IS NULL'
+            . ' AND NOT EXISTS (SELECT 1 FROM country_peaks c WHERE c.peak_id = p.id)',
+            [$at],
         );
         $this->db->executeStatement(
             'INSERT INTO peak_countries (country, peaks, refreshed_at) VALUES (?, ?, ?)'

@@ -43,8 +43,9 @@ final readonly class DbalSummitViews implements SummitViews
         // one row at a time: a large country has tens of thousands
         $rows = $this->db->iterateAssociative(
             'SELECT p.id, p.name, p.elevation_meters, p.latitude, p.longitude,'
-            . ' EXISTS (SELECT 1 FROM summit_visits v WHERE v.peak_id = p.id) AS is_reached FROM peaks p'
-            . ' WHERE p.country = ? AND p.kind = ? AND p.gone_at IS NULL ORDER BY p.id',
+            . ' EXISTS (SELECT 1 FROM summit_visits v WHERE v.peak_id = p.id) AS is_reached'
+            . ' FROM peaks p JOIN country_peaks c ON c.peak_id = p.id'
+            . ' WHERE c.country = ? AND p.kind = ? AND p.gone_at IS NULL ORDER BY p.id',
             [$country, PeakKind::Peak->value],
         );
         $peaks = [];

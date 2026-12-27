@@ -13,8 +13,8 @@ final class InMemoryPeaks implements Peaks
 {
     /** @var array<string, Peak> those the map has, by id */
     private array $peaks = [];
-    /** @var array<string, string> the country of each of them, by id */
-    private array $countryOf = [];
+    /** @var array<string, array<string, true>> the ids of each country's; one on a border is in both, by country */
+    private array $ofCountry = [];
     /** @var array<string, DateTimeImmutable> when each of them was added or moved, by id */
     private array $changedAt = [];
     /** @var array<string, array{at: DateTimeImmutable, count: int}> by country */
@@ -24,14 +24,17 @@ final class InMemoryPeaks implements Peaks
     {
         $before = $this->peaks;
         $changedBefore = $this->changedAt;
-        foreach (array_keys($this->countryOf, $country, true) as $id) {
-            unset($this->peaks[$id], $this->countryOf[$id], $this->changedAt[$id]);
+        $this->ofCountry[$country] = [];
+        foreach ($peaks as $peak) {
+            $this->ofCountry[$country][$peak->id] = true;
         }
+        $known = array_replace(...array_values($this->ofCountry));
+        $this->peaks = array_intersect_key($this->peaks, $known);
+        $this->changedAt = array_intersect_key($this->changedAt, $known);
         foreach ($peaks as $peak) {
             $old = $before[$peak->id] ?? null;
             $unmoved = $old !== null && $old->position->metersTo($peak->position) === 0.0;
             $this->peaks[$peak->id] = $peak;
-            $this->countryOf[$peak->id] = $country;
             $this->changedAt[$peak->id] = $unmoved ? $changedBefore[$peak->id] : $now;
         }
         $this->countries[$country] = ['at' => $now, 'count' => count($peaks)];
@@ -55,10 +58,7 @@ final class InMemoryPeaks implements Peaks
     /** @return list<Peak> */
     public function ofCountry(string $country): array
     {
-        return array_values(array_intersect_key(
-            $this->peaks,
-            array_flip(array_keys($this->countryOf, $country, true)),
-        ));
+        return array_values(array_intersect_key($this->peaks, $this->ofCountry[$country] ?? []));
     }
 
     /** Whether the map still has it. */

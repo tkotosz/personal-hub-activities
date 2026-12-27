@@ -11,7 +11,8 @@ interface Peaks
 {
     /**
      * Keeps what the map has for a country now. A peak it no longer has is not found by `within()`
-     * any more, but the visits to it stay.
+     * any more, but the visits to it stay. One on a border belongs to both countries, and stays while
+     * one of them has it.
      *
      * @param list<Peak> $peaks
      */
