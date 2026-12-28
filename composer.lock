@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "6c2f8fe5315ed5324ebf609ec4cca5e4",
+    "content-hash": "b6e23fca85bf317d3e00674df166257d",
     "packages": [
         {
             "name": "artprima/prometheus-metrics-bundle",
@@ -1025,16 +1025,16 @@
         },
         {
             "name": "halaxa/json-machine",
-            "version": "1.2.7",
+            "version": "1.2.8",
             "source": {
                 "type": "git",
                 "url": "https://github.com/halaxa/json-machine.git",
-                "reference": "2c53c1f1a028989afb43c5f413c9fedfe564eae4"
+                "reference": "4cf5b50dfbf21e7a9503add7ef593a139c366fd0"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/halaxa/json-machine/zipball/2c53c1f1a028989afb43c5f413c9fedfe564eae4",
-                "reference": "2c53c1f1a028989afb43c5f413c9fedfe564eae4",
+                "url": "https://api.github.com/repos/halaxa/json-machine/zipball/4cf5b50dfbf21e7a9503add7ef593a139c366fd0",
+                "reference": "4cf5b50dfbf21e7a9503add7ef593a139c366fd0",
                 "shasum": ""
             },
             "require": {
@@ -1075,7 +1075,7 @@
             "description": "Efficient, easy-to-use and fast JSON pull parser",
             "support": {
                 "issues": "https://github.com/halaxa/json-machine/issues",
-                "source": "https://github.com/halaxa/json-machine/tree/1.2.7"
+                "source": "https://github.com/halaxa/json-machine/tree/1.2.8"
             },
             "funding": [
                 {
@@ -1083,7 +1083,7 @@
                     "type": "other"
                 }
             ],
-            "time": "2026-11-21T15:26:54+00:00"
+            "time": "2026-12-24T19:52:51+00:00"
         },
         {
             "name": "league/flysystem",
@@ -6574,16 +6574,16 @@
         },
         {
             "name": "tkotosz/personal-hub-flysystem",
-            "version": "0.1.0",
+            "version": "0.1.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/tkotosz/personal-hub-flysystem.git",
-                "reference": "1e62dfefcdc2fe5004ce7f86be63ee537a6398f3"
+                "reference": "5da49a570d76efca418f64df5a3851233865ea68"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/tkotosz/personal-hub-flysystem/zipball/1e62dfefcdc2fe5004ce7f86be63ee537a6398f3",
-                "reference": "1e62dfefcdc2fe5004ce7f86be63ee537a6398f3",
+                "url": "https://api.github.com/repos/tkotosz/personal-hub-flysystem/zipball/5da49a570d76efca418f64df5a3851233865ea68",
+                "reference": "5da49a570d76efca418f64df5a3851233865ea68",
                 "shasum": ""
             },
             "require": {
@@ -6623,9 +6623,9 @@
             ],
             "support": {
                 "issues": "https://github.com/tkotosz/personal-hub-flysystem/issues",
-                "source": "https://github.com/tkotosz/personal-hub-flysystem/tree/0.1.0"
+                "source": "https://github.com/tkotosz/personal-hub-flysystem/tree/0.1.1"
             },
-            "time": "2026-12-13T15:06:24+00:00"
+            "time": "2026-12-23T07:29:41+00:00"
         },
         {
             "name": "tkotosz/personal-hub-sdk",
@@ -8226,16 +8226,16 @@
         },
         {
             "name": "phpunit/phpunit",
-            "version": "13.5.5",
+            "version": "13.5.6",
             "source": {
                 "type": "git",
                 "url": "https://github.com/sebastianbergmann/phpunit.git",
-                "reference": "a2cdcf8075540c754c30e74dfa1bb0d42713dca5"
+                "reference": "cec4af361fc0d39ea676e0320d8a74806c2730f7"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/sebastianbergmann/phpunit/zipball/a2cdcf8075540c754c30e74dfa1bb0d42713dca5",
-                "reference": "a2cdcf8075540c754c30e74dfa1bb0d42713dca5",
+                "url": "https://api.github.com/repos/sebastianbergmann/phpunit/zipball/cec4af361fc0d39ea676e0320d8a74806c2730f7",
+                "reference": "cec4af361fc0d39ea676e0320d8a74806c2730f7",
                 "shasum": ""
             },
             "require": {
@@ -8248,7 +8248,7 @@
                 "phar-io/manifest": "^2.0.4",
                 "phar-io/version": "^3.2.1",
                 "php": ">=8.4.1",
-                "phpunit/php-code-coverage": "^14.7.0",
+                "phpunit/php-code-coverage": "^14.7.2",
                 "phpunit/php-file-iterator": "^7.0.2",
                 "phpunit/php-invoker": "^7.0.0",
                 "phpunit/php-text-template": "^6.0.1",
@@ -8260,7 +8260,7 @@
                 "sebastian/exporter": "^8.2.1",
                 "sebastian/file-filter": "^1.0",
                 "sebastian/git-state": "^1.1",
-                "sebastian/global-state": "^9.0.1",
+                "sebastian/global-state": "^9.0.3",
                 "sebastian/object-enumerator": "^8.1.0",
                 "sebastian/recursion-context": "^8.0.1",
                 "sebastian/type": "^7.0.2",
@@ -8306,7 +8306,7 @@
             "support": {
                 "issues": "https://github.com/sebastianbergmann/phpunit/issues",
                 "security": "https://github.com/sebastianbergmann/phpunit/security/policy",
-                "source": "https://github.com/sebastianbergmann/phpunit/tree/13.5.5"
+                "source": "https://github.com/sebastianbergmann/phpunit/tree/13.5.6"
             },
             "funding": [
                 {
@@ -8314,7 +8314,7 @@
                     "type": "other"
                 }
             ],
-            "time": "2026-12-22T13:21:38+00:00"
+            "time": "2026-12-25T13:20:21+00:00"
         },
         {
             "name": "sebastian/cli-parser",
