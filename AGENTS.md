@@ -30,7 +30,7 @@ when a release needs a new setting, container or event label, which then changes
 
 - `src/Domain/`: the model (activities, names, tracks) and the interfaces of what it needs
   (the store, Garmin, the files, the title targets, events, a transaction).
-- `src/Application/<UseCase>/`: SyncActivities, RenameActivity, PushTitles, FindLinks (Strava),
+- `src/Application/<UseCase>/`: SyncActivities, RenameActivity, ResendName, PushTitles, FindLinks (Strava),
   MatchCopies (Ride with GPS), ImportStravaExport, ListActivities, ActivityOverview (all of them at once,
   with their routes), ActivityTotals, GetTrack, RefreshPeaks and RefreshTowns
   (OpenStreetMap), FindSummits, ListSummits, FindTowns, ListTowns, FindWeather (Open-Meteo), FindEnds (where

@@ -65,6 +65,7 @@ digital elevation model in Garmin Connect (the activity's gear menu), and the ne
 
 A name or description that changed, in Garmin Connect or in the hub, is sent to Strava and Ride with GPS as soon as the
 hub has it. Every 15 minutes the worker sends what is still owed: new activities, and what could not be sent before.
+A name changed on Strava or Ride with GPS afterwards is not noticed: `resendActivityName(id)` sends the hub's again.
 
 ## The history
 
