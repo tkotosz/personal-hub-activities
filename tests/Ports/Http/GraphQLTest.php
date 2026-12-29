@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Ports\Http;
 
 use App\Application\Jobs\ImportRequested;
+use App\Application\Jobs\PushTitlesRequested;
 use App\Application\Jobs\SyncRequested;
 use App\Domain\ActivityEnds;
 use App\Domain\ActivityFiles;
@@ -36,6 +37,7 @@ use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
 
 use function Safe\json_decode;
@@ -115,11 +117,14 @@ final class GraphQLTest extends TestCase
         );
         self::assertSame([], self::at($renamed, 'data', 'renameActivity', 'userErrors'));
 
+        self::assertInstanceOf(PushTitlesRequested::class, $this->lastJob(), 'the name is sent at once');
+
         $empty = $this->query($rename, ['input' => ['id' => $activity->id->asString(), 'name' => '  ']]);
         self::assertSame(
             [['path' => ['input', 'name'], 'code' => 'REQUIRED', 'message' => 'The name is empty.']],
             self::at($empty, 'data', 'renameActivity', 'userErrors'),
         );
+        self::assertSame([], $this->jobs());
         $missing = $this->query($rename, ['input' => ['id' => 'nope', 'name' => 'X']]);
         self::assertSame('NOT_FOUND', self::at($missing, 'data', 'renameActivity', 'userErrors', 0, 'code'));
     }
@@ -382,12 +387,22 @@ final class GraphQLTest extends TestCase
      */
     private function lastJob(): object
     {
+        $jobs = $this->jobs();
+        self::assertCount(1, $jobs);
+
+        return $jobs[0];
+    }
+
+    /**
+     * @return list<object>
+     * @phpstan-impure
+     */
+    private function jobs(): array
+    {
         $jobs = $this->container->get('messenger.transport.jobs');
         self::assertInstanceOf(InMemoryTransport::class, $jobs);
-        $sent = $jobs->getSent();
-        self::assertCount(1, $sent);
 
-        return $sent[0]->getMessage();
+        return array_map(static fn (Envelope $e): object => $e->getMessage(), array_values($jobs->getSent()));
     }
 
 

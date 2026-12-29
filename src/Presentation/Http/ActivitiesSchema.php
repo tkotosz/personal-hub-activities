@@ -13,6 +13,7 @@ use App\Application\GetTrack\Error\NoTrack;
 use App\Application\GetTrack\GetTrack;
 use App\Application\Jobs\GarminImportRequested;
 use App\Application\Jobs\ImportRequested;
+use App\Application\Jobs\PushTitlesRequested;
 use App\Application\Jobs\SyncRequested;
 use App\Application\ListActivities\ListActivities;
 use App\Application\ListActivities\ReadModel\ActivityFilter;
@@ -408,6 +409,10 @@ final readonly class ActivitiesSchema
             self::string($input, 'name'),
             is_string($input['description'] ?? null) ? $input['description'] : null,
         ));
+        if ($result instanceof Activity) {
+            // the worker sends the name to Strava and Ride with GPS at once
+            $this->bus->dispatch(new PushTitlesRequested());
+        }
 
         return match (true) {
             $result instanceof Activity => [

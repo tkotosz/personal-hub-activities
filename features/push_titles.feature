@@ -1,5 +1,5 @@
 Feature: Push names to Strava and Ride with GPS
-  Names owed are sent every 15 minutes, to the copy Garmin uploaded there. Strava's copy is found by
+  Names owed are sent right after a rename and every 15 minutes, to the copy Garmin uploaded there. Strava's copy is found by
   its start time; Ride with GPS's trip only by its link (match_copies.feature), and a new link owes
   the name anew. When the copy is not there (or not linked) yet, or the place fails, it is tried
   again later: after 15 minutes, then waiting twice as long each time, at most 6 hours. A copy still
@@ -33,6 +33,15 @@ Feature: Push names to Strava and Ride with GPS
 
   Scenario: A name changed again before it went out goes once, as the latest
     Given the owner renamed activity 101 in the hub to "Coffee and cake ride"
+    When the names owed are sent
+    Then Strava has activity 101 named "Coffee and cake ride"
+    And activity 101's name is owed nowhere
+
+  Scenario: Renamed again while the name was being sent: the latest name is still owed
+    Given the owner renames activity 101 in the hub to "Coffee and cake ride" while Strava takes the name
+    When the names owed are sent
+    Then Strava has activity 101 named "Coffee ride"
+    And activity 101's name is still owed to Strava
     When the names owed are sent
     Then Strava has activity 101 named "Coffee and cake ride"
     And activity 101's name is owed nowhere

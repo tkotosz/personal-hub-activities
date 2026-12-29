@@ -20,8 +20,8 @@ use Symfony\Component\Scheduler\ScheduleProviderInterface;
 
 /**
  * Every hour a Garmin sync, the links, the peaks and the towns that are due, the summits, the towns
- * gone through, the weather and the starts, ends and routes; every 15 minutes the title pushes (run by the
- * worker).
+ * gone through, the weather and the starts, ends and routes; every 15 minutes the title pushes
+ * that a rename did not send at once: new activities, new lines and what is tried again (run by the worker).
  */
 #[AsSchedule('activities')]
 final readonly class Schedule implements ScheduleProviderInterface

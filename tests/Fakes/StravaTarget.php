@@ -11,11 +11,14 @@ use App\Domain\PushOutcome;
 use App\Domain\PushResult;
 use App\Domain\SearchedCopies;
 use App\Domain\TitleTargetAccount;
+use Closure;
 
 /** The strava title target as the tests set it up: what it answers, and the names it got. */
 final class StravaTarget implements SearchedCopies, TitleTargetAccount
 {
     public PushOutcome $answer = PushOutcome::Pushed;
+    /** What happens elsewhere while the next push is under way, once. */
+    public ?Closure $meanwhile = null;
     /** @var array<string, string> activity id => the name pushed */
     public array $names = [];
     /** @var array<string, string> activity id => the description pushed; none when it was left alone */
@@ -52,6 +55,12 @@ final class StravaTarget implements SearchedCopies, TitleTargetAccount
         $this->names[$activity->id->asString()] = $activity->name->asString();
         if ($description !== null) {
             $this->descriptions[$activity->id->asString()] = $description;
+        }
+
+        $meanwhile = $this->meanwhile;
+        $this->meanwhile = null;
+        if ($meanwhile !== null) {
+            $meanwhile();
         }
 
         return new PushResult(

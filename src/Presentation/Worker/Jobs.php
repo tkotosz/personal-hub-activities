@@ -82,6 +82,10 @@ final readonly class Jobs
             $this->bus->dispatch(new FindWeatherRequested());
             $this->bus->dispatch(new FindEndsRequested());
         }
+        if ($report->renamed > 0) {
+            // names changed in Garmin Connect go on at once, not at the next run of the schedule
+            $this->bus->dispatch(new PushTitlesRequested());
+        }
         if ($report->catchUp()) {
             // a history is coming in: the next batch after a short pause, not at the next hourly run
             $this->bus->dispatch(new SyncRequested(), [new DelayStamp(self::CATCH_UP_PAUSE_MILLISECONDS)]);
