@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b6e23fca85bf317d3e00674df166257d",
+    "content-hash": "73973f33255a02de93bfa629a7a03a91",
     "packages": [
         {
             "name": "artprima/prometheus-metrics-bundle",
@@ -1025,16 +1025,16 @@
         },
         {
             "name": "halaxa/json-machine",
-            "version": "1.2.8",
+            "version": "1.2.9",
             "source": {
                 "type": "git",
                 "url": "https://github.com/halaxa/json-machine.git",
-                "reference": "4cf5b50dfbf21e7a9503add7ef593a139c366fd0"
+                "reference": "4aea2ca21d2f1cdb10101e2ba70491f44e7e8728"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/halaxa/json-machine/zipball/4cf5b50dfbf21e7a9503add7ef593a139c366fd0",
-                "reference": "4cf5b50dfbf21e7a9503add7ef593a139c366fd0",
+                "url": "https://api.github.com/repos/halaxa/json-machine/zipball/4aea2ca21d2f1cdb10101e2ba70491f44e7e8728",
+                "reference": "4aea2ca21d2f1cdb10101e2ba70491f44e7e8728",
                 "shasum": ""
             },
             "require": {
@@ -1075,7 +1075,7 @@
             "description": "Efficient, easy-to-use and fast JSON pull parser",
             "support": {
                 "issues": "https://github.com/halaxa/json-machine/issues",
-                "source": "https://github.com/halaxa/json-machine/tree/1.2.8"
+                "source": "https://github.com/halaxa/json-machine/tree/1.2.9"
             },
             "funding": [
                 {
@@ -1083,7 +1083,7 @@
                     "type": "other"
                 }
             ],
-            "time": "2026-12-24T19:52:51+00:00"
+            "time": "2026-12-26T16:01:22+00:00"
         },
         {
             "name": "league/flysystem",
