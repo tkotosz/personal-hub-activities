@@ -29,6 +29,7 @@ use App\Application\ListTowns\ReadModel\TownVisitView;
 use App\Application\RenameActivity\Data\RenameCommand;
 use App\Application\RenameActivity\Error\ActivityNotFound;
 use App\Application\RenameActivity\RenameActivity;
+use App\Application\ResendName\ResendName;
 use App\Application\TitleTargetAccounts;
 use App\Domain\Activity;
 use App\Domain\ActivityEnds;
@@ -74,6 +75,7 @@ final readonly class ActivitiesSchema
         private ActivityWeathers $weathers,
         private ActivityEnds $ends,
         private RenameActivity $rename,
+        private ResendName $resend,
         private TitlePushes $pushes,
         private GarminKey $garminKey,
         private SyncStatus $syncStatus,
@@ -108,6 +110,7 @@ final readonly class ActivitiesSchema
             'Activity.route' => $this->routeOf(...),
             'Summit.visits' => $this->visitsTo(...),
             'Mutation.renameActivity' => $this->renameActivity(...),
+            'Mutation.resendActivityName' => $this->resendActivityName(...),
             'Mutation.syncActivities' => fn (): array => $this->start(new SyncRequested()),
             'Mutation.importStravaExport' => $this->importStravaExport(...),
             'Mutation.importGarminExport' => $this->importGarminExport(...),
@@ -409,22 +412,10 @@ final readonly class ActivitiesSchema
             self::string($input, 'name'),
             is_string($input['description'] ?? null) ? $input['description'] : null,
         ));
-        if ($result instanceof Activity) {
-            // the worker sends the name to Strava and Ride with GPS at once
-            $this->bus->dispatch(new PushTitlesRequested());
-        }
 
         return match (true) {
-            $result instanceof Activity => [
-                'activity' => self::activityOrNull($this->list->one($result->id->asString())),
-                'userErrors' => [],
-            ],
-            $result instanceof ActivityNotFound => [
-                'activity' => null,
-                'userErrors' => [
-                    ['path' => ['input', 'id'], 'code' => 'NOT_FOUND', 'message' => 'No activity with this id.'],
-                ],
-            ],
+            $result instanceof Activity => $this->sending($result),
+            $result instanceof ActivityNotFound => self::notFound(['input', 'id']),
             default => [
                 'activity' => null,
                 'userErrors' => array_map(static fn (InvalidValue $e): array => [
@@ -434,6 +425,44 @@ final readonly class ActivitiesSchema
                 ], $result),
             ],
         };
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function resendActivityName(mixed $root, array $args): array
+    {
+        $result = $this->resend->run(self::string($args, 'id'));
+
+        return $result instanceof Activity ? $this->sending($result) : self::notFound(['id']);
+    }
+
+    /**
+     * The activity whose name is owed; the worker sends it to Strava and Ride with GPS at once.
+     *
+     * @return array<string, mixed>
+     */
+    private function sending(Activity $activity): array
+    {
+        $this->bus->dispatch(new PushTitlesRequested());
+
+        return [
+            'activity' => self::activityOrNull($this->list->one($activity->id->asString())),
+            'userErrors' => [],
+        ];
+    }
+
+    /**
+     * @param list<string> $path
+     * @return array<string, mixed>
+     */
+    private static function notFound(array $path): array
+    {
+        return [
+            'activity' => null,
+            'userErrors' => [['path' => $path, 'code' => 'NOT_FOUND', 'message' => 'No activity with this id.']],
+        ];
     }
 
     /** @return ?array{id: string} */

@@ -129,6 +129,33 @@ final class GraphQLTest extends TestCase
         self::assertSame('NOT_FOUND', self::at($missing, 'data', 'renameActivity', 'userErrors', 0, 'code'));
     }
 
+    public function testSendsANameAgain(): void
+    {
+        $activity = TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'Ride');
+        $this->activities()->add($activity);
+        $resend = 'mutation ($id: ID!) { resendActivityName(id: $id) {'
+            . ' activity { name pendingTitlePushes { target } } userErrors { path code } } }';
+
+        $sent = $this->query($resend, ['id' => $activity->id->asString()]);
+        self::assertSame(
+            [
+                'activity' => [
+                    'name' => 'Ride',
+                    'pendingTitlePushes' => [['target' => 'strava'], ['target' => 'ridewithgps']],
+                ],
+                'userErrors' => [],
+            ],
+            self::at($sent, 'data', 'resendActivityName'),
+        );
+        self::assertInstanceOf(PushTitlesRequested::class, $this->lastJob());
+
+        self::assertSame(
+            ['activity' => null, 'userErrors' => [['path' => ['id'], 'code' => 'NOT_FOUND']]],
+            self::at($this->query($resend, ['id' => 'nope']), 'data', 'resendActivityName'),
+        );
+        self::assertSame([], $this->jobs());
+    }
+
     public function testGivesTheTrackFromTheFile(): void
     {
         $activity = TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'Ride');

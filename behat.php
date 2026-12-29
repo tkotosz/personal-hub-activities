@@ -20,6 +20,7 @@ use App\Tests\Application\MatchCopiesContext;
 use App\Tests\Application\MergeDuplicatesContext;
 use App\Tests\Application\PeaksContext;
 use App\Tests\Application\RenameActivityContext;
+use App\Tests\Application\ResendNameContext;
 use App\Tests\Application\ResendSearchDocumentsContext;
 use App\Tests\Application\SyncActivitiesContext;
 use App\Tests\Application\TitlePushesContext;
@@ -44,6 +45,7 @@ return new Config()->withProfile(
             GarminContext::class,
             SyncActivitiesContext::class,
             RenameActivityContext::class,
+            ResendNameContext::class,
             TitlePushesContext::class,
             ImportStravaExportContext::class,
             ImportGarminExportContext::class,
