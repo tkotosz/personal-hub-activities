@@ -63,6 +63,9 @@ Every hour: new activities with their files, names and descriptions changed in t
 changed, at any age. A device that measured no heights gives an activity 0 meters: set its elevation source to the
 digital elevation model in Garmin Connect (the activity's gear menu), and the next sync brings the climbing.
 
+A name or description that changed, in Garmin Connect or in the hub, is sent to Strava and Ride with GPS as soon as the
+hub has it. Every 15 minutes the worker sends what is still owed: new activities, and what could not be sent before.
+
 ## The history
 
 The sync downloads at most 50 new activities a run. While Garmin still has more, the worker runs

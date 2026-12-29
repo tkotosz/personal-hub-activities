@@ -10,6 +10,7 @@ use App\Application\RenameActivity\RenameActivity;
 use App\Domain\Activity;
 use App\Domain\InvalidValue;
 use App\Infrastructure\InMemoryActivities;
+use App\Tests\Fakes\StravaTarget;
 use Behat\Behat\Context\Context;
 use Behat\Step\Given;
 use Behat\Step\Then;
@@ -23,6 +24,7 @@ final class RenameActivityContext implements Context
         private readonly RenameActivity $rename,
         private readonly InMemoryActivities $activities,
         private readonly LastResult $lastResult,
+        private readonly StravaTarget $strava,
     ) {
     }
 
@@ -38,6 +40,12 @@ final class RenameActivityContext implements Context
     public function renamesWithDescription(string $garminId, string $name, string $description): void
     {
         $this->run($garminId, $name, $description);
+    }
+
+    #[Given('the owner renames activity :garminId in the hub to :name while Strava takes the name')]
+    public function renamesDuringThePush(string $garminId, string $name): void
+    {
+        $this->strava->meanwhile = fn () => $this->run($garminId, $name, null);
     }
 
     #[Given('the owner renamed the activity named :old in the hub to :name')]

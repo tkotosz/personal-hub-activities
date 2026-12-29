@@ -23,7 +23,8 @@ use DateTimeImmutable;
  * activity started never will be (the activity was not uploaded there): that push is dropped. A
  * push owed to a target that does not take the activity (owed before the target said so) is
  * dropped without asking. A copy gone from the target (deleted there) is forgotten, and its push
- * dropped: a copy there under a new id is linked by the next match, which owes the name anew.
+ * dropped: a copy there under a new id is linked by the next match, which owes the name anew. An
+ * activity renamed while its name was being sent stays owed: the target has the old name.
  *
  * Strava's description gets the hub's own lines too (HubLines); lines that changed since they were
  * sent owe a push of their own, before the pushes due are read.
@@ -80,6 +81,10 @@ final readonly class PushTitles
                 $givenUp++;
                 continue;
             }
+            if ($outcome === PushOutcome::Pushed && $this->renamedSince($activity)) {
+                $pushed++;
+                continue;
+            }
             match ($outcome) {
                 PushOutcome::Pushed => $this->settle($activity, $target->name()),
                 PushOutcome::NotThereYet, PushOutcome::Failed, PushOutcome::NotConnected => $this->pushes->retryAfter(
@@ -95,6 +100,15 @@ final readonly class PushTitles
         }
 
         return new PushReport($pushed, $notThereYet, $givenUp, $gone, $failed);
+    }
+
+    /** Whether the activity's name or description changed after it was read for its push. */
+    private function renamedSince(Activity $sent): bool
+    {
+        $now = $this->activities->get($sent->id);
+
+        return $now !== null
+            && !($now->name->equals($sent->name) && $now->description->equals($sent->description));
     }
 
     /** Nothing is owed any more, and the lines the activity has now are not a change later. */
