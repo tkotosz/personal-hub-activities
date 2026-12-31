@@ -7,8 +7,8 @@ Feature: The routes on the owner's site
   - Nothing is shown until the owner turns it on. Turned off, what was stored is deleted at once.
   - The routes are simplified to 50 meters and cut where the hub's own are cut.
   - In the order of their own text, which says nothing.
-  - Not on it: virtual rides, whatever ended less than 24 hours ago, what never leaves one place, and
-    the activities the owner keeps off.
+  - Not on it: virtual rides, whatever ended less than 24 hours ago (with its pauses, which its duration
+    leaves out), what never leaves one place, and the activities the owner keeps off.
   - Made anew every night, and at once when the owner turns it on, keeps an activity off or puts it
     back, or when an activity is removed. Kept only when it is different.
   - Keeping an activity off changes nothing else, and sends nothing to Strava or Ride with GPS.
@@ -70,6 +70,25 @@ Feature: The routes on the owner's site
     Then the site shows an empty map
     Given it is "2026-12-13 09:00" now
     When the night's work on the site is done
+    Then the site shows the lines "10.000,20.000; 10.008,20.000"
+
+  Scenario: The 24 hours begin at the real end, after the pauses
+    Given it is "2026-12-14 17:59" now
+    And the hub has activity 101 recorded through "10.000,20.000; 10.008,20.000", paused, and ended at "2026-12-13 18:00"
+    And the starts and ends are looked for
+    When the owner shows their routes on the site
+    Then the site shows an empty map
+    Given it is "2026-12-14 18:00" now
+    When the night's work on the site is done
+    Then the site shows the lines "10.000,20.000; 10.008,20.000"
+
+  Scenario: Not on it while the hub does not know when it ended
+    Given the hub has activity 101 recorded through "10.000,20.000; 10.008,20.000"
+    And activity 101 was read before the time of its end was kept
+    When the owner shows their routes on the site
+    Then the site shows an empty map
+    When the starts and ends are looked for
+    And the night's work on the site is done
     Then the site shows the lines "10.000,20.000; 10.008,20.000"
 
   Scenario: A new activity comes with the night's work

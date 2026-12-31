@@ -13,6 +13,7 @@ final readonly class OverviewRow
      * @param ?TrackEnds $ends null without positions, and until the file was read
      * @param ?list<string> $route encoded lines (Route), empty without positions or without a file;
      *     null until the file was read, and when the routes were not asked for
+     * @param ?DateTimeImmutable $endedAt with the pauses, which the duration leaves out; null until the file was read
      */
     public function __construct(
         public string $id,
@@ -26,6 +27,7 @@ final readonly class OverviewRow
         public ?array $route,
         /** Whether the owner keeps it off the map of their site. */
         public bool $isOffSite,
+        public ?DateTimeImmutable $endedAt,
     ) {
     }
 }

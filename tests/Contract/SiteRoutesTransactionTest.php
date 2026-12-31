@@ -36,8 +36,8 @@ final class SiteRoutesTransactionTest extends TestCase
         $this->now = new DateTimeImmutable('2026-12-14T12:00:00Z');
         $activity = TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'Lantern Way');
         new DbalActivities($this->db)->add($activity);
-        new DbalActivityEnds($this->db)
-            ->record($activity->id, null, new Route([EncodedLine::of([[10.0, 20.0], [10.01, 20.0]])]));
+        $route = new Route([EncodedLine::of([[10.0, 20.0], [10.01, 20.0]])]);
+        new DbalActivityEnds($this->db)->record($activity->id, null, $route, $activity->startedAt);
     }
 
     public function testTheSwitchMakesAndDeletesTheStoredLines(): void

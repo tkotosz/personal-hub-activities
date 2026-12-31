@@ -6,6 +6,7 @@ Feature: Where an activity started and ended, and its route
   - The start is the first recorded place, the end is the last one.
   - The route has only the corners that matter: no recorded place is more than 10 meters from it.
   - The route is cut at a pause in the recording: the owner may have gone any way there.
+  - It was over when the last thing was recorded, place or not: the duration stands still at a pause.
   - Each activity's file is read once for this, newest first.
   - An activity without positions has none of them, nor has one whose file cannot be read.
   - Every sport counts, virtual rides too: whoever draws the routes decides which to show.
@@ -51,12 +52,22 @@ Feature: Where an activity started and ended, and its route
     When the starts and ends are looked for
     Then activity 101 has the route "10.000,20.000; 10.001,20.000"
 
-  Scenario: An activity from before the routes were kept is read again
+  Scenario: It was over after its pauses
     Given the hub has activity 101 recorded through "10.000,20.000; 10.001,20.000"
-    And activity 101 was read before the routes were kept
-    Then activity 101 started at "10.000,20.000" and ended at "10.001,20.000"
-    And activity 101 has no route yet
+    And the hub has activity 102 recorded through "10.000,20.000; 10.001,20.000", paused, and ended at "2026-12-13 18:00"
+    And the hub has activity 103 with a broken file
     When the starts and ends are looked for
-    Then activity 101 has the route "10.000,20.000; 10.001,20.000"
-    And activity 101 started at "10.000,20.000" and ended at "10.001,20.000"
+    Then activity 101 was over at "2026-12-12 09:00"
+    And activity 102 was over at "2026-12-13 18:00"
+    And activity 103 was over at "2026-12-12 09:00"
+
+  Scenario: An activity from before the time of its end was kept is read again
+    Given the hub has activity 101 recorded through "10.000,20.000; 10.001,20.000", paused, and ended at "2026-12-12 18:00"
+    And activity 101 was read before the time of its end was kept
+    Then activity 101 started at "10.000,20.000" and ended at "10.001,20.000"
+    And activity 101 has the route "10.000,20.000; 10.001,20.000"
+    And when activity 101 was over is not known yet
+    When the starts and ends are looked for
+    Then activity 101 was over at "2026-12-12 18:00"
+    And activity 101 has the route "10.000,20.000; 10.001,20.000"
     And no start or end is left to look for

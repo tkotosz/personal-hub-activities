@@ -39,7 +39,7 @@ final class FindEndsContext implements Context
     }
 
     #[Given('the hub has the :sport activity :garminId recorded through :places')]
-    public function recordedSport(string $sport, string $garminId, string $places): void
+    public function recordedSport(string $sport, string $garminId, string $places, ?string $end = null): void
     {
         $points = [];
         foreach (explode('; ', $places) as $minute => $place) {
@@ -50,7 +50,17 @@ final class FindEndsContext implements Context
             }
             $points[] = $point;
         }
+        if ($end !== null) {
+            $points[] = ['time' => Times::of($end)->format('c'), 'hr' => 90];
+        }
         $this->keep($sport, $garminId, TestFit::of(2, self::START, 3600, 20000.0, 0, $points));
+    }
+
+    /** Its timer ran for an hour, as every activity's here: the rest was a pause. */
+    #[Given('the hub has activity :garminId recorded through :places, paused, and ended at :end')]
+    public function recordedWithPause(string $garminId, string $places, string $end): void
+    {
+        $this->recordedSport('cycling', $garminId, $places, $end);
     }
 
     #[Given('the hub has activity :garminId with a broken file')]
@@ -59,11 +69,11 @@ final class FindEndsContext implements Context
         $this->keep('cycling', $garminId, 'not an activity');
     }
 
-    #[Given('activity :garminId was read before the routes were kept')]
+    #[Given('activity :garminId was read before the time of its end was kept')]
     public function readBefore(string $garminId): void
     {
         $this->find->run();
-        $this->ends->forgetRoute(Find::activity($this->activities, $garminId)->id);
+        $this->ends->forgetEndedAt(Find::activity($this->activities, $garminId)->id);
     }
 
     #[When('the starts and ends are looked for')]
@@ -99,10 +109,16 @@ final class FindEndsContext implements Context
         Assert::same($this->routeOf($garminId)?->lines, []);
     }
 
-    #[Then('activity :garminId has no route yet')]
-    public function hasNoRouteYet(string $garminId): void
+    #[Then('activity :garminId was over at :time')]
+    public function wasOverAt(string $garminId, string $time): void
     {
-        Assert::null($this->routeOf($garminId));
+        Assert::eq($this->ends->endedAt(Find::activity($this->activities, $garminId)->id), Times::of($time));
+    }
+
+    #[Then('when activity :garminId was over is not known yet')]
+    public function isNotKnownYet(string $garminId): void
+    {
+        Assert::null($this->ends->endedAt(Find::activity($this->activities, $garminId)->id));
     }
 
     #[Then('no start or end is left to look for')]

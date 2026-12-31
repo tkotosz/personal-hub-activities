@@ -91,6 +91,18 @@ final class ActivityOverviewContext implements Context
         Assert::null($this->named($name)->route);
     }
 
+    #[Then(':name is given as over at :time')]
+    public function givenAsOverAt(string $name, string $time): void
+    {
+        Assert::eq($this->named($name)->endedAt, Times::of($time));
+    }
+
+    #[Then(':name is given without the time it was over')]
+    public function givenWithoutEndedAt(string $name): void
+    {
+        Assert::null($this->named($name)->endedAt);
+    }
+
     private function named(string $name): OverviewRow
     {
         $row = array_find($this->given, static fn (OverviewRow $row): bool => $row->name === $name);

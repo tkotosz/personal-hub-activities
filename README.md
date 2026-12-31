@@ -192,6 +192,8 @@ activities can say it without reading their files.
 - **The route** (`Route`): the recorded places as lines, made simpler so that none is more than 10 meters off, and cut at the
   pauses in the recording as with the summits. Every sport has one, virtual rides too: whoever draws them picks the sports.
   It is kept as Google's encoded polylines (5 decimals), as the API gives it. `Activity.route` is that of one activity.
+- **When it was over** (`ActivityOverview.endedAt`): the last thing its file recorded. Garmin's duration, which the hub keeps,
+  stands still at a pause, so the start and the duration give a time that is too early. Null until the file was read for it.
 - **All activities at once** (`activityOverview`): every activity with its numbers, ends and route in one answer, so that a client
   lists, filters and draws them on the device. The routes are most of its size and are read only when `route` is asked for. A
   `route` is null until the file was read, and empty when there is nothing to draw.
@@ -206,8 +208,8 @@ can be asked there.
   Turned off, the lines are deleted in the same transaction; the table takes none while the switch is off.
 - **The lines** (`SiteLines`) are the hub's own routes, simplified again to 50 meters, with 4 decimals, cut where those are cut. They are
   sorted by their own text, so nothing says what they were, when, or which belong together.
-- **Not on it:** virtual rides, activities the owner keeps off, whatever ended less than 24 hours ago, and lines that never
-  leave one place.
+- **Not on it:** virtual rides, activities the owner keeps off, whatever ended less than 24 hours ago (its real end, with
+  the pauses; while that is not known yet, it stays off), and lines that never leave one place.
 - **`keepActivityOffSite(id, isOff)`** keeps an activity off, or puts it back; `isOffSite` on an activity and in the overview says
   so, for the other services that show something of it on the site. It changes nothing else and sends nothing to Strava or Ride
   with GPS. An activity merged into another one passes its choice on to it.

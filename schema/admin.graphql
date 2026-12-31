@@ -13,7 +13,7 @@ type Activity @key(fields: "id") {
   "Garmin's activity type key: cycling, running, walking, hiking, …"
   sport: String!
   startedAt: DateTime!
-  "Elapsed time, seconds."
+  "Seconds. For most activities the time the recording ran, without its pauses."
   durationSeconds: Int!
   "Meters."
   distanceMeters: Float!
@@ -84,7 +84,9 @@ type ActivityOverview {
   "Garmin's activity type key: cycling, running, walking, hiking, …"
   sport: String!
   startedAt: DateTime!
-  "Elapsed time, seconds."
+  "When it was over, with the pauses in the recording, which durationSeconds leaves out. Null until the original file was read, soon after it came in: when it ended is not known then."
+  endedAt: DateTime
+  "Seconds. For most activities the time the recording ran, without its pauses."
   durationSeconds: Int!
   "Meters."
   distanceMeters: Float!

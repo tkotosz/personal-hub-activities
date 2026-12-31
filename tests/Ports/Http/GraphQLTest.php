@@ -324,6 +324,7 @@ final class GraphQLTest extends TestCase
             $known->id,
             new TrackEnds(Position::fromTrusted(10.5, 20.25), Position::fromTrusted(10.75, 20.5)),
             new Route([]),
+            $known->startedAt,
         );
 
         $answer = $this->query(
@@ -350,9 +351,10 @@ final class GraphQLTest extends TestCase
             $known->id,
             new TrackEnds(Position::fromTrusted(10.5, 20.25), Position::fromTrusted(10.75, 20.5)),
             new Route(['_p~iF~ps|U_ulLnnqC_mqNvxq`@']),
+            new DateTimeImmutable('2026-12-01T18:00:00Z'),
         );
 
-        $answer = $this->query('{ activityOverview { id name sport startedAt durationSeconds distanceMeters'
+        $answer = $this->query('{ activityOverview { id name sport startedAt endedAt durationSeconds distanceMeters'
             . ' elevationGainMeters ends { start { latitude longitude } end { latitude longitude } } route'
             . ' isOffSite } }');
 
@@ -361,6 +363,7 @@ final class GraphQLTest extends TestCase
             'name' => 'Ride',
             'sport' => 'cycling',
             'startedAt' => '2026-12-01T08:00:00.000+00:00',
+            'endedAt' => '2026-12-01T18:00:00.000+00:00',
             'durationSeconds' => 3600,
             'distanceMeters' => 20000,
             'elevationGainMeters' => null,
@@ -373,6 +376,7 @@ final class GraphQLTest extends TestCase
         ], self::at($answer, 'data', 'activityOverview', 0));
         self::assertNull(self::at($answer, 'data', 'activityOverview', 1, 'ends'));
         self::assertNull(self::at($answer, 'data', 'activityOverview', 1, 'route'));
+        self::assertNull(self::at($answer, 'data', 'activityOverview', 1, 'endedAt'));
     }
 
     public function testGivesTheRouteOfOneActivity(): void
@@ -383,7 +387,7 @@ final class GraphQLTest extends TestCase
         $this->activities()->add($unread);
         $ends = $this->container->get(ActivityEnds::class);
         self::assertInstanceOf(ActivityEnds::class, $ends);
-        $ends->record($known->id, null, new Route(['_p~iF~ps|U_ulLnnqC_mqNvxq`@']));
+        $ends->record($known->id, null, new Route(['_p~iF~ps|U_ulLnnqC_mqNvxq`@']), $known->startedAt);
 
         $answer = $this->query(sprintf(
             '{ read: activity(id: "%s") { route } unread: activity(id: "%s") { route } }',

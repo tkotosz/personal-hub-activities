@@ -43,10 +43,11 @@ final class InMemorySiteActivities implements SiteActivities
         $routes = [];
         foreach ($this->activities->all() as $activity) {
             $lines = $this->ends->routeOf($activity->id)->lines ?? [];
+            $endedAt = $this->ends->endedAt($activity->id);
             if (
                 $lines !== [] && !$this->isKeptOff($activity->id)
                 && !in_array($activity->sport->asString(), $sportsLeftOut, true)
-                && $activity->startedAt->modify("+$activity->durationSeconds seconds") <= $endedUntil
+                && $endedAt !== null && $endedAt <= $endedUntil
             ) {
                 $routes[] = $lines;
             }

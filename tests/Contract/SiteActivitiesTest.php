@@ -112,14 +112,15 @@ final class SiteActivitiesTest extends TestCase
             string $line,
             string $start,
             string $sport = 'cycling',
+            string $end = '+1 hour',
         ) use (
             $activities,
             $ends,
         ): Activity {
-            // an hour long
             $activity = TestActivity::fromGarmin($id, $start, 'Activity ' . $id, sport: $sport);
             $activities->add($activity);
-            $ends->record($activity->id, null, new Route($line === '' ? [] : explode(' ', $line)));
+            $route = new Route($line === '' ? [] : explode(' ', $line));
+            $ends->record($activity->id, null, $route, $activity->startedAt->modify($end));
 
             return $activity;
         };
@@ -129,6 +130,8 @@ final class SiteActivitiesTest extends TestCase
         $add('4', 'virtual', '2026-12-01T10:00:00Z', 'virtual_ride');
         $add('5', '', '2026-12-01T12:00:00Z');
         $site->keepOff($add('6', 'kept-off', '2026-12-01T14:00:00Z')->id, true);
+        // an hour by its duration, and paused all night
+        $add('8', 'ended-later', '2026-12-01T09:00:00Z', end: '+24 hours');
         $activities->add(TestActivity::fromGarmin('7', '2026-12-01T16:00:00Z', 'Not read yet'));
 
         $until = new DateTimeImmutable('2026-12-02T08:00:00Z');

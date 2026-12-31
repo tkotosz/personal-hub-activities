@@ -159,6 +159,7 @@ final readonly class ActivitiesSchema
             'name' => $row->name,
             'sport' => $row->sport,
             'startedAt' => self::time($row->startedAt),
+            'endedAt' => $row->endedAt === null ? null : self::time($row->endedAt),
             'durationSeconds' => $row->durationSeconds,
             'distanceMeters' => $row->distanceMeters,
             'elevationGainMeters' => $row->elevationGainMeters,

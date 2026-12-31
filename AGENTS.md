@@ -58,6 +58,8 @@ when a release needs a new setting, container or event label, which then changes
 - What is public is only what was made for the owner's site: the public subgraph (`PublicSchema`) reads the stored row of
   `SiteRoutes`, never the activities, and its fields are listed in a test (`PublicGraphQLTest`). Whoever adds a way to
   remove an activity makes that row anew in the same transaction (`RenewSiteRoutes`).
+- When an activity was over is `Activity::endedAt()`, kept in `activity_ends`: never its start and its duration, which
+  leaves out the pauses. What is public waits 24 hours from there.
 - The hub's lines on Strava are joined to the description only when it is sent (`HubLines`), never kept in it: it would
   come back as the owner's text and be added twice.
 - An answer the explore service did not give is "not known", never "none" (`ReachedPlaces::known()` is null): lines made

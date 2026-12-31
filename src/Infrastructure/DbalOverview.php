@@ -16,7 +16,10 @@ final readonly class DbalOverview implements Overview
 {
     private const string COLUMNS = 'a.id, a.name, a.sport, a.started_at, a.duration_seconds, a.distance_meters,'
         . ' a.elevation_gain_meters, a.is_off_site,'
-        . ' e.start_latitude, e.start_longitude, e.end_latitude, e.end_longitude';
+        . ' e.start_latitude, e.start_longitude, e.end_latitude, e.end_longitude,'
+        // an activity without a file is never read: there is only its duration
+        . ' CASE WHEN a.file_path IS NULL THEN a.started_at + make_interval(secs => a.duration_seconds)'
+        . ' ELSE e.ended_at END AS ended_at';
     /** An activity without a file is never read: it has no route, for good. */
     private const string ROUTE = "CASE WHEN a.file_path IS NULL THEN '[]'::jsonb ELSE e.route END AS route";
     private const string TABLES = ' FROM activities a LEFT JOIN activity_ends e ON e.activity_id = a.id';
@@ -62,6 +65,7 @@ final readonly class DbalOverview implements Overview
             ),
             Row::nullableTexts($row, 'route'),
             Row::bool($row, 'is_off_site'),
+            Row::nullableTime($row, 'ended_at'),
         );
     }
 }

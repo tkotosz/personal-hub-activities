@@ -8,6 +8,7 @@ use App\Application\ActivityOverview\ReadModel\Overview;
 use App\Application\ActivityOverview\ReadModel\OverviewRow;
 use App\Domain\Activity;
 use App\Domain\ActivityId;
+use App\Domain\Track;
 
 final readonly class InMemoryOverview implements Overview
 {
@@ -34,6 +35,7 @@ final readonly class InMemoryOverview implements Overview
             $this->ends->of($a->id),
             $withRoutes ? $this->route($a) : null,
             $this->siteActivities->isKeptOff($a->id),
+            $a->filePath === null ? $a->endedAt(new Track([])) : $this->ends->endedAt($a->id),
         ), $activities);
     }
 

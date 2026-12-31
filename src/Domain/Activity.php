@@ -29,6 +29,7 @@ final readonly class Activity
         public ?GarminActivityId $garminId,
         public Sport $sport,
         public DateTimeImmutable $startedAt,
+        /** From Garmin without the pauses in the recording: not what tells when it ended (endedAt()). */
         public int $durationSeconds,
         public float $distanceMeters,
         public ?float $elevationGainMeters,
@@ -41,6 +42,18 @@ final readonly class Activity
         /** Where its original file is in files (`activities/…`); null for a manual entry. */
         public ?string $filePath,
     ) {
+    }
+
+    /**
+     * When it was over: at the last thing its file recorded, as the duration stands still at a pause.
+     * The start and the duration say it for a file without times, and for an activity without a file.
+     */
+    public function endedAt(Track $recorded): DateTimeImmutable
+    {
+        return max([
+            $this->startedAt->modify("+$this->durationSeconds seconds"),
+            ...array_map(static fn (TrackPoint $point): DateTimeImmutable => $point->time, $recorded->points),
+        ]);
     }
 
     /**

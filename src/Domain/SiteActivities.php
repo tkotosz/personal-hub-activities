@@ -16,7 +16,7 @@ interface SiteActivities
 
     /**
      * The routes (Route) of the activities not kept off that ended at the given time or before. Those
-     * whose file was not read yet, and those without a line, are left out.
+     * whose end is not known yet, as their file was not read for it, and those without a line are left out.
      *
      * @param list<string> $sportsLeftOut Garmin's keys
      * @return iterable<list<string>> the lines of one activity at a time, in no particular order

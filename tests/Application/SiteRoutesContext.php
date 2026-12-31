@@ -16,6 +16,7 @@ use App\Domain\Route;
 use App\Domain\SiteLines;
 use App\Domain\SiteRoutes;
 use App\Domain\SiteRoutesStatus;
+use App\Domain\Track;
 use App\Infrastructure\InMemoryActivities;
 use App\Infrastructure\InMemoryActivityEnds;
 use App\Infrastructure\InMemoryEvents;
@@ -52,7 +53,9 @@ final class SiteRoutesContext implements Context
 
             return [(float) $latitude, (float) $longitude];
         }, explode('; ', $places));
-        $this->ends->record($this->exported()->id, null, new Route([EncodedLine::of($line)]));
+        $activity = $this->exported();
+        $route = new Route([EncodedLine::of($line)]);
+        $this->ends->record($activity->id, null, $route, $activity->endedAt(new Track([])));
     }
 
     #[When('the owner shows their routes on the site')]

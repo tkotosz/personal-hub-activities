@@ -40,7 +40,7 @@ final readonly class DbalSiteActivities implements SiteActivities
         $rows = $this->db->iterateAssociative(
             'SELECT e.route FROM activities a JOIN activity_ends e ON e.activity_id = a.id'
             . " WHERE NOT a.is_off_site AND e.route <> '[]'"
-            . ' AND a.started_at + make_interval(secs => a.duration_seconds) <= :until::timestamptz'
+            . ' AND e.ended_at <= :until::timestamptz'
             . ($sportsLeftOut === [] ? '' : ' AND a.sport NOT IN (:sports)'),
             [
                 'until' => $endedUntil->format('Y-m-d\TH:i:s.uP'),

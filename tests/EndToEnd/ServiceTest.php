@@ -150,8 +150,8 @@ final class ServiceTest extends TestCase
             SQL);
         // from 10, 20 to 10.01, 20
         $db->executeStatement(<<<'SQL'
-            INSERT INTO activity_ends (activity_id, route)
-            VALUES ('01a26975-4fbd-754c-92e2-b9c344f9c8bd', '["_c`|@_gayBo}@?"]')
+            INSERT INTO activity_ends (activity_id, route, ended_at)
+            VALUES ('01a26975-4fbd-754c-92e2-b9c344f9c8bd', '["_c`|@_gayBo}@?"]', '2026-12-01 09:00:00+00')
             SQL);
         $kernel = new Kernel('test', false);
         $public = '{ publicRoutes { lines } }';
