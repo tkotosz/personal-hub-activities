@@ -15,6 +15,7 @@ use App\Domain\GarminActivityId;
 use App\Domain\Sport;
 use DateTimeImmutable;
 use DateTimeZone;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use RuntimeException;
@@ -25,6 +26,8 @@ final readonly class DbalActivities implements Activities
 {
     private const string COLUMNS = 'id, source, garmin_id, sport, started_at, duration_seconds, distance_meters,'
         . ' elevation_gain_meters, name, description, garmin_name, garmin_description, file_path';
+
+    private const string TIME = 'Y-m-d\TH:i:s.uP';
 
     public function __construct(private Connection $db)
     {
@@ -120,6 +123,24 @@ final readonly class DbalActivities implements Activities
         );
 
         return array_map(self::activity(...), $rows);
+    }
+
+    public function startedUntil(DateTimeImmutable $time, ?DateTimeImmutable $from = null, array $sports = []): array
+    {
+        $ids = $this->db->fetchFirstColumn(
+            'SELECT id FROM activities WHERE started_at <= :until'
+            . ($from === null ? '' : ' AND started_at >= :from')
+            . ($sports === [] ? '' : ' AND sport IN (:sports)')
+            . ' ORDER BY started_at DESC',
+            [
+                'until' => $time->format(self::TIME),
+                ...($from === null ? [] : ['from' => $from->format(self::TIME)]),
+                ...($sports === [] ? [] : ['sports' => $sports]),
+            ],
+            $sports === [] ? [] : ['sports' => ArrayParameterType::STRING],
+        );
+
+        return array_map(static fn (mixed $id): ActivityId => ActivityId::fromStored(is_string($id) ? $id : ''), $ids);
     }
 
     public function fromStravaExport(): array

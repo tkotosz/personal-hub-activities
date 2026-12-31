@@ -4,6 +4,7 @@ parameters:
     strava_base_url: 'https://www.strava.com'
     ridewithgps_base_url: 'https://ridewithgps.com'
     connections_url: 'http://connections:8080'
+    explore_url: 'http://explore:8080/graphql/admin'
     empty: ''
     open_meteo_url: 'https://historical-forecast-api.open-meteo.com/v1/forecast'
     overpass_url: 'https://overpass-api.de/api/interpreter'
@@ -99,6 +100,16 @@ services:
     # --- The hub's own lines below the description on Strava, in this order, for activities that
     # started at STRAVA_LINES_FROM or later (empty: none).
     App\Domain\SentLines: '@App\Infrastructure\DbalSentLines'
+    # The towns in them, from the hub's service explore.
+    App\Domain\ReachedTowns: '@App\Infrastructure\ExploreTowns'
+    activities.explore_http:
+        class: Symfony\Contracts\HttpClient\HttpClientInterface
+        factory: ['Symfony\Component\HttpClient\HttpClient', 'create']
+    App\Infrastructure\ExploreTowns:
+        arguments:
+            $http: '@activities.explore_http'
+            $url: '%env(default:explore_url:EXPLORE_URL)%'
+            $serviceToken: '%env(default:empty:SERVICE_TOKEN)%'
     App\Application\HubLines\HubLines:
         arguments:
             $lines:
@@ -244,6 +255,7 @@ when@memory:
         App\Infrastructure\InMemoryActivityWeathers: ~
         App\Infrastructure\InMemoryActivityEnds: ~
         App\Infrastructure\InMemorySentLines: ~
+        App\Infrastructure\InMemoryReachedTowns: ~
         App\Tests\Fakes\FakePastWeather: ~
         App\Tests\Fakes\FakeGarmin: ~
         App\Tests\Fakes\FakeGarminKey: ~
@@ -303,6 +315,7 @@ when@memory:
         App\Domain\ActivityEnds: '@App\Infrastructure\InMemoryActivityEnds'
         App\Domain\PastWeather: '@App\Tests\Fakes\FakePastWeather'
         App\Domain\SentLines: '@App\Infrastructure\InMemorySentLines'
+        App\Domain\ReachedTowns: '@App\Infrastructure\InMemoryReachedTowns'
         # After the days of every other feature, which has no lines (features/hub_lines.feature).
         App\Application\HubLines\HubLines:
             arguments:

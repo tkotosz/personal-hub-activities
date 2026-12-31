@@ -11,8 +11,9 @@ Feature: The hub's own lines on Strava
   - A Strava export has the hub's lines in its descriptions: an import leaves them out. The lines of
     other apps stay.
   - A summit no earlier activity reached is marked as new.
-  - The towns no earlier activity was in are named, eight at most. They wait until every earlier
-    activity was looked at, as only then is it known which are new.
+  - The towns no earlier activity was in are named, eight at most.
+  - While it is not known which towns an activity reached, or an earlier one, as only then is it known which are
+    new, no line is compared: what stands on Strava stays. A name that is sent then takes the lines last sent along.
   - Below the summits are the distance, the climbing and the number of different summits and towns of the activity's
     year so far, with itself: rides together, walks, hikes and runs together, and swims. Virtual rides count, as in Strava's own totals,
     but have no line themselves.
@@ -277,21 +278,64 @@ Feature: The hub's own lines on Strava
       🚴 2027: ➡️ 20 km • ⬆️ 150 m • 🏘️ 11
       """
 
-  Scenario: The towns wait for the history
+  Scenario: The lines wait for the towns of every earlier activity
     Given the hub has the "cycling" activity 90 "Lakeside Cycling" started "2026-12-31 08:00"
     And activity 101 reached no summits
     And activity 101 was in the towns "Riverton, Lakeside"
+    And the towns of activity 90 were not looked up yet
     When the names owed are sent
-    Then Strava has activity 101 described as:
-      """
-      🚴 2027: ➡️ 20 km • ⬆️ 150 m
-      """
+    Then Strava has not been sent activity 101
     When activity 90 was in the towns "Riverton"
     And it is 15 minutes later and the names owed are sent
     Then Strava has activity 101 described as:
       """
       🏘️ 🆕 Lakeside
       🚴 2027: ➡️ 20 km • ⬆️ 150 m • 🏘️ 2
+      """
+
+  Scenario: No answer about the towns takes nothing off Strava
+    Given activity 101 had 7 °C
+    And activity 101 was in the towns "Riverton"
+    And the names owed are sent
+    When nobody can say which towns were reached
+    And it is 15 minutes later and the names owed are sent
+    Then Strava was sent activity 101 once
+    When the towns are known again
+    And it is 15 minutes later and the names owed are sent
+    Then Strava was sent activity 101 once
+
+  Scenario: A name does not wait for the towns, and keeps the lines that are there
+    Given activity 101 had 7 °C
+    And activity 101 was in the towns "Riverton"
+    And activity 101 reached no summits
+    And the names owed are sent
+    When nobody can say which towns were reached
+    And the owner renamed activity 101 in the hub to "Coffee ride" with the description "With Alex."
+    And it is 15 minutes later and the names owed are sent
+    Then Strava has activity 101 named "Coffee ride"
+    And Strava has activity 101 described as:
+      """
+      With Alex.
+
+      🏘️ 🆕 Riverton
+      🚴 2027: ➡️ 20 km • ⬆️ 150 m • 🏘️ 1
+      🌡️ 7 °C (feels like 4 °C) • 💨 13 km/h NW, gusts 30 km/h
+      """
+
+  Scenario: Lines that were not known when the name was sent follow later
+    Given nobody can say which towns were reached
+    And activity 101 was in the towns "Riverton"
+    And the owner renamed activity 101 in the hub to "Coffee ride"
+    When the names owed are sent
+    Then Strava has activity 101 named "Coffee ride"
+    And Strava's description of activity 101 was left alone
+    When the towns are known again
+    And activity 101 reached no summits
+    And it is 15 minutes later and the names owed are sent
+    Then Strava has activity 101 described as:
+      """
+      🏘️ 🆕 Riverton
+      🚴 2027: ➡️ 20 km • ⬆️ 150 m • 🏘️ 1
       """
 
   Scenario: Walks, hikes and runs together

@@ -41,6 +41,15 @@ interface Activities
     /** @return list<Activity> the activities that started at the given time or later, newest first */
     public function startedFrom(DateTimeImmutable $time): array;
 
+    /**
+     * Those that started until then, itself included.
+     *
+     * @param ?DateTimeImmutable $from leaves out those that started before; null: none
+     * @param list<string> $sports Garmin's keys; empty: every sport
+     * @return list<ActivityId>
+     */
+    public function startedUntil(DateTimeImmutable $time, ?DateTimeImmutable $from = null, array $sports = []): array;
+
     /** @return list<Activity> the activities that came from a Strava export, oldest first */
     public function fromStravaExport(): array;
 

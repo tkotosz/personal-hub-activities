@@ -72,6 +72,11 @@ final readonly class SearchedActivities implements Activities
         return $this->inner->startedFrom($time);
     }
 
+    public function startedUntil(DateTimeImmutable $time, ?DateTimeImmutable $from = null, array $sports = []): array
+    {
+        return $this->inner->startedUntil($time, $from, $sports);
+    }
+
     public function fromStravaExport(): array
     {
         return $this->inner->fromStravaExport();

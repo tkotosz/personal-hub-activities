@@ -7,6 +7,7 @@ namespace App\Tests\Contract;
 use App\Domain\Activities;
 use App\Domain\Activity;
 use App\Domain\ActivityAlreadyExists;
+use App\Domain\ActivityId;
 use App\Domain\ActivityName;
 use App\Domain\Description;
 use App\Domain\GarminActivityId;
@@ -165,5 +166,28 @@ final class ActivitiesTest extends TestCase
                 $activities->startedFrom(new DateTimeImmutable('2026-12-11T09:00:00+01:00')),
             ),
         );
+    }
+
+    /** @param Closure(): Activities $store */
+    #[DataProvider('stores')]
+    public function testGivesTheIdsOfThoseUntilATime(Closure $store): void
+    {
+        $activities = $store();
+        $ids = [];
+        foreach (['2026-12-10', '2026-12-11', '2026-12-12'] as $i => $day) {
+            $activity = TestActivity::fromGarmin((string) ($i + 1), "{$day}T08:00:00Z", 'Ride');
+            $activities->add($activity);
+            $ids[] = $activity->id->asString();
+        }
+        $sport = $activities->all()[0]->sport->asString();
+        $second = new DateTimeImmutable('2026-12-11T09:00:00+01:00');
+        $of = static fn (ActivityId ...$found): array => array_map(
+            static fn (ActivityId $id): string => $id->asString(),
+            $found,
+        );
+
+        self::assertSame([$ids[1], $ids[0]], $of(...$activities->startedUntil($second)));
+        self::assertSame([$ids[1]], $of(...$activities->startedUntil($second, $second, [$sport, 'other'])));
+        self::assertSame([], $activities->startedUntil($second, sports: ['other']));
     }
 }

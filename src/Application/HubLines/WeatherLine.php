@@ -8,6 +8,7 @@ use App\Domain\Activity;
 use App\Domain\ActivityWeather;
 use App\Domain\ActivityWeathers;
 use App\Domain\Sky;
+use App\Domain\TownHistory;
 
 /**
  * The weather: `🌧️ 7 °C (feels like 4 °C) • 💨 13 km/h NW, gusts 30 km/h`; with both ends of the
@@ -27,7 +28,7 @@ final readonly class WeatherLine implements HubLine
     {
     }
 
-    public function of(Activity $activity): ?string
+    public function of(Activity $activity, TownHistory $towns): ?string
     {
         $weather = $this->weathers->of($activity->id);
 

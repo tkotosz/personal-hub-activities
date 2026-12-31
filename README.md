@@ -20,12 +20,13 @@ updates merge on their own once CI passes. HTTP on port 8080: `/graphql/admin`, 
 | `DATABASE_URL` | PostgreSQL, `postgresql://user:password@host:5432/database` |
 | `MESSAGE_BROKER_DSN` | RabbitMQ with the events exchange, `amqp://user:password@host:5672/%2f/events` |
 | `MESSAGE_BROKER_HOST` | The broker's host name |
-| `SERVICE_TOKEN` | Its identity towards files and connections |
+| `SERVICE_TOKEN` | Its identity towards files, connections and explore |
 | `FILES_URL` | The hub's files, which keep the original files; empty: `FILES_LOCAL_DIR` |
 | `FILES_LOCAL_DIR` | A local folder for the original files, used without `FILES_URL` |
 | `CONNECTIONS_URL` | The hub's connections, which keep the outside credentials |
 | `ACTIVITIES_CACHE_DIR` | Copies of files read or written; may be emptied at any time |
 | `PEAK_COUNTRIES` | The countries whose peaks and towns are read from OpenStreetMap, ISO codes (`HU,AT`); empty: no summits and no towns |
+| `EXPLORE_URL` | The hub's service explore, which says which towns an activity reached; empty: `http://explore:8080/graphql/admin` |
 | `OVERPASS_URL` | The Overpass API server asked for them; empty: overpass-api.de |
 | `STRAVA_LINES_FROM` | Activities that started then or later get the hub's lines on Strava, a date such as `2027-01-01T00:00:00+01:00`; empty: none do |
 | `OPEN_METEO_URL` | The source of past weather; empty: Open-Meteo |
@@ -177,8 +178,8 @@ recording, virtual rides and skiing are left out as with the summits.
 - **The activities** are checked in batches of 25 like the summits, but not before the towns of every country are known.
   One is checked again when a town in its area was added, or its border or center changed. A visit to a town the map no longer has
   stays.
-- `Activity.towns` and `townsStatus` show them, under the same license as the peaks. Where the owner has been altogether,
-  with maps, is the explore service's: it reads the towns itself, and counts photos too.
+- **On its way out:** the explore service finds the towns of an activity too, gives them to the gateway in place of
+  `Activity.towns` here, and to the lines on Strava. This stays until both were compared for some time.
 
 ## Where activities started and ended, and their routes
 
@@ -216,8 +217,10 @@ the year and the weather. They go to Strava only, and the hub's description stay
 - **The summits** (`SummitLine`): `⛰️ Kettle Hill (1,204 m) 🆕 • ⛰️ Lantern Rock`, in the order they were reached; 🆕 is
   one no earlier activity reached.
 - **The new towns** (`TownLine`): `🏘️ 🆕 Riverton • Lakeside`, those no earlier activity reached, at most 8 and then
-  `+19 more`. No line without one. It waits until every earlier activity was checked for towns, as only then is it known
-  which are new; the number of towns below waits too.
+  `+19 more`. No line without one. Which towns an activity reached says the hub's service explore (`ExploreTowns`).
+- **No answer is not "no towns".** While explore does not answer, looks everything up again, or has not looked up the
+  activity or an earlier one, no line is compared and what stands on Strava stays. A name that is sent meanwhile takes
+  the lines last sent along.
 - **The year so far** (`YearLine`), up to and with the activity: the distance, the climbing and the number of different
   summits and towns, `🚴 2027: ➡️ 1,234 km • ⬆️ 12,345 m • ⛰️ 12 • 🏘️ 120` for rides, `🦶 …` for walks, hikes and runs,
   `🏊 …` for swims. Virtual rides count in the rides, as in Strava's own totals, but have no line themselves.

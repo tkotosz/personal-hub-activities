@@ -9,6 +9,7 @@ use App\Domain\Activities;
 use App\Domain\Activity;
 use App\Domain\Description;
 use App\Domain\PendingPush;
+use App\Domain\ReachedTowns;
 use App\Domain\SentLines;
 use App\Domain\TitlePushes;
 use DateInterval;
@@ -25,7 +26,8 @@ use RuntimeException;
  * that write there are off): an older one keeps what it has.
  *
  * A name never waits for its lines. Lines that turn up, change or go away after a push are noticed
- * by comparing them with the ones last sent (SentLines), and are sent with the next push.
+ * by comparing them with the ones last sent (SentLines), and are sent with the next push. While the towns are
+ * not known, nothing is compared and the lines last sent go along with a name.
  */
 final readonly class HubLines
 {
@@ -45,6 +47,7 @@ final readonly class HubLines
         private SentLines $sent,
         private Activities $activities,
         private TitlePushes $pushes,
+        private ReachedTowns $towns,
         string $from,
     ) {
         try {
@@ -54,14 +57,28 @@ final readonly class HubLines
         }
     }
 
-    /** The description a target is sent with the name; null: the one it has is left alone. */
-    public function descriptionFor(Activity $activity, string $target): ?string
+    /**
+     * The lines an activity gets on a target; null when it gets none there, whatever they are. While they are not
+     * known they are those last sent: a name does not wait for them, and what stands there stays.
+     */
+    public function linesFor(Activity $activity, string $target): ?string
+    {
+        return $target === self::TARGET && $this->has($activity)
+            ? $this->linesOf($activity) ?? $this->sent->of($activity->id)
+            : null;
+    }
+
+    /**
+     * The description a target is sent with the name; null: the one it has is left alone.
+     *
+     * @param ?string $lines of `linesFor()`
+     */
+    public function descriptionWith(Activity $activity, ?string $lines): ?string
     {
         $own = $activity->sendsDescription() ? $activity->description->asString() : null;
-        if ($target !== self::TARGET || !$this->has($activity)) {
+        if ($lines === null) {
             return $own;
         }
-        $lines = $this->linesOf($activity);
         if ($lines === '') {
             // lines sent before have to go, also when nothing takes their place
             return $own ?? ($this->sent->of($activity->id) === '' ? null : '');
@@ -70,11 +87,15 @@ final readonly class HubLines
         return $own === null || $own === '' ? $lines : $own . "\n\n" . $lines;
     }
 
-    /** The target has the activity's lines now, or never will. */
-    public function settled(Activity $activity, string $target): void
+    /**
+     * The target has these lines now, or never will.
+     *
+     * @param ?string $lines of `linesFor()`, as they were sent
+     */
+    public function settled(Activity $activity, ?string $lines): void
     {
-        if ($target === self::TARGET && $this->has($activity)) {
-            $this->sent->remember($activity->id, $this->linesOf($activity));
+        if ($lines !== null) {
+            $this->sent->remember($activity->id, $lines);
         }
     }
 
@@ -91,7 +112,8 @@ final readonly class HubLines
                 $this->pushes->pendingFor($activity->id),
                 static fn (PendingPush $p): bool => $p->target === self::TARGET,
             );
-            if (!$isOwed && $this->linesOf($activity) !== $this->sent->of($activity->id)) {
+            $lines = $isOwed ? null : $this->linesOf($activity);
+            if ($lines !== null && $lines !== $this->sent->of($activity->id)) {
                 $this->pushes->owe($activity->id, self::TARGET);
             }
         }
@@ -113,11 +135,19 @@ final readonly class HubLines
         return $this->from !== null && $activity->startedAt >= $this->from;
     }
 
-    private function linesOf(Activity $activity): string
+    /**
+     * Null: not known now, as nobody can say which towns it reached, or whether an earlier activity was in them. What
+     * is missing would be taken off Strava, so the lines are then neither compared nor changed.
+     */
+    private function linesOf(Activity $activity): ?string
     {
+        $towns = $this->towns->known();
+        if ($towns === null || !$towns->hasAll($this->activities->startedUntil($activity->startedAt))) {
+            return null;
+        }
         $lines = [];
         foreach ($this->lines as $line) {
-            $lines[] = $line->of($activity);
+            $lines[] = $line->of($activity, $towns);
         }
 
         return implode("\n", array_filter($lines, static fn (?string $line): bool => $line !== null));
