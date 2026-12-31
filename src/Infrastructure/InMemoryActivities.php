@@ -72,6 +72,15 @@ final class InMemoryActivities implements Activities
         return array_values(array_filter($this->all(), static fn (Activity $a): bool => $a->startedAt >= $time));
     }
 
+    public function startedUntil(DateTimeImmutable $time, ?DateTimeImmutable $from = null, array $sports = []): array
+    {
+        return array_values(array_map(static fn (Activity $a): ActivityId => $a->id, array_filter(
+            $this->all(),
+            static fn (Activity $a): bool => $a->startedAt <= $time && ($from === null || $a->startedAt >= $from)
+                && ($sports === [] || in_array($a->sport->asString(), $sports, true)),
+        )));
+    }
+
     public function fromStravaExport(): array
     {
         return array_values(array_reverse(array_filter(

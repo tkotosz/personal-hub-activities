@@ -58,9 +58,11 @@ final readonly class PushTitles
                 $this->pushes->done($due->activity, $due->target);
                 continue;
             }
+            // worked out once: what is remembered below is what was sent
+            $lines = $this->lines->linesFor($activity, $target->name());
             $result = $target->push(
                 $activity,
-                $this->lines->descriptionFor($activity, $target->name()),
+                $this->lines->descriptionWith($activity, $lines),
                 $this->externalIds->of($activity->id)[$target->name()] ?? null,
             );
             if ($result->externalId !== null) {
@@ -70,14 +72,14 @@ final readonly class PushTitles
             $outcome = $result->outcome;
             if ($outcome === PushOutcome::Gone) {
                 $this->externalIds->forget($activity->id, $target->name());
-                $this->settle($activity, $target->name());
+                $this->settle($activity, $target->name(), $lines);
                 $gone++;
                 continue;
             }
             $tooLate = $now >= $activity->startedAt->modify(self::COPY_MAY_TURN_UP_WITHIN);
             if ($outcome === PushOutcome::NotThereYet && $tooLate) {
                 // Not uploaded there, and it will not be any more: nothing to rename.
-                $this->settle($activity, $target->name());
+                $this->settle($activity, $target->name(), $lines);
                 $givenUp++;
                 continue;
             }
@@ -86,7 +88,7 @@ final readonly class PushTitles
                 continue;
             }
             match ($outcome) {
-                PushOutcome::Pushed => $this->settle($activity, $target->name()),
+                PushOutcome::Pushed => $this->settle($activity, $target->name(), $lines),
                 PushOutcome::NotThereYet, PushOutcome::Failed, PushOutcome::NotConnected => $this->pushes->retryAfter(
                     $due->activity,
                     $due->target,
@@ -111,11 +113,11 @@ final readonly class PushTitles
             && !($now->name->equals($sent->name) && $now->description->equals($sent->description));
     }
 
-    /** Nothing is owed any more, and the lines the activity has now are not a change later. */
-    private function settle(Activity $activity, string $target): void
+    /** Nothing is owed any more, and the lines that were sent are not a change later. */
+    private function settle(Activity $activity, string $target, ?string $lines): void
     {
         $this->pushes->done($activity->id, $target);
-        $this->lines->settled($activity, $target);
+        $this->lines->settled($activity, $lines);
     }
 
     /** How long to wait before the given attempt: 15 minutes, doubling, at most 6 hours. */

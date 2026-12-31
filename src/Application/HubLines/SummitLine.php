@@ -7,6 +7,7 @@ namespace App\Application\HubLines;
 use App\Domain\Activity;
 use App\Domain\SummitVisit;
 use App\Domain\SummitVisits;
+use App\Domain\TownHistory;
 
 /**
  * The summits in the order they were reached: `⛰️ Kettle Hill (1,204 m) 🆕 • ⛰️ Lantern Rock`; the
@@ -21,7 +22,7 @@ final readonly class SummitLine implements HubLine
     {
     }
 
-    public function of(Activity $activity): ?string
+    public function of(Activity $activity, TownHistory $towns): ?string
     {
         $visits = $this->visits->of($activity->id) ?? [];
 
