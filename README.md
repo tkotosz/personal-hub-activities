@@ -208,7 +208,7 @@ can be asked there.
   Turned off, the lines are deleted in the same transaction; the table takes none while the switch is off.
 - **The lines** (`SiteLines`) are the hub's own routes, simplified again to 50 meters, with 4 decimals, cut where those are cut. They are
   sorted by their own text, so nothing says what they were, when, or which belong together.
-- **Not on it:** virtual rides, activities the owner keeps off, whatever ended less than 24 hours ago (its real end, with
+- **Not on it:** virtual rides and runs, activities the owner keeps off, whatever ended less than 24 hours ago (its real end, with
   the pauses; while that is not known yet, it stays off), and lines that never leave one place.
 - **`keepActivityOffSite(id, isOff)`** keeps an activity off, or puts it back; `isOffSite` on an activity and in the overview says
   so, for the other services that show something of it on the site. It changes nothing else and sends nothing to Strava or Ride

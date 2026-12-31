@@ -7,7 +7,7 @@ Feature: The routes on the owner's site
   - Nothing is shown until the owner turns it on. Turned off, what was stored is deleted at once.
   - The routes are simplified to 50 meters and cut where the hub's own are cut.
   - In the order of their own text, which says nothing.
-  - Not on it: virtual rides, whatever ended less than 24 hours ago (with its pauses, which its duration
+  - Not on it: virtual rides and runs, whatever ended less than 24 hours ago (with its pauses, which its duration
     leaves out), what never leaves one place, and the activities the owner keeps off.
   - Made anew every night, and at once when the owner turns it on, keeps an activity off or puts it
     back, or when an activity is removed. Kept only when it is different.
@@ -58,6 +58,7 @@ Feature: The routes on the owner's site
     Given the hub has the "virtual_ride" activity 101 recorded through "10.000,20.000; 10.008,20.000"
     And the hub has activity 102 recorded through "none; none"
     And the hub has activity 103 recorded through "10.0000,20.0000; 10.0002,20.0000; 10.0000,20.0000"
+    And the hub has the "virtual_run" activity 104 recorded through "10.000,20.000; 10.008,20.000"
     And the starts and ends are looked for
     When the owner shows their routes on the site
     Then the site shows an empty map
