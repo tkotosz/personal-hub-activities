@@ -57,7 +57,7 @@ final class ExploreTownsTest extends TestCase
         yield 'an error' => [new MockResponse('{"errors": [{"message": "No"}], "data": null}')];
         yield 'an older version' => [new MockResponse('{"errors": [{"message": "Cannot query field"}]}')];
         yield 'an activity without its towns' => [new MockResponse(
-            '{"data": {"townsReached": {"isCurrent": true, "activities": [{"id": "a"}]}}}',
+            '{"data": {"placesReached": {"isCurrent": true, "activities": [{"id": "a"}]}}}',
         )];
     }
 
@@ -95,7 +95,7 @@ final class ExploreTownsTest extends TestCase
             'isFirst' => $isFirst,
         ];
 
-        return new MockResponse(json_encode(['data' => ['townsReached' => [
+        return new MockResponse(json_encode(['data' => ['placesReached' => [
             'isCurrent' => $isCurrent,
             'activities' => [
                 ['id' => self::FIRST, 'towns' => [$town(1, 'Riverton', true), $town(2, 'Lakeside', false)]],

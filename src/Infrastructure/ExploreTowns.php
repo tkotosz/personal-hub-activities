@@ -20,7 +20,7 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  */
 final class ExploreTowns implements ReachedTowns
 {
-    private const string QUERY = '{ townsReached { isCurrent activities { id towns { town { id name } isFirst } } } }';
+    private const string QUERY = '{ placesReached { isCurrent activities { id towns { town { id name } isFirst } } } }';
     private const int KEPT_SECONDS = 60;
     private const int TIMEOUT_SECONDS = 15;
 
@@ -60,7 +60,7 @@ final class ExploreTowns implements ReachedTowns
             'json' => ['query' => self::QUERY],
             'timeout' => self::TIMEOUT_SECONDS,
         ])->toArray();
-        $reached = self::in(self::in($answer, 'data'), 'townsReached');
+        $reached = self::in(self::in($answer, 'data'), 'placesReached');
         if (($reached['isCurrent'] ?? null) !== true) {
             return null;
         }
