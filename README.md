@@ -89,7 +89,8 @@ two minutes are one activity) keep every activity once.
 ### Sports
 
 An activity's sport is Garmin's type key (`running`, `hiking`, `virtual_ride`, …), except that every ride outdoors is
-`cycling`, whatever kind of ride Garmin calls it (`road_biking`, `gravel_cycling`, …; `Sport`).
+`cycling`, whatever kind of ride Garmin calls it (`road_biking`, `gravel_cycling`, …; `Sport`). A virtual ride from a Strava
+export is a `virtual_ride` by Strava's type, though its file says cycling.
 
 ### Matching, and two one-time repairs
 
