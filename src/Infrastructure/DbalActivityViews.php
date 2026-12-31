@@ -65,6 +65,6 @@ final readonly class DbalActivityViews implements ActivityViews
             ExternalIds::RIDEWITHGPS => Row::nullableString($row, 'ridewithgps_id'),
         ], static fn (?string $id): bool => $id !== null);
 
-        return Views::of(DbalActivities::activity($row), $ids);
+        return Views::of(DbalActivities::activity($row), $ids, Row::bool($row, 'is_off_site'));
     }
 }

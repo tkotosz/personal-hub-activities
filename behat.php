@@ -22,6 +22,7 @@ use App\Tests\Application\PeaksContext;
 use App\Tests\Application\RenameActivityContext;
 use App\Tests\Application\ResendNameContext;
 use App\Tests\Application\ResendSearchDocumentsContext;
+use App\Tests\Application\SiteRoutesContext;
 use App\Tests\Application\SyncActivitiesContext;
 use App\Tests\Application\TitlePushesContext;
 use App\Tests\Application\TownsContext;
@@ -63,6 +64,7 @@ return new Config()->withProfile(
             FindWeatherContext::class,
             FindEndsContext::class,
             HubLinesContext::class,
+            SiteRoutesContext::class,
         ),
     ),
 );

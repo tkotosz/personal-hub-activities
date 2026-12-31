@@ -15,6 +15,7 @@ use App\Application\Jobs\GarminImportRequested;
 use App\Application\Jobs\ImportRequested;
 use App\Application\Jobs\PushTitlesRequested;
 use App\Application\Jobs\SyncRequested;
+use App\Application\KeepActivityOffSite\KeepActivityOffSite;
 use App\Application\ListActivities\ListActivities;
 use App\Application\ListActivities\ReadModel\ActivityFilter;
 use App\Application\ListActivities\ReadModel\ActivityView;
@@ -30,6 +31,7 @@ use App\Application\RenameActivity\Data\RenameCommand;
 use App\Application\RenameActivity\Error\ActivityNotFound;
 use App\Application\RenameActivity\RenameActivity;
 use App\Application\ResendName\ResendName;
+use App\Application\ShowSiteRoutes\ShowSiteRoutes;
 use App\Application\TitleTargetAccounts;
 use App\Domain\Activity;
 use App\Domain\ActivityEnds;
@@ -40,6 +42,7 @@ use App\Domain\GarminKey;
 use App\Domain\InvalidValue;
 use App\Domain\PendingPush;
 use App\Domain\Position;
+use App\Domain\SiteRoutes;
 use App\Domain\SyncStatus;
 use App\Domain\TitlePushes;
 use App\Domain\TitleTargetAccount;
@@ -50,6 +53,7 @@ use DateTimeInterface;
 use Exception;
 use GraphQL\Type\Definition\ResolveInfo;
 use PersonalHub\Sdk\GraphQL\Connection;
+use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -76,12 +80,16 @@ final readonly class ActivitiesSchema
         private ActivityEnds $ends,
         private RenameActivity $rename,
         private ResendName $resend,
+        private KeepActivityOffSite $keepOffSite,
+        private ShowSiteRoutes $showSiteRoutes,
+        private SiteRoutes $siteRoutes,
         private TitlePushes $pushes,
         private GarminKey $garminKey,
         private SyncStatus $syncStatus,
         private TitleTargetAccounts $accounts,
         private FileReferences $fileReferences,
         private MessageBusInterface $bus,
+        private ClockInterface $clock,
         private LoggerInterface $logger,
         private string $schemaDir,
     ) {
@@ -95,6 +103,7 @@ final readonly class ActivitiesSchema
             'Query.activityOverview' => $this->activityOverview(...),
             'Query.activityTotals' => $this->activityTotals(...),
             'Query.garminStatus' => $this->garminStatus(...),
+            'Query.siteRoutes' => $this->siteRoutes(...),
             'Query.titleTargets' => fn (): array => array_map(self::target(...), $this->accounts->all()),
             'Activity.file' => $this->fileOf(...),
             'Activity.track' => $this->trackOf(...),
@@ -111,6 +120,8 @@ final readonly class ActivitiesSchema
             'Summit.visits' => $this->visitsTo(...),
             'Mutation.renameActivity' => $this->renameActivity(...),
             'Mutation.resendActivityName' => $this->resendActivityName(...),
+            'Mutation.showSiteRoutes' => $this->showSiteRoutes(...),
+            'Mutation.keepActivityOffSite' => $this->keepActivityOffSite(...),
             'Mutation.syncActivities' => fn (): array => $this->start(new SyncRequested()),
             'Mutation.importStravaExport' => $this->importStravaExport(...),
             'Mutation.importGarminExport' => $this->importGarminExport(...),
@@ -153,6 +164,7 @@ final readonly class ActivitiesSchema
             'elevationGainMeters' => $row->elevationGainMeters,
             'ends' => self::ends($row->ends),
             'route' => $row->route,
+            'isOffSite' => $row->isOffSite,
         ], $this->overview->run(withRoutes: array_key_exists('route', $info->getFieldSelection())));
     }
 
@@ -439,6 +451,44 @@ final readonly class ActivitiesSchema
     }
 
     /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function keepActivityOffSite(mixed $root, array $args): array
+    {
+        $result = $this->keepOffSite->run(
+            self::string($args, 'id'),
+            ($args['isOff'] ?? null) === true,
+            $this->clock->now(),
+        );
+
+        return $result instanceof Activity ? $this->shown($result) : self::notFound(['id']);
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function showSiteRoutes(mixed $root, array $args): array
+    {
+        $this->showSiteRoutes->run(($args['isShown'] ?? null) === true, $this->clock->now());
+
+        return ['siteRoutes' => $this->siteRoutes(), 'userErrors' => []];
+    }
+
+    /** @return array<string, mixed> */
+    private function siteRoutes(): array
+    {
+        $status = $this->siteRoutes->status();
+
+        return [
+            'isShown' => $status->isShown,
+            'routeCount' => $status->routeCount,
+            'renewedAt' => $status->renewedAt === null ? null : self::time($status->renewedAt),
+        ];
+    }
+
+    /**
      * The activity whose name is owed; the worker sends it to Strava and Ride with GPS at once.
      *
      * @return array<string, mixed>
@@ -447,6 +497,12 @@ final readonly class ActivitiesSchema
     {
         $this->bus->dispatch(new PushTitlesRequested());
 
+        return $this->shown($activity);
+    }
+
+    /** @return array<string, mixed> */
+    private function shown(Activity $activity): array
+    {
         return [
             'activity' => self::activityOrNull($this->list->one($activity->id->asString())),
             'userErrors' => [],
@@ -534,6 +590,7 @@ final readonly class ActivitiesSchema
             'name' => $v->name,
             'description' => $v->description,
             'filePath' => $v->filePath,
+            'isOffSite' => $v->isOffSite,
             'links' => [
                 'garmin' => $v->garminId === null ? null
                     : 'https://connect.garmin.com/modern/activity/' . rawurlencode($v->garminId),

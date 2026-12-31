@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace App\Tests\Ports\Worker;
 
 use App\Application\Jobs\PushTitlesRequested;
+use App\Application\Jobs\RenewSiteRoutesRequested;
 use App\Application\Jobs\SyncRequested;
+use App\Domain\SiteRoutes;
 use App\Infrastructure\InMemoryActivities;
 use App\Presentation\Worker\Jobs;
+use App\Presentation\Worker\Schedule;
 use App\Tests\Fakes\FakeGarmin;
 use App\Tests\Fakes\FrozenClock;
 use App\Tests\TestActivity;
@@ -17,6 +20,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
+use Symfony\Component\Scheduler\RecurringMessage;
 
 /** The worker's way in: which jobs follow a job. */
 final class JobsTest extends TestCase
@@ -50,6 +54,33 @@ final class JobsTest extends TestCase
         $this->service(Jobs::class)->sync(new SyncRequested());
 
         self::assertSame([], $this->queued());
+    }
+
+    public function testEveryNightTheRoutesOnTheSiteAreMadeAnew(): void
+    {
+        $routes = $this->service(SiteRoutes::class);
+        $routes->show();
+
+        $this->service(Jobs::class)->renewSiteRoutes(new RenewSiteRoutesRequested());
+
+        self::assertEquals(new DateTimeImmutable('2026-12-12T12:00:00Z'), $routes->status()->renewedAt);
+    }
+
+    /** At the same hour whenever the worker started: one that starts anew every day would skip it otherwise. */
+    public function testTheNightIsTheSameWheneverTheWorkerStarted(): void
+    {
+        $nightly = array_values(array_filter(
+            new Schedule()->getSchedule()->getRecurringMessages(),
+            static fn (RecurringMessage $message): bool => str_contains((string) $message->getTrigger(), '1 day'),
+        ));
+        self::assertCount(1, $nightly);
+
+        foreach (['2027-03-01T02:29:00Z', '2027-02-28T18:00:00Z'] as $started) {
+            self::assertEquals(
+                new DateTimeImmutable('2027-03-01T02:30:00Z'),
+                $nightly[0]->getTrigger()->getNextRunDate(new DateTimeImmutable($started)),
+            );
+        }
     }
 
     /** @return list<class-string> the jobs waiting for the worker */

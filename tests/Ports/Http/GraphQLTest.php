@@ -353,7 +353,8 @@ final class GraphQLTest extends TestCase
         );
 
         $answer = $this->query('{ activityOverview { id name sport startedAt durationSeconds distanceMeters'
-            . ' elevationGainMeters ends { start { latitude longitude } end { latitude longitude } } route } }');
+            . ' elevationGainMeters ends { start { latitude longitude } end { latitude longitude } } route'
+            . ' isOffSite } }');
 
         self::assertEquals([
             'id' => $known->id->asString(),
@@ -368,6 +369,7 @@ final class GraphQLTest extends TestCase
                 'end' => ['latitude' => 10.75, 'longitude' => 20.5],
             ],
             'route' => ['_p~iF~ps|U_ulLnnqC_mqNvxq`@'],
+            'isOffSite' => false,
         ], self::at($answer, 'data', 'activityOverview', 0));
         self::assertNull(self::at($answer, 'data', 'activityOverview', 1, 'ends'));
         self::assertNull(self::at($answer, 'data', 'activityOverview', 1, 'route'));
@@ -393,6 +395,51 @@ final class GraphQLTest extends TestCase
             'read' => ['route' => ['_p~iF~ps|U_ulLnnqC_mqNvxq`@']],
             'unread' => ['route' => null],
         ], self::at($answer, 'data'));
+    }
+
+    public function testShowsTheRoutesOnTheSiteAndTakesThemOff(): void
+    {
+        $status = ' isShown routeCount renewedAt ';
+        $show = "mutation (\$isShown: Boolean!) { showSiteRoutes(isShown: \$isShown) { siteRoutes { $status }"
+            . ' userErrors { code } } }';
+        $off = ['isShown' => false, 'routeCount' => 0, 'renewedAt' => null];
+        $on = ['isShown' => true, 'routeCount' => 0, 'renewedAt' => '2026-12-12T12:00:00.000+00:00'];
+
+        self::assertSame($off, self::at($this->query("{ siteRoutes { $status } }"), 'data', 'siteRoutes'));
+        self::assertSame(
+            ['siteRoutes' => $on, 'userErrors' => []],
+            self::at($this->query($show, ['isShown' => true]), 'data', 'showSiteRoutes'),
+        );
+        self::assertSame($on, self::at($this->query("{ siteRoutes { $status } }"), 'data', 'siteRoutes'));
+        self::assertSame(
+            $off,
+            self::at($this->query($show, ['isShown' => false]), 'data', 'showSiteRoutes', 'siteRoutes'),
+        );
+    }
+
+    public function testKeepsAnActivityOffTheSite(): void
+    {
+        $activity = TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'Owl Rock');
+        $this->activities()->add($activity);
+        $id = ['id' => $activity->id->asString()];
+        $answer = '{ activity { isOffSite pendingTitlePushes { target } } userErrors { path code } }';
+
+        // off when nothing else is said
+        $kept = $this->query("mutation (\$id: ID!) { keepActivityOffSite(id: \$id) $answer }", $id);
+        self::assertSame(
+            ['activity' => ['isOffSite' => true, 'pendingTitlePushes' => []], 'userErrors' => []],
+            self::at($kept, 'data', 'keepActivityOffSite'),
+        );
+        self::assertSame([], $this->jobs());
+
+        $back = $this->query("mutation (\$id: ID!) { keepActivityOffSite(id: \$id, isOff: false) $answer }", $id);
+        self::assertFalse(self::at($back, 'data', 'keepActivityOffSite', 'activity', 'isOffSite'));
+
+        $unknown = $this->query("mutation { keepActivityOffSite(id: \"nope\") $answer }");
+        self::assertSame(
+            ['activity' => null, 'userErrors' => [['path' => ['id'], 'code' => 'NOT_FOUND']]],
+            self::at($unknown, 'data', 'keepActivityOffSite'),
+        );
     }
 
     public function testHandsLongWorkToTheWorker(): void

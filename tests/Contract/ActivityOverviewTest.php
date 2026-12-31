@@ -17,6 +17,7 @@ use App\Infrastructure\DbalOverview;
 use App\Infrastructure\InMemoryActivities;
 use App\Infrastructure\InMemoryActivityEnds;
 use App\Infrastructure\InMemoryOverview;
+use App\Infrastructure\InMemorySiteActivities;
 use App\Tests\TestActivity;
 use App\Tests\TestDatabase;
 use Closure;
@@ -33,7 +34,9 @@ final class ActivityOverviewTest extends TestCase
             $activities = new InMemoryActivities();
             $ends = new InMemoryActivityEnds($activities);
 
-            return [$activities, $ends, new InMemoryOverview($activities, $ends)];
+            $site = new InMemorySiteActivities($activities, $ends);
+
+            return [$activities, $ends, new InMemoryOverview($activities, $ends, $site)];
         }];
         yield 'PostgreSQL' => [static function (): array {
             $db = TestDatabase::emptied();
@@ -71,6 +74,7 @@ final class ActivityOverviewTest extends TestCase
             null,
             $went,
             $lines,
+            false,
         );
         self::assertEquals([$row], $overview->all(withRoutes: true));
     }

@@ -24,6 +24,8 @@ final readonly class OverviewRow
         public ?float $elevationGainMeters,
         public ?TrackEnds $ends,
         public ?array $route,
+        /** Whether the owner keeps it off the map of their site. */
+        public bool $isOffSite,
     ) {
     }
 }

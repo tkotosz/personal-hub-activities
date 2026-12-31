@@ -23,12 +23,12 @@ final class Places
      *
      * @param list<string> $lines Google's encoded polylines, read back here
      */
-    public static function ofRoute(array $lines): string
+    public static function ofRoute(array $lines, int $decimals = 5): string
     {
-        return implode(' | ', array_map(self::ofLine(...), $lines));
+        return implode(' | ', array_map(static fn (string $line): string => self::ofLine($line, $decimals), $lines));
     }
 
-    private static function ofLine(string $line): string
+    private static function ofLine(string $line, int $decimals): string
     {
         $numbers = [];
         $bits = $shift = 0;
@@ -46,7 +46,7 @@ final class Places
         foreach (array_chunk($numbers, 2) as $step) {
             $latitude += $step[0];
             $longitude += $step[1] ?? 0;
-            $places[] = self::of(Position::fromTrusted($latitude / 100_000, $longitude / 100_000));
+            $places[] = self::of(Position::fromTrusted($latitude / 10 ** $decimals, $longitude / 10 ** $decimals));
         }
 
         return implode('; ', $places);

@@ -11,8 +11,8 @@ See `AGENTS.md` for how it is built and tested.
 
 `tkotosz/personal-hub-activities:X.Y.Z`, published by the release `vX.Y.Z` (`release.yml`; the repository secret
 `DOCKERHUB_TOKEN`, a Docker Hub token with Read & Write) once the checks passed. Dependabot's grouped
-updates merge on their own once CI passes. HTTP on port 8080: `/graphql/admin`, `/mcp-tools/admin.graphql`,
-`/connections.yaml`, `/health`, `/metrics`.
+updates merge on their own once CI passes. HTTP on port 8080: `/graphql/admin`, `/graphql/public`,
+`/mcp-tools/admin.graphql`, `/connections.yaml`, `/health`, `/metrics`.
 
 | Setting | What it is |
 | --- | --- |
@@ -36,7 +36,7 @@ updates merge on their own once CI passes. HTTP on port 8080: `/graphql/admin`, 
 | --- | --- |
 | (the image's own) | The HTTP server |
 | `sh -c 'bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration && bin/console messenger:setup-transports events && bin/console messenger:setup-transports search'` | Once before each new version starts: migrations, the exchange and the queue |
-| `bin/console messenger:consume outbox jobs search scheduler_activities --no-interaction` | Always running: the events, the jobs, the hourly sync |
+| `bin/console messenger:consume outbox jobs search scheduler_activities --no-interaction` | Always running: the events, the jobs, the hourly sync, the night's work |
 
 It writes to `/tmp`, `/cache` and `/data/files`, the folders for the cache and the local files. To run a checkout on a local
 personal-hub: `make dev service=activities` there.
@@ -194,6 +194,28 @@ activities can say it without reading their files.
 - **All activities at once** (`activityOverview`): every activity with its numbers, ends and route in one answer, so that a client
   lists, filters and draws them on the device. The routes are most of its size and are read only when `route` is asked for. A
   `route` is null until the file was read, and empty when there is nothing to draw.
+
+## On the owner's site
+
+The owner can show every way they went on the map of their site, for anyone to see: `showSiteRoutes(isShown)`, off at
+first. `publicRoutes` of the public subgraph (`schema/public.graphql`) gives the lines, and nothing else of this service
+can be asked there.
+
+- **One stored row** (table `site_routes`) holds the switch and the lines, and the public API only returns it (`SiteRoutes`).
+  Turned off, the lines are deleted in the same transaction; the table takes none while the switch is off.
+- **The lines** (`SiteLines`) are the hub's own routes, simplified again to 50 meters, with 4 decimals, cut where those are cut. They are
+  sorted by their own text, so nothing says what they were, when, or which belong together.
+- **Not on it:** virtual rides, activities the owner keeps off, whatever ended less than 24 hours ago, and lines that never
+  leave one place.
+- **`keepActivityOffSite(id, isOff)`** keeps an activity off, or puts it back; `isOffSite` on an activity and in the overview says
+  so, for the other services that show something of it on the site. It changes nothing else and sends nothing to Strava or Ride
+  with GPS. An activity merged into another one passes its choice on to it.
+- **Made anew** every night at 2:30 UTC, and at once, in the same transaction, when the owner turns it on, keeps an
+  activity off or puts it back, or when an activity is merged away. A new activity comes with the first night after its 24
+  hours. The row is written only when the lines are others: `siteRoutes.renewedAt` says when that was.
+- Changes wait for each other on that row (`SiteRoutes::lock()`): otherwise the night's work, begun before the owner kept an
+  activity off, could write its line back.
+- The metric `activities_site_routes_bytes` is the size of the lines, uncompressed, which every visitor loads.
 
 ## Weather
 

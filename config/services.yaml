@@ -85,6 +85,10 @@ services:
 
     App\Domain\ActivityEnds: '@App\Infrastructure\DbalActivityEnds'
 
+    # --- The routes on the owner's site
+    App\Domain\SiteActivities: '@App\Infrastructure\DbalSiteActivities'
+    App\Domain\SiteRoutes: '@App\Infrastructure\DbalSiteRoutes'
+
     # --- The weather each activity had, from Open-Meteo; an HTTP client without a logger, as the
     # addresses hold where the owner was.
     App\Domain\ActivityWeathers: '@App\Infrastructure\DbalActivityWeathers'
@@ -254,6 +258,8 @@ when@memory:
         App\Tests\Fakes\FakeTownSource: ~
         App\Infrastructure\InMemoryActivityWeathers: ~
         App\Infrastructure\InMemoryActivityEnds: ~
+        App\Infrastructure\InMemorySiteActivities: ~
+        App\Infrastructure\InMemorySiteRoutes: ~
         App\Infrastructure\InMemorySentLines: ~
         App\Infrastructure\InMemoryReachedPlaces: ~
         App\Tests\Fakes\FakePastWeather: ~
@@ -313,6 +319,8 @@ when@memory:
                 $countries: [HU, AT]
         App\Domain\ActivityWeathers: '@App\Infrastructure\InMemoryActivityWeathers'
         App\Domain\ActivityEnds: '@App\Infrastructure\InMemoryActivityEnds'
+        App\Domain\SiteActivities: '@App\Infrastructure\InMemorySiteActivities'
+        App\Domain\SiteRoutes: '@App\Infrastructure\InMemorySiteRoutes'
         App\Domain\PastWeather: '@App\Tests\Fakes\FakePastWeather'
         App\Domain\SentLines: '@App\Infrastructure\InMemorySentLines'
         App\Domain\ReachedPlaces: '@App\Infrastructure\InMemoryReachedPlaces'

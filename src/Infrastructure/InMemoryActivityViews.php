@@ -16,6 +16,7 @@ final readonly class InMemoryActivityViews implements ActivityViews
     public function __construct(
         private InMemoryActivities $activities,
         private InMemoryExternalIds $externalIds,
+        private InMemorySiteActivities $siteActivities,
     ) {
     }
 
@@ -50,6 +51,10 @@ final readonly class InMemoryActivityViews implements ActivityViews
 
     private function view(Activity $activity): ActivityView
     {
-        return Views::of($activity, $this->externalIds->of($activity->id));
+        return Views::of(
+            $activity,
+            $this->externalIds->of($activity->id),
+            $this->siteActivities->isKeptOff($activity->id),
+        );
     }
 }

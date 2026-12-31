@@ -29,21 +29,27 @@ final class TestDatabase
             . ' peak_countries, towns,'
             . ' town_countries CASCADE',
         );
+        // its one row is always there: as after the migrations
+        $db->executeStatement(
+            'UPDATE site_routes SET is_shown = false, lines = NULL, route_count = 0, renewed_at = NULL',
+        );
 
         return $db;
     }
 
     public static function connection(): Connection
     {
-        if (self::$connection === null) {
-            $url = getenv('DATABASE_URL');
-            if (!is_string($url) || $url === '') {
-                throw new RuntimeException('DATABASE_URL is not set: run the tests with `make test`.');
-            }
-            $params = new DsnParser(['postgresql' => 'pdo_pgsql'])->parse($url);
-            self::$connection = DriverManager::getConnection($params);
+        return self::$connection ??= self::another();
+    }
+
+    /** One more connection, for what two do at the same time. */
+    public static function another(): Connection
+    {
+        $url = getenv('DATABASE_URL');
+        if (!is_string($url) || $url === '') {
+            throw new RuntimeException('DATABASE_URL is not set: run the tests with `make test`.');
         }
 
-        return self::$connection;
+        return DriverManager::getConnection(new DsnParser(['postgresql' => 'pdo_pgsql'])->parse($url));
     }
 }

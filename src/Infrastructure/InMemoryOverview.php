@@ -11,8 +11,11 @@ use App\Domain\ActivityId;
 
 final readonly class InMemoryOverview implements Overview
 {
-    public function __construct(private InMemoryActivities $activities, private InMemoryActivityEnds $ends)
-    {
+    public function __construct(
+        private InMemoryActivities $activities,
+        private InMemoryActivityEnds $ends,
+        private InMemorySiteActivities $siteActivities,
+    ) {
     }
 
     public function all(bool $withRoutes): array
@@ -30,6 +33,7 @@ final readonly class InMemoryOverview implements Overview
             $a->elevationGainMeters,
             $this->ends->of($a->id),
             $withRoutes ? $this->route($a) : null,
+            $this->siteActivities->isKeptOff($a->id),
         ), $activities);
     }
 

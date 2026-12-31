@@ -21,11 +21,13 @@ use App\Application\Jobs\ImportRequested;
 use App\Application\Jobs\PushTitlesRequested;
 use App\Application\Jobs\RefreshPeaksRequested;
 use App\Application\Jobs\RefreshTownsRequested;
+use App\Application\Jobs\RenewSiteRoutesRequested;
 use App\Application\Jobs\SyncRequested;
 use App\Application\MatchCopies\MatchCopies;
 use App\Application\PushTitles\PushTitles;
 use App\Application\RefreshPeaks\RefreshPeaks;
 use App\Application\RefreshTowns\RefreshTowns;
+use App\Application\RenewSiteRoutes\RenewSiteRoutes;
 use App\Application\SyncActivities\SyncActivities;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
@@ -58,6 +60,7 @@ final readonly class Jobs
         private FindTowns $findTowns,
         private FindWeather $findWeather,
         private FindEnds $findEnds,
+        private RenewSiteRoutes $renewSiteRoutes,
         private MessageBusInterface $bus,
         private ClockInterface $clock,
         private LoggerInterface $logger,
@@ -209,6 +212,14 @@ final readonly class Jobs
         if ($report->more) {
             // the history: batch by batch, other jobs in between
             $this->bus->dispatch(new FindEndsRequested(), [new DelayStamp(self::CATCH_UP_PAUSE_MILLISECONDS)]);
+        }
+    }
+
+    #[AsMessageHandler]
+    public function renewSiteRoutes(RenewSiteRoutesRequested $job): void
+    {
+        if ($this->renewSiteRoutes->run($this->clock->now())) {
+            $this->logger->info("The routes on the owner's site were made anew.");
         }
     }
 

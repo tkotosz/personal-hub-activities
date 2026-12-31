@@ -4,7 +4,7 @@ activities is personal-hub's service for the owner's activities (`tkotosz/person
 platform; its `docs/architecture.md` is the source of truth for the service contract): the one
 place that owns them, their records and their original files. It syncs them from Garmin's
 Personal API, keeps names and descriptions the same on Strava and Ride with GPS, and answers
-GraphQL (an admin subgraph, federated by the platform's gateways). Later functions about
+GraphQL (an admin and a small public subgraph, federated by the platform's gateways). Later functions about
 activities go into this service. Built on the hello template, with the layers and tests of the
 owner's PHP application guide.
 
@@ -34,8 +34,8 @@ when a release needs a new setting, container or event label, which then changes
   MatchCopies (Ride with GPS), ImportStravaExport, ListActivities, ActivityOverview (all of them at once,
   with their routes), ActivityTotals, GetTrack, RefreshPeaks and RefreshTowns
   (OpenStreetMap), FindSummits, ListSummits, FindTowns, ListTowns, FindWeather (Open-Meteo), FindEnds (where
-  each started and ended, and its route), HubLines (what the hub adds on Strava); `Jobs/` the messages the
-  worker runs.
+  each started and ended, and its route), HubLines (what the hub adds on Strava), ShowSiteRoutes, KeepActivityOffSite
+  and RenewSiteRoutes (the routes on the owner's site); `Jobs/` the messages the worker runs.
 - `src/Infrastructure/`: PostgreSQL (DBAL) and in-memory adapters, Flysystem files with a cache
   (`FilesChoice`: the hub's files service, or a local folder), Garmin's Personal API
   (`HttpGarmin`), Strava and Ride with GPS for renames (`StravaApi`, a title target searched by
@@ -44,8 +44,8 @@ when a release needs a new setting, container or event label, which then changes
   `FileReaderByFormat`), Strava export ZIPs, the outside credentials from the platform's
   connections service (`ConnectionTokens`, `ConnectionsGarminKey`; `public/connections.yaml`).
 - `src/Presentation/`: `Http/` (GraphQL, health, metrics), `Cli/` (console), `Worker/` (jobs,
-  hourly schedule). They do not use each other.
-- `schema/admin.graphql`: the subgraph. `features/`: the business rules (Behat).
+  schedule). They do not use each other.
+- `schema/admin.graphql`, `schema/public.graphql`: the subgraphs. `features/`: the business rules (Behat).
 - `tests/`: `Unit/`, `Application/` (Behat contexts), `Ports/`, `Contract/`, `EndToEnd/`,
   `Architecture/Layers.php`, `Fakes/` (Garmin, title targets, clock, exports).
 - `mcp-tools/admin.graphql`: its tools for Claude, served at `GET /mcp-tools/admin.graphql` (`McpToolsController`; label `personal-hub.mcp-tools`, personal-hub's `contract/mcp-tools.md`).
@@ -55,6 +55,9 @@ when a release needs a new setting, container or event label, which then changes
 - Where the owner was is not sent out: peaks and towns are asked for by whole country, and which countries is a setting of the
   server, not written in this repository. The one exception is Open-Meteo, for the weather: places rounded to about a
   kilometer, through an HTTP client that logs nothing.
+- What is public is only what was made for the owner's site: the public subgraph (`PublicSchema`) reads the stored row of
+  `SiteRoutes`, never the activities, and its fields are listed in a test (`PublicGraphQLTest`). Whoever adds a way to
+  remove an activity makes that row anew in the same transaction (`RenewSiteRoutes`).
 - The hub's lines on Strava are joined to the description only when it is sent (`HubLines`), never kept in it: it would
   come back as the owner's text and be added twice.
 - An answer the explore service did not give is "not known", never "none" (`ReachedPlaces::known()` is null): lines made

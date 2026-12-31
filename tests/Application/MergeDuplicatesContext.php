@@ -6,6 +6,7 @@ namespace App\Tests\Application;
 
 use App\Application\MergeDuplicates\Data\MergeReport;
 use App\Application\MergeDuplicates\MergeDuplicates;
+use App\Tests\Fakes\FrozenClock;
 use Behat\Behat\Context\Context;
 use Behat\Step\Then;
 use Behat\Step\When;
@@ -16,6 +17,7 @@ final class MergeDuplicatesContext implements Context
 {
     public function __construct(
         private readonly MergeDuplicates $merge,
+        private readonly FrozenClock $clock,
         private readonly LastResult $lastResult,
     ) {
     }
@@ -23,7 +25,7 @@ final class MergeDuplicatesContext implements Context
     #[When('the duplicates are merged')]
     public function merge(): void
     {
-        $this->lastResult->value = $this->merge->run();
+        $this->lastResult->value = $this->merge->run($this->clock->now());
     }
 
     #[Then('the merge merged :count activity')]

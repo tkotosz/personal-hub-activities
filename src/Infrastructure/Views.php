@@ -16,7 +16,7 @@ final class Views
     }
 
     /** @param array<string, string> $externalIds target name => id there */
-    public static function of(Activity $a, array $externalIds = []): ActivityView
+    public static function of(Activity $a, array $externalIds, bool $isOffSite): ActivityView
     {
         return new ActivityView(
             $a->id->asString(),
@@ -32,6 +32,7 @@ final class Views
             $a->filePath,
             $externalIds[ExternalIds::STRAVA] ?? null,
             $externalIds[ExternalIds::RIDEWITHGPS] ?? null,
+            $isOffSite,
         );
     }
 }
