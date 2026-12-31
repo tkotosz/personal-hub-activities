@@ -57,8 +57,8 @@ when a release needs a new setting, container or event label, which then changes
   kilometer, through an HTTP client that logs nothing.
 - The hub's lines on Strava are joined to the description only when it is sent (`HubLines`), never kept in it: it would
   come back as the owner's text and be added twice.
-- An answer the explore service did not give is "not known", never "no towns" (`ReachedTowns::known()` is null): lines made
-  from it would take towns off Strava.
+- An answer the explore service did not give is "not known", never "none" (`ReachedPlaces::known()` is null): lines made
+  from it would take summits and towns off Strava.
 - No login code: the platform's gateways check the token.
 - Read-only towards Garmin. Never read data from Strava's API into the hub (its terms forbid
   exposing it through AI tools): the only Strava call is the rename, after finding the activity

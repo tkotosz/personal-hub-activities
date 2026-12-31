@@ -7,17 +7,11 @@ namespace App\Tests\Application;
 use App\Domain\ActivityId;
 use App\Domain\ActivityWeather;
 use App\Domain\ActivityWeathers;
-use App\Domain\Area;
-use App\Domain\Peaks;
 use App\Domain\Sky;
-use App\Domain\SummitVisit;
-use App\Domain\SummitVisits;
 use App\Infrastructure\InMemoryActivities;
-use App\Infrastructure\InMemoryReachedTowns;
-use App\Tests\Fakes\FrozenClock;
+use App\Infrastructure\InMemoryReachedPlaces;
 use App\Tests\Fakes\RideWithGpsTarget;
 use App\Tests\Fakes\StravaTarget;
-use App\Tests\TestPeak;
 use Behat\Behat\Context\Context;
 use Behat\Gherkin\Node\PyStringNode;
 use Behat\Gherkin\Node\TableNode;
@@ -32,10 +26,7 @@ final class HubLinesContext implements Context
     public function __construct(
         private readonly InMemoryActivities $activities,
         private readonly ActivityWeathers $weathers,
-        private readonly SummitVisits $visits,
-        private readonly Peaks $peaks,
-        private readonly InMemoryReachedTowns $towns,
-        private readonly FrozenClock $clock,
+        private readonly InMemoryReachedPlaces $places,
         private readonly StravaTarget $strava,
         private readonly RideWithGpsTarget $rideWithGps,
     ) {
@@ -77,45 +68,41 @@ final class HubLinesContext implements Context
     #[Given('activity :garminId reached the summits:')]
     public function reached(string $garminId, TableNode $summits): void
     {
-        $activity = Find::activity($this->activities, $garminId);
-        $peaks = $visits = [];
-        foreach ($summits->getHash() as $i => $row) {
-            $height = $row['height'] === '' ? null : (int) $row['height'];
-            $peaks[] = $peak = TestPeak::of($row['name'], 47.5 + $i / 100, 19.0, $height);
-            $visits[] = new SummitVisit($peak, $activity->startedAt->modify(sprintf('+%d minutes', $i + 10)), 5.0);
+        $heights = [];
+        foreach ($summits->getHash() as $row) {
+            $heights[$row['name']] = $row['height'] === '' ? null : (int) $row['height'];
         }
-        $this->peaks->refresh('HU', $peaks, $this->clock->now());
-        $this->visits->record($activity->id, new Area(47.4, 47.6, 18.9, 19.1), $visits, $this->clock->now());
-    }
-
-    #[Given('activity :garminId reached no summits')]
-    public function reachedNone(string $garminId): void
-    {
-        $this->visits->record($this->idOf($garminId), null, [], $this->clock->now());
+        $this->places->reachedSummits($this->idOf($garminId), $heights);
     }
 
     #[Given('activity :garminId was in the towns :names')]
     public function wasIn(string $garminId, string $names): void
     {
-        $this->towns->lookedUp($this->idOf($garminId), explode(', ', $names));
+        $this->places->reachedTowns($this->idOf($garminId), explode(', ', $names));
     }
 
-    #[Given('the towns of activity :garminId were not looked up yet')]
+    #[Given('activity :garminId was not looked up yet')]
     public function wasNotLookedUp(string $garminId): void
     {
-        $this->towns->notLookedUp($this->idOf($garminId));
+        $this->places->notLookedUp($this->idOf($garminId));
     }
 
-    #[Given('nobody can say which towns were reached')]
-    public function theTownsAreNotKnown(): void
+    #[When('activity :garminId is looked up')]
+    public function isLookedUp(string $garminId): void
     {
-        $this->towns->answers = false;
+        $this->places->lookedUp($this->idOf($garminId));
     }
 
-    #[When('the towns are known again')]
-    public function theTownsAreKnownAgain(): void
+    #[Given('nobody can say which places were reached')]
+    public function thePlacesAreNotKnown(): void
     {
-        $this->towns->answers = true;
+        $this->places->answers = false;
+    }
+
+    #[When('the places are known again')]
+    public function thePlacesAreKnownAgain(): void
+    {
+        $this->places->answers = true;
     }
 
     #[Then('activity :garminId is described as:')]

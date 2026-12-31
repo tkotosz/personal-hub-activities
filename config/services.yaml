@@ -100,12 +100,12 @@ services:
     # --- The hub's own lines below the description on Strava, in this order, for activities that
     # started at STRAVA_LINES_FROM or later (empty: none).
     App\Domain\SentLines: '@App\Infrastructure\DbalSentLines'
-    # The towns in them, from the hub's service explore.
-    App\Domain\ReachedTowns: '@App\Infrastructure\ExploreTowns'
+    # The summits and towns in them, from the hub's service explore.
+    App\Domain\ReachedPlaces: '@App\Infrastructure\ExplorePlaces'
     activities.explore_http:
         class: Symfony\Contracts\HttpClient\HttpClientInterface
         factory: ['Symfony\Component\HttpClient\HttpClient', 'create']
-    App\Infrastructure\ExploreTowns:
+    App\Infrastructure\ExplorePlaces:
         arguments:
             $http: '@activities.explore_http'
             $url: '%env(default:explore_url:EXPLORE_URL)%'
@@ -255,7 +255,7 @@ when@memory:
         App\Infrastructure\InMemoryActivityWeathers: ~
         App\Infrastructure\InMemoryActivityEnds: ~
         App\Infrastructure\InMemorySentLines: ~
-        App\Infrastructure\InMemoryReachedTowns: ~
+        App\Infrastructure\InMemoryReachedPlaces: ~
         App\Tests\Fakes\FakePastWeather: ~
         App\Tests\Fakes\FakeGarmin: ~
         App\Tests\Fakes\FakeGarminKey: ~
@@ -315,7 +315,7 @@ when@memory:
         App\Domain\ActivityEnds: '@App\Infrastructure\InMemoryActivityEnds'
         App\Domain\PastWeather: '@App\Tests\Fakes\FakePastWeather'
         App\Domain\SentLines: '@App\Infrastructure\InMemorySentLines'
-        App\Domain\ReachedTowns: '@App\Infrastructure\InMemoryReachedTowns'
+        App\Domain\ReachedPlaces: '@App\Infrastructure\InMemoryReachedPlaces'
         # After the days of every other feature, which has no lines (features/hub_lines.feature).
         App\Application\HubLines\HubLines:
             arguments:
