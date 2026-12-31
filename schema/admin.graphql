@@ -26,7 +26,7 @@ type Activity @key(fields: "id") {
   filePath: String
   "The original file as a file of the hub's files (the gateways fill in its fields); null for a manual entry, or while the files are kept on a local folder."
   file: File
-  "The recorded points, read from the original file; at most maxPoints, evenly spread. Null when there is no file."
+  "The recorded points, read from the original file; at most maxPoints (60,000 at the most), evenly spread. Null when there is no file."
   track(maxPoints: Int = 2000): Track
   "Name and description changes still to be sent to Strava or Ride with GPS."
   pendingTitlePushes: [PendingTitlePush!]!

@@ -19,7 +19,8 @@ use RuntimeException;
  */
 final readonly class GetTrack
 {
-    public const int MAX_POINTS = 20_000;
+    /** Over 16 hours at a point a second. They take some 100 MB of the 128 a request has. */
+    public const int MAX_POINTS = 60_000;
 
     public function __construct(
         private Activities $activities,
