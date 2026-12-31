@@ -12,8 +12,9 @@ Feature: The hub's own lines on Strava
     other apps stay.
   - A summit no earlier activity reached is marked as new.
   - The towns no earlier activity was in are named, eight at most.
-  - While it is not known which towns an activity reached, or an earlier one, as only then is it known which are
-    new, no line is compared: what stands on Strava stays. A name that is sent then takes the lines last sent along.
+  - While it is not known which summits and towns an activity reached, or an earlier one, as only then is it known
+    which are new, no line is compared: what stands on Strava stays. A name that is sent then takes the lines last sent
+    along.
   - Below the summits are the distance, the climbing and the number of different summits and towns of the activity's
     year so far, with itself: rides together, walks, hikes and runs together, and swims. Virtual rides count, as in Strava's own totals,
     but have no line themselves.
@@ -30,6 +31,7 @@ Feature: The hub's own lines on Strava
       """
       With Alex.
 
+      🚴 2027: ➡️ 20 km • ⬆️ 150 m
       🌡️ 7 °C (feels like 4 °C) • 💨 13 km/h NW, gusts 30 km/h
       """
     And activity 101's description is "With Alex."
@@ -40,6 +42,7 @@ Feature: The hub's own lines on Strava
     When the names owed are sent
     Then Strava has activity 101 described as:
       """
+      🚴 2027: ➡️ 20 km • ⬆️ 150 m
       🌡️ 7 °C (feels like 4 °C) • 💨 13 km/h NW, gusts 30 km/h
       """
 
@@ -48,6 +51,7 @@ Feature: The hub's own lines on Strava
     When the names owed are sent
     Then Strava has activity 101 described as:
       """
+      🚴 2027: ➡️ 20 km • ⬆️ 150 m
       🌡️ 4–11 °C (feels like 5 °C) • 💨 13 km/h NW, gusts 30 km/h
       """
 
@@ -56,6 +60,7 @@ Feature: The hub's own lines on Strava
     When the names owed are sent
     Then Strava has activity 101 described as:
       """
+      🚴 2027: ➡️ 20 km • ⬆️ 150 m
       🌡️ -3 to 2 °C (feels like -4 °C) • 💨 13 km/h NW, gusts 30 km/h
       """
 
@@ -64,6 +69,7 @@ Feature: The hub's own lines on Strava
     When the names owed are sent
     Then Strava has activity 101 described as:
       """
+      🚴 2027: ➡️ 20 km • ⬆️ 150 m
       <sign> 7 °C (feels like 4 °C) • 💨 13 km/h NW, gusts 30 km/h
       """
     When the Strava export "activities/export.zip" has "Coffee ride" started "2027-01-02 08:00" described as:
@@ -95,11 +101,15 @@ Feature: The hub's own lines on Strava
     Given the owner renamed activity 101 in the hub to "Coffee ride"
     When the names owed are sent
     Then Strava has activity 101 named "Coffee ride"
-    And Strava's description of activity 101 was left alone
+    And Strava has activity 101 described as:
+      """
+      🚴 2027: ➡️ 20 km • ⬆️ 150 m
+      """
     When activity 101 had 7 °C
     And it is 15 minutes later and the names owed are sent
     Then Strava has activity 101 described as:
       """
+      🚴 2027: ➡️ 20 km • ⬆️ 150 m
       🌡️ 7 °C (feels like 4 °C) • 💨 13 km/h NW, gusts 30 km/h
       """
 
@@ -110,11 +120,12 @@ Feature: The hub's own lines on Strava
     Then Strava was sent activity 101 once
 
   Scenario: A line that goes away is taken off Strava, also when nothing is left
-    Given activity 101 had 7 °C
+    Given the hub has the "kayaking" activity 102 "Lakeside Kayaking" started "2027-01-02 09:00"
+    And activity 102 had 7 °C
     And the names owed are sent
-    When activity 101's weather turns out to be unknown
+    When activity 102's weather turns out to be unknown
     And it is 15 minutes later and the names owed are sent
-    Then Strava has an empty description for activity 101
+    Then Strava has an empty description for activity 102
 
   Scenario: An activity from before the lines began keeps what it has
     Given the hub has activity 102 "Lakeside Cycling" started "2026-12-31 08:00"
@@ -204,7 +215,6 @@ Feature: The hub's own lines on Strava
     And the hub has the "road_biking" activity 91 "Riverton Cycling" started "2027-01-01 10:00"
     And the hub has the "virtual_ride" activity 92 "Virtual Cycling" started "2027-01-01 18:00"
     And the hub has the "cycling" activity 93 "Lakeside Cycling" started "2026-12-31 08:00"
-    And activity 101 reached no summits
     When the names owed are sent
     Then Strava has activity 101 described as:
       """
@@ -260,7 +270,6 @@ Feature: The hub's own lines on Strava
   Scenario: Without a new town, only their number
     Given the hub has the "cycling" activity 90 "Lakeside Cycling" started "2026-12-31 08:00"
     And activity 90 was in the towns "Riverton"
-    And activity 101 reached no summits
     And activity 101 was in the towns "Riverton"
     When the names owed are sent
     Then Strava has activity 101 described as:
@@ -269,8 +278,7 @@ Feature: The hub's own lines on Strava
       """
 
   Scenario: Many new towns are cut short
-    Given activity 101 reached no summits
-    And activity 101 was in the towns "Aa, Bb, Cc, Dd, Ee, Ff, Gg, Hh, Ii, Jj, Kk"
+    Given activity 101 was in the towns "Aa, Bb, Cc, Dd, Ee, Ff, Gg, Hh, Ii, Jj, Kk"
     When the names owed are sent
     Then Strava has activity 101 described as:
       """
@@ -278,14 +286,14 @@ Feature: The hub's own lines on Strava
       🚴 2027: ➡️ 20 km • ⬆️ 150 m • 🏘️ 11
       """
 
-  Scenario: The lines wait for the towns of every earlier activity
+  Scenario: The lines wait until every earlier activity was looked up
     Given the hub has the "cycling" activity 90 "Lakeside Cycling" started "2026-12-31 08:00"
-    And activity 101 reached no summits
+    And activity 90 was in the towns "Riverton"
     And activity 101 was in the towns "Riverton, Lakeside"
-    And the towns of activity 90 were not looked up yet
+    And activity 90 was not looked up yet
     When the names owed are sent
     Then Strava has not been sent activity 101
-    When activity 90 was in the towns "Riverton"
+    When activity 90 is looked up
     And it is 15 minutes later and the names owed are sent
     Then Strava has activity 101 described as:
       """
@@ -293,23 +301,22 @@ Feature: The hub's own lines on Strava
       🚴 2027: ➡️ 20 km • ⬆️ 150 m • 🏘️ 2
       """
 
-  Scenario: No answer about the towns takes nothing off Strava
+  Scenario: No answer about the places takes nothing off Strava
     Given activity 101 had 7 °C
     And activity 101 was in the towns "Riverton"
     And the names owed are sent
-    When nobody can say which towns were reached
+    When nobody can say which places were reached
     And it is 15 minutes later and the names owed are sent
     Then Strava was sent activity 101 once
-    When the towns are known again
+    When the places are known again
     And it is 15 minutes later and the names owed are sent
     Then Strava was sent activity 101 once
 
-  Scenario: A name does not wait for the towns, and keeps the lines that are there
+  Scenario: A name does not wait for the places, and keeps the lines that are there
     Given activity 101 had 7 °C
     And activity 101 was in the towns "Riverton"
-    And activity 101 reached no summits
     And the names owed are sent
-    When nobody can say which towns were reached
+    When nobody can say which places were reached
     And the owner renamed activity 101 in the hub to "Coffee ride" with the description "With Alex."
     And it is 15 minutes later and the names owed are sent
     Then Strava has activity 101 named "Coffee ride"
@@ -323,14 +330,13 @@ Feature: The hub's own lines on Strava
       """
 
   Scenario: Lines that were not known when the name was sent follow later
-    Given nobody can say which towns were reached
+    Given nobody can say which places were reached
     And activity 101 was in the towns "Riverton"
     And the owner renamed activity 101 in the hub to "Coffee ride"
     When the names owed are sent
     Then Strava has activity 101 named "Coffee ride"
     And Strava's description of activity 101 was left alone
-    When the towns are known again
-    And activity 101 reached no summits
+    When the places are known again
     And it is 15 minutes later and the names owed are sent
     Then Strava has activity 101 described as:
       """
@@ -341,7 +347,6 @@ Feature: The hub's own lines on Strava
   Scenario: Walks, hikes and runs together
     Given the hub has the "running" activity 90 "Riverton Running" started "2027-01-01 07:00"
     And the hub has the "hiking" activity 102 "Riverton Hiking" started "2027-01-02 09:00"
-    And activity 102 reached no summits
     When the names owed are sent
     Then Strava has activity 102 described as:
       """
@@ -350,7 +355,6 @@ Feature: The hub's own lines on Strava
 
   Scenario: Swims have the distance alone
     Given the hub has the "lap_swimming" activity 102 "Pool Swim" started "2027-01-02 09:00" of 1500 meters without climbing
-    And activity 102 reached no summits
     When the names owed are sent
     Then Strava has activity 102 described as:
       """
@@ -359,7 +363,6 @@ Feature: The hub's own lines on Strava
 
   Scenario: A virtual ride has no line
     Given the hub has the "virtual_ride" activity 102 "Virtual Cycling" started "2027-01-02 09:00"
-    And activity 102 reached no summits
     When the names owed are sent
     Then Strava has not been sent activity 102
 

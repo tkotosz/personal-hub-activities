@@ -9,7 +9,7 @@ use App\Domain\Activities;
 use App\Domain\Activity;
 use App\Domain\Description;
 use App\Domain\PendingPush;
-use App\Domain\ReachedTowns;
+use App\Domain\ReachedPlaces;
 use App\Domain\SentLines;
 use App\Domain\TitlePushes;
 use DateInterval;
@@ -26,8 +26,8 @@ use RuntimeException;
  * that write there are off): an older one keeps what it has.
  *
  * A name never waits for its lines. Lines that turn up, change or go away after a push are noticed
- * by comparing them with the ones last sent (SentLines), and are sent with the next push. While the towns are
- * not known, nothing is compared and the lines last sent go along with a name.
+ * by comparing them with the ones last sent (SentLines), and are sent with the next push. While the summits and
+ * towns are not known, nothing is compared and the lines last sent go along with a name.
  */
 final readonly class HubLines
 {
@@ -47,7 +47,7 @@ final readonly class HubLines
         private SentLines $sent,
         private Activities $activities,
         private TitlePushes $pushes,
-        private ReachedTowns $towns,
+        private ReachedPlaces $places,
         string $from,
     ) {
         try {
@@ -136,18 +136,18 @@ final readonly class HubLines
     }
 
     /**
-     * Null: not known now, as nobody can say which towns it reached, or whether an earlier activity was in them. What
+     * Null: not known now, as nobody can say which places it reached, or whether an earlier activity did. What
      * is missing would be taken off Strava, so the lines are then neither compared nor changed.
      */
     private function linesOf(Activity $activity): ?string
     {
-        $towns = $this->towns->known();
-        if ($towns === null || !$towns->hasAll($this->activities->startedUntil($activity->startedAt))) {
+        $places = $this->places->known();
+        if ($places === null || !$places->hasAll($this->activities->startedUntil($activity->startedAt))) {
             return null;
         }
         $lines = [];
         foreach ($this->lines as $line) {
-            $lines[] = $line->of($activity, $towns);
+            $lines[] = $line->of($activity, $places);
         }
 
         return implode("\n", array_filter($lines, static fn (?string $line): bool => $line !== null));

@@ -9,8 +9,7 @@ use App\Application\ActivityTotals\ReadModel\TotalsGroup;
 use App\Application\ListActivities\ReadModel\ActivityFilter;
 use App\Domain\Activities;
 use App\Domain\Activity;
-use App\Domain\SummitVisits;
-use App\Domain\TownHistory;
+use App\Domain\PlaceHistory;
 use DateTimeZone;
 
 use function Safe\preg_match;
@@ -44,27 +43,11 @@ final readonly class YearLine implements HubLine
     /** Those that count in the totals of a sign without a line of their own. */
     private const array COUNTED_TOO = ['🚴' => ['virtual_ride'], '🦶' => [], '🏊' => []];
 
-    public function __construct(private SummitVisits $summits, private Activities $activities, private Totals $totals)
+    public function __construct(private Activities $activities, private Totals $totals)
     {
     }
 
-    public function of(Activity $activity, TownHistory $towns): ?string
-    {
-        // Without a recording there is nothing to look for summits in; otherwise the totals wait for
-        // them, so that all is sent at once.
-        $isWaiting = $activity->filePath !== null && $this->summits->of($activity->id) === null;
-
-        return $isWaiting ? null : $this->yearSoFar($activity, $towns);
-    }
-
-    public function recognizes(string $line): bool
-    {
-        $totals = '/^(🚴|🦶|🏊) \d{4}: (➡️|⬆️) [\d,.]+ k?m( • ⬆️ [\d,]+ m)?( • ⛰️ [\d,]+)?( • 🏘️ [\d,]+)?$/u';
-
-        return preg_match($totals, $line) === 1;
-    }
-
-    private function yearSoFar(Activity $activity, TownHistory $history): ?string
+    public function of(Activity $activity, PlaceHistory $places): ?string
     {
         foreach (self::SPORTS as $sign => $sports) {
             if (!in_array($activity->sport->asString(), $sports, true)) {
@@ -90,11 +73,12 @@ final readonly class YearLine implements HubLine
                 $totals[] = self::CLIMBING . number_format($climbing) . ' m';
             }
 
-            $summits = $this->summits->countReached($counted, $newYear, $start);
+            $together = $this->activities->startedUntil($start, $newYear, $counted);
+            $summits = $places->countSummits($together);
             if ($summits > 0) {
                 $totals[] = self::SUMMITS . number_format($summits);
             }
-            $towns = $history->countOf($this->activities->startedUntil($start, $newYear, $counted));
+            $towns = $places->countTowns($together);
             if ($towns > 0) {
                 $totals[] = self::TOWNS . number_format($towns);
             }
@@ -103,5 +87,12 @@ final readonly class YearLine implements HubLine
         }
 
         return null;
+    }
+
+    public function recognizes(string $line): bool
+    {
+        $totals = '/^(🚴|🦶|🏊) \d{4}: (➡️|⬆️) [\d,.]+ k?m( • ⬆️ [\d,]+ m)?( • ⛰️ [\d,]+)?( • 🏘️ [\d,]+)?$/u';
+
+        return preg_match($totals, $line) === 1;
     }
 }

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Infrastructure;
 
 use App\Domain\ActivityId;
+use App\Domain\PlacesReached;
+use App\Domain\ReachedSummit;
 use App\Domain\ReachedTown;
-use App\Infrastructure\ExploreTowns;
+use App\Infrastructure\ExplorePlaces;
 use App\Tests\Fakes\FrozenClock;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -16,13 +18,13 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 
 use function Safe\json_encode;
 
-/** The towns read from the answers of the service explore, and what is no answer. */
-final class ExploreTownsTest extends TestCase
+/** The summits and towns read from the answers of the service explore, and what is no answer. */
+final class ExplorePlacesTest extends TestCase
 {
     private const string FIRST = '01a00000-0000-7000-8000-000000000001';
     private const string SECOND = '01a00000-0000-7000-8000-000000000002';
 
-    public function testTheTownsOfEachActivity(): void
+    public function testThePlacesOfEachActivity(): void
     {
         $request = [];
         $http = new MockHttpClient(
@@ -33,18 +35,24 @@ final class ExploreTownsTest extends TestCase
             },
         );
 
-        $towns = self::towns($http)->known();
+        $places = self::places($http)->known();
 
-        self::assertNotNull($towns);
+        self::assertNotNull($places);
         self::assertSame(['POST', 'http://explore.test/graphql/admin'], array_slice($request, 0, 2));
         self::assertStringContainsString('Bearer secret', $request[2] ?? '');
         [$first, $second] = [ActivityId::fromStored(self::FIRST), ActivityId::fromStored(self::SECOND)];
-        $riverton = new ReachedTown('relation/1', 'Riverton', true);
-        self::assertEquals([$riverton, new ReachedTown('relation/2', 'Lakeside', false)], $towns->of($first));
-        self::assertSame([], $towns->of($second));
-        self::assertSame(2, $towns->countOf([$first, $second, $first]));
-        self::assertTrue($towns->hasAll([$first, $second]), 'one without towns was looked up');
-        self::assertFalse($towns->hasAll([$first, ActivityId::fromStored('01a00000-0000-7000-8000-000000000003')]));
+        self::assertEquals(new PlacesReached(
+            [
+                new ReachedSummit('node/1', 'Kettle Hill', 1204, false),
+                new ReachedSummit('node/2', 'Low Gap', null, true),
+            ],
+            [new ReachedTown('relation/1', 'Riverton', true), new ReachedTown('relation/2', 'Lakeside', false)],
+        ), $places->of($first));
+        self::assertEquals(new PlacesReached([], []), $places->of($second));
+        self::assertSame(2, $places->countSummits([$first, $second, $first]));
+        self::assertSame(2, $places->countTowns([$first, $second, $first]));
+        self::assertTrue($places->hasAll([$first, $second]), 'one that reached nothing was looked up');
+        self::assertFalse($places->hasAll([$first, ActivityId::fromStored('01a00000-0000-7000-8000-000000000003')]));
     }
 
     /** @return iterable<string, array{MockResponse}> */
@@ -57,35 +65,38 @@ final class ExploreTownsTest extends TestCase
         yield 'an error' => [new MockResponse('{"errors": [{"message": "No"}], "data": null}')];
         yield 'an older version' => [new MockResponse('{"errors": [{"message": "Cannot query field"}]}')];
         yield 'an activity without its towns' => [new MockResponse(
-            '{"data": {"placesReached": {"isCurrent": true, "activities": [{"id": "a"}]}}}',
+            '{"data": {"placesReached": {"isCurrent": true, "activities": [{"id": "a", "summits": []}]}}}',
+        )];
+        yield 'an activity without its summits' => [new MockResponse(
+            '{"data": {"placesReached": {"isCurrent": true, "activities": [{"id": "a", "towns": []}]}}}',
         )];
     }
 
     #[DataProvider('noAnswers')]
-    public function testNoAnswerIsNotNoTowns(MockResponse $answer): void
+    public function testNoAnswerIsNotNoPlaces(MockResponse $answer): void
     {
-        self::assertNull(self::towns(new MockHttpClient($answer))->known());
+        self::assertNull(self::places(new MockHttpClient($answer))->known());
     }
 
     public function testAskedOnceAMinute(): void
     {
         $http = new MockHttpClient([new MockResponse('', ['http_code' => 502]), self::answer(true)]);
         $clock = new FrozenClock();
-        $towns = self::towns($http, $clock);
+        $places = self::places($http, $clock);
 
-        self::assertNull($towns->known());
+        self::assertNull($places->known());
         $clock->setTo($clock->now()->modify('+59 seconds'));
-        self::assertNull($towns->known());
+        self::assertNull($places->known());
         self::assertSame(1, $http->getRequestsCount());
         $clock->setTo($clock->now()->modify('+1 second'));
-        self::assertNotNull($towns->known());
-        self::assertNotNull($towns->known());
+        self::assertNotNull($places->known());
+        self::assertNotNull($places->known());
         self::assertSame(2, $http->getRequestsCount());
     }
 
-    private static function towns(MockHttpClient $http, FrozenClock $clock = new FrozenClock()): ExploreTowns
+    private static function places(MockHttpClient $http, FrozenClock $clock = new FrozenClock()): ExplorePlaces
     {
-        return new ExploreTowns($http, $clock, new NullLogger(), 'http://explore.test/graphql/admin', 'secret');
+        return new ExplorePlaces($http, $clock, new NullLogger(), 'http://explore.test/graphql/admin', 'secret');
     }
 
     private static function answer(bool $isCurrent): MockResponse
@@ -95,11 +106,20 @@ final class ExploreTownsTest extends TestCase
             'isFirst' => $isFirst,
         ];
 
+        $summit = static fn (int $number, string $name, ?int $height, bool $isFirst): array => [
+            'summit' => ['id' => "node/$number", 'name' => $name, 'elevationMeters' => $height],
+            'isFirst' => $isFirst,
+        ];
+
         return new MockResponse(json_encode(['data' => ['placesReached' => [
             'isCurrent' => $isCurrent,
             'activities' => [
-                ['id' => self::FIRST, 'towns' => [$town(1, 'Riverton', true), $town(2, 'Lakeside', false)]],
-                ['id' => self::SECOND, 'towns' => []],
+                [
+                    'id' => self::FIRST,
+                    'summits' => [$summit(1, 'Kettle Hill', 1204, false), $summit(2, 'Low Gap', null, true)],
+                    'towns' => [$town(1, 'Riverton', true), $town(2, 'Lakeside', false)],
+                ],
+                ['id' => self::SECOND, 'summits' => [], 'towns' => []],
             ],
         ]]]));
     }

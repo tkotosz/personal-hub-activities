@@ -26,7 +26,7 @@ updates merge on their own once CI passes. HTTP on port 8080: `/graphql/admin`, 
 | `CONNECTIONS_URL` | The hub's connections, which keep the outside credentials |
 | `ACTIVITIES_CACHE_DIR` | Copies of files read or written; may be emptied at any time |
 | `PEAK_COUNTRIES` | The countries whose peaks and towns are read from OpenStreetMap, ISO codes (`HU,AT`); empty: no summits and no towns |
-| `EXPLORE_URL` | The hub's service explore, which says which towns an activity reached; empty: `http://explore:8080/graphql/admin` |
+| `EXPLORE_URL` | The hub's service explore, which says which summits and towns an activity reached; empty: `http://explore:8080/graphql/admin` |
 | `OVERPASS_URL` | The Overpass API server asked for them; empty: overpass-api.de |
 | `STRAVA_LINES_FROM` | Activities that started then or later get the hub's lines on Strava, a date such as `2027-01-01T00:00:00+01:00`; empty: none do |
 | `OPEN_METEO_URL` | The source of past weather; empty: Open-Meteo |
@@ -155,8 +155,9 @@ than a kilometer. Virtual rides and skiing on slopes are left out.
   longer has stays.
 - `peaks(country)` gives every peak of a country, with those still to reach; one on a border is in both countries. The map has some summits twice: the second
   entry of a reached one is left out, or it could never be reached.
-- `summits`, `Activity.summits` and `summitsStatus` show them. `summitsStatus` also lists the activities with no known
-  peak within about 50 km: their country is probably missing from the setting.
+- **On its way out,** as the towns below: the explore service finds the summits too, answers `summits`, `peaks`,
+  `summitsStatus` and `Activity.summits` in place of this one, and gives them to the lines on Strava. This stays until
+  both were compared for some time.
 
 The data is under the ODbL: whoever shows it names "© OpenStreetMap contributors".
 
@@ -217,8 +218,9 @@ the year and the weather. They go to Strava only, and the hub's description stay
 - **The summits** (`SummitLine`): `⛰️ Kettle Hill (1,204 m) 🆕 • ⛰️ Lantern Rock`, in the order they were reached; 🆕 is
   one no earlier activity reached.
 - **The new towns** (`TownLine`): `🏘️ 🆕 Riverton • Lakeside`, those no earlier activity reached, at most 8 and then
-  `+19 more`. No line without one. Which towns an activity reached says the hub's service explore (`ExploreTowns`).
-- **No answer is not "no towns".** While explore does not answer, looks everything up again, or has not looked up the
+  `+19 more`. No line without one.
+- **Which summits and towns** an activity reached says the hub's service explore (`ExplorePlaces`).
+- **No answer is not "none".** While explore does not answer, looks everything up again, or has not looked up the
   activity or an earlier one, no line is compared and what stands on Strava stays. A name that is sent meanwhile takes
   the lines last sent along.
 - **The year so far** (`YearLine`), up to and with the activity: the distance, the climbing and the number of different

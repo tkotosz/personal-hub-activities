@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace App\Application\HubLines;
 
 use App\Domain\Activity;
-use App\Domain\SummitVisit;
-use App\Domain\SummitVisits;
-use App\Domain\TownHistory;
+use App\Domain\PlaceHistory;
+use App\Domain\ReachedSummit;
 
 /**
  * The summits in the order they were reached: `⛰️ Kettle Hill (1,204 m) 🆕 • ⛰️ Lantern Rock`; the
@@ -18,15 +17,11 @@ final readonly class SummitLine implements HubLine
     private const string SUMMIT = '⛰️ ';
     private const string FIRST_TIME = ' 🆕';
 
-    public function __construct(private SummitVisits $visits)
+    public function of(Activity $activity, PlaceHistory $places): ?string
     {
-    }
+        $summits = $places->of($activity->id)->summits;
 
-    public function of(Activity $activity, TownHistory $towns): ?string
-    {
-        $visits = $this->visits->of($activity->id) ?? [];
-
-        return $visits === [] ? null : implode(' • ', array_map($this->summit(...), $visits));
+        return $summits === [] ? null : implode(' • ', array_map(self::summit(...), $summits));
     }
 
     public function recognizes(string $line): bool
@@ -35,12 +30,10 @@ final readonly class SummitLine implements HubLine
         return str_starts_with($line, self::SUMMIT) && !str_contains($line, '🌐');
     }
 
-    private function summit(SummitVisit $visit): string
+    private static function summit(ReachedSummit $summit): string
     {
-        $height = $visit->peak->elevationMeters;
-
-        return self::SUMMIT . $visit->peak->name
-            . ($height === null ? '' : sprintf(' (%s m)', number_format($height)))
-            . ($this->visits->reachedBefore($visit->peak->id, $visit->reachedAt) ? '' : self::FIRST_TIME);
+        return self::SUMMIT . $summit->name
+            . ($summit->elevationMeters === null ? '' : sprintf(' (%s m)', number_format($summit->elevationMeters)))
+            . ($summit->isNew ? self::FIRST_TIME : '');
     }
 }
