@@ -7,7 +7,7 @@ Feature: The weather an activity had
   - The temperature and the wind are averages, the gust is the strongest one. The sky is rain or snow
     when it fell at any of the points, otherwise the most common one.
   - Each activity is looked up once, newest first. When the source is down, it is tried again later.
-  - Virtual rides have none: their track is not where the owner was. Nor has an activity without
+  - Virtual activities have none: their track is not where the owner was. Nor has an activity without
     positions.
 
   Background:
@@ -33,8 +33,9 @@ Feature: The weather an activity had
     And the weather is looked up
     Then the weather was asked for a single time
 
-  Scenario: A virtual ride has no weather
+  Scenario: What was virtual has no weather
     Given the hub has the "virtual_ride" activity 101 recorded from "2026-12-12 08:00" for 20 minutes
+    And the hub has the "virtual_run" activity 102 recorded from "2026-12-12 09:00" for 20 minutes
     When the weather is looked up
     Then the weather was not asked for
     And activity 101 has no weather

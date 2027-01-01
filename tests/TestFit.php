@@ -29,14 +29,17 @@ final class TestFit
         int $ascent,
         array $points,
         bool $compressTimes = false,
+        ?int $subSport = null,
     ): string {
         $records = '';
         // definition, local 0: session (18): start_time(2) uint32, sport(5) enum, total_elapsed_time(7) uint32,
-        // total_distance(9) uint32, total_ascent(22) uint16
-        $records .= "\x40" . "\x00\x00" . pack('v', 18) . "\x05"
-            . "\x02\x04\x86" . "\x05\x01\x00" . "\x07\x04\x86" . "\x09\x04\x86" . "\x16\x02\x84";
+        // total_distance(9) uint32, total_ascent(22) uint16, sub_sport(6) enum
+        $records .= "\x40" . "\x00\x00" . pack('v', 18) . "\x06"
+            . "\x02\x04\x86" . "\x05\x01\x00" . "\x07\x04\x86" . "\x09\x04\x86" . "\x16\x02\x84"
+            . "\x06\x01\x00";
         $records .= "\x00" . pack('V', self::fit($start)) . pack('C', $sport) . pack('V', $seconds * 1000)
-            . pack('V', (int) round($meters * 100)) . pack('v', $ascent);
+            . pack('V', (int) round($meters * 100)) . pack('v', $ascent)
+            . pack('C', $subSport ?? 0xFF);
         // definition, local 1: record (20): timestamp(253) uint32, position_lat(0) sint32, position_long(1) sint32,
         // enhanced_altitude(78) uint32, heart_rate(3) uint8
         $records .= "\x41" . "\x00\x00" . pack('v', 20) . "\x05"

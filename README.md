@@ -61,7 +61,7 @@ in memory for at most 5 minutes). Without a key or a token the sync and the name
 ## What the sync takes from Garmin
 
 Every hour: new activities with their files, names and descriptions changed in the last 14 days, and climbing that
-changed, at any age. A device that measured no heights gives an activity 0 meters: set its elevation source to the
+changed, or that it was virtual, at any age. A device that measured no heights gives an activity 0 meters: set its elevation source to the
 digital elevation model in Garmin Connect (the activity's gear menu), and the next sync brings the climbing.
 
 A name or description that changed, in Garmin Connect or in the hub, is sent to Strava and Ride with GPS as soon as the
@@ -89,8 +89,13 @@ two minutes are one activity) keep every activity once.
 ### Sports
 
 An activity's sport is Garmin's type key (`running`, `hiking`, `virtual_ride`, …), except that every ride outdoors is
-`cycling`, whatever kind of ride Garmin calls it (`road_biking`, `gravel_cycling`, …; `Sport`). A virtual ride from a Strava
-export is a `virtual_ride` by Strava's type, though its file says cycling.
+`cycling`, whatever kind of ride Garmin calls it (`road_biking`, `gravel_cycling`, …; `Sport`).
+
+**Whatever was virtual has a sport that begins with `virtual_`** (`Sport::isVirtual()`), and the owner was not where its
+track is: no summits, no towns, no weather, and nothing of it on the owner's site. The hub's service explore goes by the same
+prefix. From a Strava export it is one when Strava's type begins with "Virtual" (`Virtual Run`: `virtual_run`), though its file
+says running, or when the FIT file's session says so. When Garmin lists an activity the hub has as a virtual one, at any age, the
+hub takes that sport over and makes the routes on the site anew; any other sport of Garmin's leaves the hub's alone.
 
 ### Matching, and two one-time repairs
 
@@ -145,7 +150,7 @@ The hub finds the named peaks and passes an activity reached: those its track ca
 when the height recorded there is at most 10 meters from the summit's (`Summits`): the map's point is often a few steps
 from where the way ends, and a road passing below a top is much lower.
 No line is drawn over a pause in the recording (two points more than 200 meters and two minutes apart), nor over more
-than a kilometer. Virtual rides and skiing on slopes are left out.
+than a kilometer. Virtual activities and skiing on slopes are left out.
 
 - **The peaks** come from OpenStreetMap, through a public Overpass API server, for the countries of `PEAK_COUNTRIES`:
   each read whole, and again after 30 days. Only the country's code is sent. The server is often busy: it is then
@@ -167,7 +172,7 @@ The data is under the ODbL: whoever shows it names "© OpenStreetMap contributor
 The hub collects the towns and villages an activity reached: its track came within a kilometer of their center, inside
 the official border (`TownsEntered`). Where it only crossed the border, through fields or an outlying village, the town
 is kept as passed, not collected. A town is a place with a local government of its own. Pauses in the
-recording, virtual rides and skiing are left out as with the summits.
+recording, virtual activities and skiing are left out as with the summits.
 
 - **The towns** come from the same Overpass API server as the peaks, for the same countries, each read whole and again
   after 30 days. How a town is marked on the map differs by country: mostly `admin_level=8`, the others are in
@@ -208,13 +213,13 @@ can be asked there.
   Turned off, the lines are deleted in the same transaction; the table takes none while the switch is off.
 - **The lines** (`SiteLines`) are the hub's own routes, simplified again to 50 meters, with 4 decimals, cut where those are cut. They are
   sorted by their own text, so nothing says what they were, when, or which belong together.
-- **Not on it:** virtual rides and runs, activities the owner keeps off, whatever ended less than 24 hours ago (its real end, with
+- **Not on it:** virtual activities ("Sports" above), activities the owner keeps off, whatever ended less than 24 hours ago (its real end, with
   the pauses; while that is not known yet, it stays off), and lines that never leave one place.
 - **`keepActivityOffSite(id, isOff)`** keeps an activity off, or puts it back; `isOffSite` on an activity and in the overview says
   so, for the other services that show something of it on the site. It changes nothing else and sends nothing to Strava or Ride
   with GPS. An activity merged into another one passes its choice on to it.
 - **Made anew** every night at 2:30 UTC, and at once, in the same transaction, when the owner turns it on, keeps an
-  activity off or puts it back, or when an activity is merged away. A new activity comes with the first night after its 24
+  activity off or puts it back, when an activity is merged away, or when Garmin says that one was virtual. A new activity comes with the first night after its 24
   hours. The row is written only when the lines are others: `siteRoutes.renewedAt` says when that was.
 - Changes wait for each other on that row (`SiteRoutes::lock()`): otherwise the night's work, begun before the owner kept an
   activity off, could write its line back.
@@ -224,7 +229,7 @@ can be asked there.
 
 Each activity gets the weather it had, once: the sky, temperature, feels like, wind and the strongest gust. It is asked
 for where the owner was at the start, every half an hour and at the end, at most 12 times, and made into averages.
-Virtual rides and activities without positions have none.
+Virtual activities and those without positions have none.
 
 - **The sky** (`Sky`) is rain or snow when it fell at any of these points, otherwise the most common one. Under 0.2 mm of
   rain in an hour (0.1 of snow) counts as overcast: the model tells of rain also when next to nothing fell.

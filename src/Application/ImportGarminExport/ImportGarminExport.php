@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\ImportGarminExport;
 
 use App\Application\ImportGarminExport\Data\GarminImportReport;
+use App\Application\RenewSiteRoutes\RenewSiteRoutes;
 use App\Application\SyncActivities\SyncActivities;
 use App\Domain\Activities;
 use App\Domain\Activity;
@@ -40,10 +41,11 @@ final readonly class ImportGarminExport
         private ActivityFileReader $reader,
         private Events $events,
         private Transaction $transaction,
+        private RenewSiteRoutes $renewSiteRoutes,
     ) {
     }
 
-    public function run(string $path): GarminImportReport
+    public function run(string $path, DateTimeImmutable $now): GarminImportReport
     {
         try {
             $export = $this->exports->open($path);
@@ -61,7 +63,7 @@ final readonly class ImportGarminExport
                 }
                 $near = $this->activities->startedNear($listed->startedAt, Activity::SAME_START_SECONDS);
                 if ($near !== null && $near->garminId === null) {
-                    $this->link($near, $listed);
+                    $this->link($near, $listed, $now);
                     $linked++;
                     continue;
                 }
@@ -93,10 +95,16 @@ final readonly class ImportGarminExport
         return new GarminImportReport($added, $linked, $known, count($missing), null);
     }
 
-    private function link(Activity $near, GarminActivity $listed): void
+    private function link(Activity $near, GarminActivity $listed, DateTimeImmutable $now): void
     {
-        $linked = $near->linkedToGarmin($listed->id, $listed->name, $listed->description);
-        $this->transaction->run(fn () => $this->activities->update($linked));
+        $linked = $near->linkedToGarmin($listed->id, $listed->sport, $listed->name, $listed->description);
+        $this->transaction->run(function () use ($near, $linked, $now): void {
+            $this->activities->update($linked);
+            if (!$linked->sport->equals($near->sport)) {
+                // it was virtual: its route leaves the owner's site
+                $this->renewSiteRoutes->run($now);
+            }
+        });
     }
 
     private function add(GarminActivity $listed, ?string $contents): void

@@ -107,7 +107,7 @@ final class InMemoryTownVisits implements TownVisits
     {
         return array_filter(
             $this->activities->all(),
-            static fn (Activity $a): bool => $a->filePath !== null
+            static fn (Activity $a): bool => $a->filePath !== null && !$a->sport->isVirtual()
                 && !in_array($a->sport->asString(), $sportsLeftOut, true),
         );
     }

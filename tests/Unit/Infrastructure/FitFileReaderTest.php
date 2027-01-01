@@ -42,6 +42,26 @@ final class FitFileReaderTest extends TestCase
         self::assertSame('2026-11-20T06:42:16+00:00', $points[2]->time->format('c'));
     }
 
+    public function testWhatWasVirtualIsSaidByTheSubSport(): void
+    {
+        $sport = static fn (int $sport, int $subSport): ?string => new FitFileReader()->read(TestFit::of(
+            $sport,
+            '2026-11-20T06:42:13Z',
+            60,
+            100.0,
+            0,
+            [],
+            subSport: $subSport,
+        ))->sport?->asString();
+
+        self::assertSame('virtual_ride', $sport(2, 58));
+        self::assertSame('virtual_run', $sport(1, 58));
+        self::assertSame('virtual_rowing', $sport(15, 58));
+        self::assertSame('virtual_activity', $sport(0xFF, 58));
+        // on a trainer, which is another matter: it has no track
+        self::assertSame('cycling', $sport(2, 6));
+    }
+
     public function testCompressedTimestampsCountFromTheLastFullOne(): void
     {
         $fit = TestFit::of(1, '2026-11-20T06:42:00Z', 60, 100.0, 0, [

@@ -23,7 +23,7 @@ use RuntimeException;
  * knows. Every activity with a file is checked once, newest first, and again when a peak in its area
  * is added or moved; so a country added later is found in the whole history.
  *
- * Not checked: virtual rides (their track is on the virtual road, not where the owner was), and
+ * Not checked: virtual activities (their track is on the virtual road, not where the owner was), and
  * skiing on slopes with lifts.
  *
  * An activity file that cannot be read has no summits. Files that do not answer at all end the
@@ -32,7 +32,7 @@ use RuntimeException;
 final readonly class FindSummits
 {
     public const int BATCH = 25;
-    public const array SPORTS_LEFT_OUT = ['virtual_ride', 'resort_skiing', 'resort_snowboarding'];
+    public const array SPORTS_LEFT_OUT = ['resort_skiing', 'resort_snowboarding'];
 
     public function __construct(
         private SummitVisits $visits,

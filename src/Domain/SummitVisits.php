@@ -10,8 +10,8 @@ use DateTimeImmutable;
 interface SummitVisits
 {
     /**
-     * The activities still to be checked, newest first: with a file, not of the given sports, and
-     * never checked, or checked before a peak in their area was added or moved.
+     * The activities still to be checked, newest first: with a file, not virtual nor of the
+     * given sports, and never checked, or checked before a peak in their area was added or moved.
      *
      * @param list<string> $sportsLeftOut
      * @return list<ActivityId>

@@ -8,7 +8,7 @@ Feature: Towns an activity reached
   - Every activity with a file is checked once, and again when a town around it is added, or its
     border or center changes.
   - Nothing is checked before the towns of every country are known.
-  - Virtual rides and skiing on slopes do not count.
+  - Virtual activities and skiing on slopes do not count.
   - A visit stays when the map loses the town.
 
   Background:
@@ -53,6 +53,7 @@ Feature: Towns an activity reached
     Examples:
       | sport         |
       | virtual_ride  |
+      | virtual_run   |
       | resort_skiing |
 
   Scenario: An activity is checked once

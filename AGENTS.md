@@ -57,7 +57,9 @@ when a release needs a new setting, container or event label, which then changes
   kilometer, through an HTTP client that logs nothing.
 - What is public is only what was made for the owner's site: the public subgraph (`PublicSchema`) reads the stored row of
   `SiteRoutes`, never the activities, and its fields are listed in a test (`PublicGraphQLTest`). Whoever adds a way to
-  remove an activity makes that row anew in the same transaction (`RenewSiteRoutes`).
+  remove an activity, or changes its sport, makes that row anew in the same transaction (`RenewSiteRoutes`).
+- Virtual is what has a sport beginning with `virtual_` (`Sport::isVirtual()`), never a list of sports: the explore service goes
+  by the same prefix.
 - When an activity was over is `Activity::endedAt()`, kept in `activity_ends`: never its start and its duration, which
   leaves out the pauses. What is public waits 24 hours from there.
 - The hub's lines on Strava are joined to the description only when it is sent (`HubLines`), never kept in it: it would

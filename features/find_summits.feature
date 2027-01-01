@@ -5,7 +5,7 @@ Feature: Summits an activity reached
   - A summit is a named peak or pass of OpenStreetMap. It is reached when the track comes within 70
     meters of it, or within 100 meters at the height of the summit (10 meters more or less).
   - Every activity with a file is checked once, and again when a peak around it is added or moved.
-  - Virtual rides and skiing on slopes do not count: the owner was not there, or a lift was.
+  - Virtual activities and skiing on slopes do not count: the owner was not there, or a lift was.
   - A visit stays when the map loses the peak.
 
   Background:
@@ -42,6 +42,7 @@ Feature: Summits an activity reached
     Examples:
       | sport         |
       | virtual_ride  |
+      | virtual_run   |
       | resort_skiing |
 
   Scenario: An activity is checked once

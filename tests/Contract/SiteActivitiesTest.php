@@ -128,6 +128,7 @@ final class SiteActivitiesTest extends TestCase
         $add('2', 'just-ended', '2026-12-02T07:00:00Z', 'hiking');
         $add('3', 'ended-a-second-later', '2026-12-02T07:00:01Z');
         $add('4', 'virtual', '2026-12-01T10:00:00Z', 'virtual_ride');
+        $add('9', 'virtual-too', '2026-12-01T10:00:00Z', 'virtual_run');
         $add('5', '', '2026-12-01T12:00:00Z');
         $site->keepOff($add('6', 'kept-off', '2026-12-01T14:00:00Z')->id, true);
         // an hour by its duration, and paused all night
@@ -137,11 +138,7 @@ final class SiteActivitiesTest extends TestCase
         $until = new DateTimeImmutable('2026-12-02T08:00:00Z');
         self::assertSame(
             [['just-ended'], ['one', 'two']],
-            self::sorted($site->routes($until, ['virtual_ride'])),
-        );
-        self::assertSame(
-            [['just-ended'], ['one', 'two'], ['virtual']],
-            self::sorted($site->routes($until, [])),
+            self::sorted($site->routes($until)),
         );
     }
 

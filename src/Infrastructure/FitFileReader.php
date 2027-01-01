@@ -18,7 +18,7 @@ use function Safe\unpack;
 
 /**
  * Reads a FIT file (Garmin's Flexible and Interoperable Data Transfer format): the `session`
- * message (sport, start, time, distance, climbing) and the `record` messages (the track).
+ * message (sport, whether it was virtual, start, time, distance, climbing) and the `record` messages (the track).
  * Developer fields and every other message are skipped. Gzipped files (`.fit.gz` from a Strava
  * export) are unpacked first.
  *
@@ -39,6 +39,8 @@ final class FitFileReader implements ActivityFileReader
     private const int FILE_TYPE_ACTIVITY = 4;
     private const int MESSAGE_RECORD = 20;
     private const int FIELD_TIMESTAMP = 253;
+    /** `session.sub_sport`: on the roads of a game. */
+    private const int SUB_SPORT_VIRTUAL = 58;
     private const float SEMICIRCLE_DEGREES = 180 / 2147483648;
 
     /** FIT's sport enumeration, the values a session names; others read as `other`. */
@@ -115,13 +117,28 @@ final class FitFileReader implements ActivityFileReader
         }
 
         return new Recording(
-            is_int($session[5] ?? null) ? Sport::fromTrusted(self::SPORTS[$session[5]] ?? 'other') : null,
+            self::sport($session[5] ?? null, $session[6] ?? null),
             is_int($session[2] ?? null) ? self::time($session[2]) : ($points[0]->time ?? null),
             is_int($session[7] ?? null) ? (int) round($session[7] / 1000) : null,
             is_int($session[9] ?? null) ? $session[9] / 100 : null,
             is_int($session[22] ?? null) ? (float) $session[22] : null,
             new Track($points),
         );
+    }
+
+    /** A virtual one under Garmin's own name for it, where it has one. */
+    private static function sport(?int $sport, ?int $subSport): ?Sport
+    {
+        $name = $sport === null ? null : self::SPORTS[$sport] ?? 'other';
+        if ($subSport === self::SUB_SPORT_VIRTUAL) {
+            return Sport::virtual(match ($name) {
+                'cycling', 'e_biking' => 'ride',
+                'running' => 'run',
+                default => $name ?? '',
+            });
+        }
+
+        return $name === null ? null : Sport::fromTrusted($name);
     }
 
     public function startOf(string $contents): ?DateTimeImmutable

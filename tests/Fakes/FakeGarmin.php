@@ -10,6 +10,7 @@ use App\Domain\Garmin;
 use App\Domain\GarminActivity;
 use App\Domain\GarminActivityId;
 use App\Domain\GarminUnavailable;
+use App\Domain\Sport;
 
 /** Garmin as the tests set it up: its activity list (newest first) and their files. */
 final class FakeGarmin implements Garmin
@@ -25,6 +26,22 @@ final class FakeGarmin implements Garmin
     {
         $this->activities[$activity->id->asString()] = $activity;
         $this->files[$activity->id->asString()] = $file;
+    }
+
+    public function callIt(string $garminId, string $sport): void
+    {
+        $listed = $this->activities[$garminId];
+        $this->activities[$garminId] = new GarminActivity(
+            $listed->id,
+            Sport::fromTrusted($sport),
+            $listed->startedAt,
+            $listed->durationSeconds,
+            $listed->distanceMeters,
+            $listed->elevationGainMeters,
+            $listed->name,
+            $listed->description,
+            $listed->manual,
+        );
     }
 
     /** The owner renamed it in Garmin Connect. */

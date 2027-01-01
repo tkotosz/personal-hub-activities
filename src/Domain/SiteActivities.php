@@ -15,11 +15,11 @@ interface SiteActivities
     public function keepOff(ActivityId $activity, bool $isOff): bool;
 
     /**
-     * The routes (Route) of the activities not kept off that ended at the given time or before. Those
-     * whose end is not known yet, as their file was not read for it, and those without a line are left out.
+     * The routes (Route) of the activities not kept off that ended at the given time or before. Left out
+     * are the virtual ones, those whose end is not known yet, as their file was not read for it, and those
+     * without a line.
      *
-     * @param list<string> $sportsLeftOut Garmin's keys
      * @return iterable<list<string>> the lines of one activity at a time, in no particular order
      */
-    public function routes(DateTimeImmutable $endedUntil, array $sportsLeftOut): iterable;
+    public function routes(DateTimeImmutable $endedUntil): iterable;
 }

@@ -38,7 +38,7 @@ final class InMemorySiteActivities implements SiteActivities
         return true;
     }
 
-    public function routes(DateTimeImmutable $endedUntil, array $sportsLeftOut): iterable
+    public function routes(DateTimeImmutable $endedUntil): iterable
     {
         $routes = [];
         foreach ($this->activities->all() as $activity) {
@@ -46,7 +46,7 @@ final class InMemorySiteActivities implements SiteActivities
             $endedAt = $this->ends->endedAt($activity->id);
             if (
                 $lines !== [] && !$this->isKeptOff($activity->id)
-                && !in_array($activity->sport->asString(), $sportsLeftOut, true)
+                && !$activity->sport->isVirtual()
                 && $endedAt !== null && $endedAt <= $endedUntil
             ) {
                 $routes[] = $lines;

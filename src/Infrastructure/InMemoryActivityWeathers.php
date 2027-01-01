@@ -19,10 +19,10 @@ final class InMemoryActivityWeathers implements ActivityWeathers
     {
     }
 
-    public function due(array $sportsLeftOut, DateTimeImmutable $now, int $limit): array
+    public function due(DateTimeImmutable $now, int $limit): array
     {
-        $due = array_filter($this->activities->all(), function (Activity $a) use ($sportsLeftOut, $now): bool {
-            if ($a->filePath === null || in_array($a->sport->asString(), $sportsLeftOut, true)) {
+        $due = array_filter($this->activities->all(), function (Activity $a) use ($now): bool {
+            if ($a->filePath === null || $a->sport->isVirtual()) {
                 return false;
             }
             $lookedUp = $this->lookedUp[$a->id->asString()] ?? null;

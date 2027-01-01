@@ -150,7 +150,7 @@ final class SummitsTest extends TestCase
         }
         $due = static fn (int $limit = 10): array => array_map(
             static fn (ActivityId $id): string => $id->asString(),
-            $visits->due(['virtual_ride'], $limit),
+            $visits->due([], $limit),
         );
         self::assertSame([$new->id->asString(), $old->id->asString()], $due());
         self::assertSame([$new->id->asString()], $due(1));

@@ -6,8 +6,8 @@ namespace App\Infrastructure;
 
 use App\Domain\ActivityId;
 use App\Domain\SiteActivities;
+use App\Domain\Sport;
 use DateTimeImmutable;
-use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 
@@ -35,18 +35,13 @@ final readonly class DbalSiteActivities implements SiteActivities
         ) === 1;
     }
 
-    public function routes(DateTimeImmutable $endedUntil, array $sportsLeftOut): iterable
+    public function routes(DateTimeImmutable $endedUntil): iterable
     {
         $rows = $this->db->iterateAssociative(
             'SELECT e.route FROM activities a JOIN activity_ends e ON e.activity_id = a.id'
             . " WHERE NOT a.is_off_site AND e.route <> '[]'"
-            . ' AND e.ended_at <= :until::timestamptz'
-            . ($sportsLeftOut === [] ? '' : ' AND a.sport NOT IN (:sports)'),
-            [
-                'until' => $endedUntil->format('Y-m-d\TH:i:s.uP'),
-                ...($sportsLeftOut === [] ? [] : ['sports' => $sportsLeftOut]),
-            ],
-            $sportsLeftOut === [] ? [] : ['sports' => ArrayParameterType::STRING],
+            . ' AND e.ended_at <= :until::timestamptz AND NOT starts_with(a.sport, :virtual)',
+            ['until' => $endedUntil->format('Y-m-d\TH:i:s.uP'), 'virtual' => Sport::VIRTUAL],
         );
         foreach ($rows as $row) {
             yield Row::nullableTexts($row, 'route') ?? [];

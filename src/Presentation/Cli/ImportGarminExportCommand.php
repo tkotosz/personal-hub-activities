@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Presentation\Cli;
 
 use App\Application\ImportGarminExport\ImportGarminExport;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\Console\Attribute\Argument;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -16,7 +17,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 )]
 final readonly class ImportGarminExportCommand
 {
-    public function __construct(private ImportGarminExport $import)
+    public function __construct(private ImportGarminExport $import, private ClockInterface $clock)
     {
     }
 
@@ -24,7 +25,7 @@ final readonly class ImportGarminExportCommand
         OutputInterface $output,
         #[Argument('The export ZIP\'s path in the hub\'s files.')] string $path,
     ): int {
-        $report = $this->import->run($path);
+        $report = $this->import->run($path, $this->clock->now());
         if ($report->error !== null) {
             $output->writeln('<error>' . $report->error . '</error>');
 

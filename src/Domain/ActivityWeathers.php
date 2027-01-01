@@ -10,13 +10,12 @@ use DateTimeImmutable;
 interface ActivityWeathers
 {
     /**
-     * The activities whose weather was not looked up yet, newest first: with a file, not of the
-     * given sports, and not to be tried again only later.
+     * The activities whose weather was not looked up yet, newest first: with a file, not
+     * virtual, and not to be tried again only later.
      *
-     * @param list<string> $sportsLeftOut
      * @return list<ActivityId>
      */
-    public function due(array $sportsLeftOut, DateTimeImmutable $now, int $limit): array;
+    public function due(DateTimeImmutable $now, int $limit): array;
 
     /** @param ?ActivityWeather $weather null when none is known, now or later */
     public function record(ActivityId $activity, ?ActivityWeather $weather): void;

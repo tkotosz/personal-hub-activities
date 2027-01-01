@@ -136,7 +136,7 @@ final class FindWeatherContext implements Context
     #[Then('no weather is left to look up')]
     public function noneLeft(): void
     {
-        Assert::same($this->weathers->due([], $this->clock->now(), 10), []);
+        Assert::same($this->weathers->due($this->clock->now(), 10), []);
     }
 
     #[Then('the look-up stopped early')]

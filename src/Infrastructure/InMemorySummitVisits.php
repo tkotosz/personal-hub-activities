@@ -28,7 +28,10 @@ final class InMemorySummitVisits implements SummitVisits
     public function due(array $sportsLeftOut, int $limit): array
     {
         $due = array_filter($this->activities->all(), function (Activity $a) use ($sportsLeftOut): bool {
-            if ($a->filePath === null || in_array($a->sport->asString(), $sportsLeftOut, true)) {
+            if (
+                $a->filePath === null || $a->sport->isVirtual()
+                || in_array($a->sport->asString(), $sportsLeftOut, true)
+            ) {
                 return false;
             }
             $check = $this->checks[$a->id->asString()] ?? null;

@@ -14,6 +14,7 @@ use Behat\Behat\Context\Context;
 use Behat\Step\Given;
 use Behat\Step\Then;
 use Behat\Step\When;
+use Psr\Clock\ClockInterface;
 use Webmozart\Assert\Assert;
 
 /** The ImportGarminExport use case (features/import_garmin_export.feature). */
@@ -26,6 +27,7 @@ final class ImportGarminExportContext implements Context
         private readonly ImportGarminExport $import,
         private readonly FakeGarminExports $garminExports,
         private readonly LastResult $lastResult,
+        private readonly ClockInterface $clock,
     ) {
     }
 
@@ -33,6 +35,12 @@ final class ImportGarminExportContext implements Context
     public function lists(string $path, string $garminId, string $name, string $start): void
     {
         $this->add($path, TestActivity::listed($garminId, Times::of($start)->format('c'), $name), null);
+    }
+
+    #[Given('the Garmin export :path lists the :sport activity :garminId :name started :start')]
+    public function listsSport(string $path, string $sport, string $garminId, string $name, string $start): void
+    {
+        $this->add($path, TestActivity::listed($garminId, Times::of($start)->format('c'), $name, $sport), null);
     }
 
     #[Given('the Garmin export :path lists activity :garminId :name started :start with its file')]
@@ -58,7 +66,7 @@ final class ImportGarminExportContext implements Context
     #[When('the owner imports the Garmin export :path')]
     public function imports(string $path): void
     {
-        $this->lastResult->value = $this->import->run($path);
+        $this->lastResult->value = $this->import->run($path, $this->clock->now());
     }
 
     #[Then('the Garmin import added :count activity without a file')]

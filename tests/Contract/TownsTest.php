@@ -91,7 +91,7 @@ final class TownsTest extends TestCase
         }
         $due = static fn (int $limit = 10): array => array_map(
             static fn (ActivityId $id): string => $id->asString(),
-            $visits->due(['virtual_ride'], $limit),
+            $visits->due([], $limit),
         );
         self::assertSame([$new->id->asString(), $old->id->asString()], $due());
         self::assertSame([$new->id->asString()], $due(1));
@@ -136,13 +136,12 @@ final class TownsTest extends TestCase
             $activities->add($activity);
         }
         $visits->record($second->id, null, [], self::day(1));
-        self::assertFalse($visits->checkedUntil($second->startedAt, ['virtual_ride']));
-        self::assertFalse($visits->checkedUntil($first->startedAt, ['virtual_ride']));
-        self::assertTrue($visits->checkedUntil($first->startedAt->modify('-1 second'), ['virtual_ride']));
-
-        $visits->record($first->id, null, [], self::day(1));
-        self::assertTrue($visits->checkedUntil($second->startedAt, ['virtual_ride']));
         self::assertFalse($visits->checkedUntil($second->startedAt, []));
+        self::assertFalse($visits->checkedUntil($first->startedAt, []));
+        self::assertTrue($visits->checkedUntil($first->startedAt->modify('-1 second'), []));
+        self::assertTrue($visits->checkedUntil($second->startedAt, ['cycling']));
+        $visits->record($first->id, null, [], self::day(1));
+        self::assertTrue($visits->checkedUntil($second->startedAt, []));
     }
 
     /** @param Closure(): array{Activities, Towns, TownVisits, TownViews} $make */

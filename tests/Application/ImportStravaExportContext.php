@@ -58,6 +58,12 @@ final class ImportStravaExportContext implements Context
         $this->exportHasTypeWithFile($path, 'Ride', $name, $start, $file);
     }
 
+    #[Given('the Strava export :path has :name started :start with the FIT file :file, which says it was virtual')]
+    public function exportHasWithVirtualFile(string $path, string $name, string $start, string $file): void
+    {
+        $this->exportHasTypeWithFile($path, 'Ride', $name, $start, $file, 58);
+    }
+
     /** The file says cycling, whatever Strava calls it. */
     #[Given('the Strava export :path has the :type :name started :start with the FIT file :file')]
     public function exportHasTypeWithFile(
@@ -66,6 +72,7 @@ final class ImportStravaExportContext implements Context
         string $name,
         string $start,
         string $file,
+        ?int $subSport = null,
     ): void {
         $startedAt = Times::of($start)->format('c');
         $this->add(
@@ -73,7 +80,7 @@ final class ImportStravaExportContext implements Context
             $name,
             $start,
             $file,
-            gzencode(TestFit::of(2, $startedAt, 7200, 52000.0, 640, [['time' => $startedAt]])),
+            gzencode(TestFit::of(2, $startedAt, 7200, 52000.0, 640, [['time' => $startedAt]], subSport: $subSport)),
             $type,
         );
     }

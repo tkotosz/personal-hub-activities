@@ -71,6 +71,22 @@ final class ValuesTest extends TestCase
         }
     }
 
+    public function testAVirtualSportBeginsWithOnePrefix(): void
+    {
+        $virtual = [
+            ' Ride' => 'virtual_ride',
+            'Run' => 'virtual_run',
+            'Stand-up paddling' => 'virtual_stand_up_paddling',
+            '' => 'virtual_activity',
+            str_repeat('x', 80) => 'virtual_' . str_repeat('x', 56),
+        ];
+        foreach ($virtual as $kind => $key) {
+            self::assertSame($key, Sport::virtual($kind)->asString());
+            self::assertTrue(self::valid(Sport::from($key))->isVirtual());
+        }
+        self::assertFalse(self::valid(Sport::from('indoor_cycling'))->isVirtual());
+    }
+
     private static function invalid(mixed $value): InvalidValue
     {
         self::assertInstanceOf(InvalidValue::class, $value);
