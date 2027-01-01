@@ -72,6 +72,12 @@ final readonly class DbalSummitVisits implements SummitVisits
         );
     }
 
+    public function forget(ActivityId $activity): void
+    {
+        $this->db->executeStatement('DELETE FROM summit_visits WHERE activity_id = ?::uuid', [$activity->asString()]);
+        $this->db->executeStatement('DELETE FROM summit_checks WHERE activity_id = ?::uuid', [$activity->asString()]);
+    }
+
     public function of(ActivityId $activity): ?array
     {
         $id = $activity->asString();

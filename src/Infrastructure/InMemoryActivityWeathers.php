@@ -44,6 +44,11 @@ final class InMemoryActivityWeathers implements ActivityWeathers
         $this->lookedUp[$activity->asString()] = ['weather' => $this->of($activity), 'retryAt' => $next];
     }
 
+    public function forget(ActivityId $activity): void
+    {
+        unset($this->lookedUp[$activity->asString()]);
+    }
+
     public function of(ActivityId $activity): ?ActivityWeather
     {
         return $this->lookedUp[$activity->asString()]['weather'] ?? null;

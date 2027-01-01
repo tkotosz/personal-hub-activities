@@ -91,6 +91,11 @@ final class ActivityWeathersTest extends TestCase
         $weathers->record($activity->id, null);
         self::assertCount(0, $weathers->due($later, 9));
         self::assertNull($weathers->of($activity->id));
+
+        $weathers->record($activity->id, self::weather());
+        $weathers->forget($activity->id);
+        self::assertNull($weathers->of($activity->id));
+        self::assertCount(1, $weathers->due($later, 9), 'as if it was never looked up');
     }
 
     /** @param Closure(): array{Activities, ActivityWeathers, SentLines} $make */

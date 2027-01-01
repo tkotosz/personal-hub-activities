@@ -7,8 +7,8 @@ Feature: The weather an activity had
   - The temperature and the wind are averages, the gust is the strongest one. The sky is rain or snow
     when it fell at any of the points, otherwise the most common one.
   - Each activity is looked up once, newest first. When the source is down, it is tried again later.
-  - Virtual activities have none: their track is not where the owner was. Nor has an activity without
-    positions.
+  - Virtual activities have none: their track is not where the owner was. What was looked up before Garmin said
+    that an activity was virtual goes. Nor has an activity without positions any.
 
   Background:
     Given it is "2026-12-12 20:00" now
@@ -39,6 +39,31 @@ Feature: The weather an activity had
     When the weather is looked up
     Then the weather was not asked for
     And activity 101 has no weather
+
+  Scenario: Garmin says later that an activity was virtual
+    Given the hub has the "cycling" activity 101 recorded from "2026-12-12 08:00" for 20 minutes
+    And Garmin has activity 101 "Game hills" started "2026-12-12 08:00"
+    When the weather is looked up
+    Then activity 101 had 4 °C, from 4 °C to 4 °C, and felt like 1 °C
+    When Garmin lists activity 101 as a "virtual_ride" activity
+    And the hub syncs with Garmin
+    Then activity 101 has no weather
+    And no weather is left to look up
+
+  Scenario Outline: Garmin has an activity from a Strava export, and says that it was virtual
+    Given the hub has the activity "Owl Rock" from a Strava export, recorded from "2026-12-12 08:00" for 20 minutes
+    And Garmin has activity 101 "Game hills" started "2026-12-12 08:00"
+    And Garmin lists activity 101 as a "virtual_run" activity
+    And the Garmin export "uploads/garmin.zip" lists the "virtual_run" activity 101 "Game hills" started "2026-12-12 08:00"
+    When the weather is looked up
+    Then the weather was asked for a single time
+    When <Garmin is read>
+    Then activity 101 has no weather
+
+    Examples:
+      | Garmin is read                                           |
+      | the hub syncs with Garmin                                |
+      | the owner imports the Garmin export "uploads/garmin.zip" |
 
   Scenario: An activity indoors has no weather, and is not looked at again
     Given the hub has the "indoor_cycling" activity 101 recorded indoors from "2026-12-12 08:00"

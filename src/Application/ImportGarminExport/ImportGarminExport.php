@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Application\ImportGarminExport;
 
 use App\Application\ImportGarminExport\Data\GarminImportReport;
-use App\Application\RenewSiteRoutes\RenewSiteRoutes;
 use App\Application\SyncActivities\SyncActivities;
+use App\Application\TurnedOutVirtual;
 use App\Domain\Activities;
 use App\Domain\Activity;
 use App\Domain\ActivityFileReader;
@@ -41,7 +41,7 @@ final readonly class ImportGarminExport
         private ActivityFileReader $reader,
         private Events $events,
         private Transaction $transaction,
-        private RenewSiteRoutes $renewSiteRoutes,
+        private TurnedOutVirtual $turnedOutVirtual,
     ) {
     }
 
@@ -101,8 +101,7 @@ final readonly class ImportGarminExport
         $this->transaction->run(function () use ($near, $linked, $now): void {
             $this->activities->update($linked);
             if (!$linked->sport->equals($near->sport)) {
-                // it was virtual: its route leaves the owner's site
-                $this->renewSiteRoutes->run($now);
+                $this->turnedOutVirtual->run($linked, $now);
             }
         });
     }

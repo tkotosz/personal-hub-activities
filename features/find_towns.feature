@@ -8,7 +8,8 @@ Feature: Towns an activity reached
   - Every activity with a file is checked once, and again when a town around it is added, or its
     border or center changes.
   - Nothing is checked before the towns of every country are known.
-  - Virtual activities and skiing on slopes do not count.
+  - Virtual activities and skiing on slopes do not count. What was found before Garmin said that an activity was virtual
+    goes.
   - A visit stays when the map loses the town.
 
   Background:
@@ -55,6 +56,18 @@ Feature: Towns an activity reached
       | virtual_ride  |
       | virtual_run   |
       | resort_skiing |
+
+  Scenario: Garmin says later that an activity was virtual
+    Given the towns are refreshed
+    And the hub has the "cycling" activity 101 recorded from 47.6500, 19.0500 to 47.5500, 19.0500
+    And the towns gone through were looked for
+    And Garmin has activity 101 "Game hills" started "2026-12-01 08:00"
+    And Garmin lists activity 101 as a "virtual_ride" activity
+    When the hub syncs with Garmin
+    Then activity 101 went through no town
+    And the owner was in "Riverton" 0 times
+    When the towns gone through are looked for
+    Then the towns of 0 activities were looked for
 
   Scenario: An activity is checked once
     Given the towns are refreshed

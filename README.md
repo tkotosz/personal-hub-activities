@@ -95,7 +95,8 @@ An activity's sport is Garmin's type key (`running`, `hiking`, `virtual_ride`, â
 track is: no summits, no towns, no weather, and nothing of it on the owner's site. The hub's service explore goes by the same
 prefix. From a Strava export it is one when Strava's type begins with "Virtual" (`Virtual Run`: `virtual_run`), though its file
 says running, or when the FIT file's session says so. When Garmin lists an activity the hub has as a virtual one, at any age, the
-hub takes that sport over and makes the routes on the site anew; any other sport of Garmin's leaves the hub's alone.
+hub takes that sport over, forgets the summits, towns and weather found for it before, and makes the routes on the site anew; any
+other sport of Garmin's leaves the hub's alone.
 
 ### Matching, and two one-time repairs
 

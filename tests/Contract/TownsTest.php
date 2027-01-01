@@ -126,6 +126,32 @@ final class TownsTest extends TestCase
 
     /** @param Closure(): array{Activities, Towns, TownVisits, TownViews} $make */
     #[DataProvider('stores')]
+    public function testForgetsAnActivity(Closure $make): void
+    {
+        [$activities, $towns, $visits, $views] = $make();
+        [$a, $b] = [TestTown::of('A', 47.5, 47.6, 19.0, 19.1), TestTown::of('B', 47.6, 47.7, 19.0, 19.1)];
+        $towns->refresh('HU', [$a, $b], self::day(1));
+        $ride = TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'Ride');
+        $hike = TestActivity::fromGarmin('2', '2026-12-02T08:00:00Z', 'Hike');
+        foreach ([$ride, $hike] as $activity) {
+            $activities->add($activity);
+            $visits->record($activity->id, new Area(47.5, 47.7, 19.0, 19.1), [
+                self::visit($a, '2026-12-02T09:00:00Z'),
+                self::visit($b, '2026-12-02T10:00:00Z'),
+            ], self::day(2));
+        }
+        $towns->refresh('HU', [$a], self::day(3));
+
+        $visits->forget($ride->id);
+
+        self::assertNull($visits->of($ride->id));
+        self::assertSame([], self::entered($views, $ride), 'not the town the map has no more either');
+        self::assertCount(2, $visits->of($hike->id) ?? []);
+        self::assertEquals([$ride->id], $visits->due([], 10), 'as if it was never checked');
+    }
+
+    /** @param Closure(): array{Activities, Towns, TownVisits, TownViews} $make */
+    #[DataProvider('stores')]
     public function testTellsUntilWhenEveryActivityWasChecked(Closure $make): void
     {
         [$activities, , $visits] = $make();

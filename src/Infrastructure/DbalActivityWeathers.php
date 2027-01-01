@@ -73,6 +73,14 @@ final readonly class DbalActivityWeathers implements ActivityWeathers
         );
     }
 
+    public function forget(ActivityId $activity): void
+    {
+        $this->db->executeStatement(
+            'DELETE FROM activity_weather WHERE activity_id = ?::uuid',
+            [$activity->asString()],
+        );
+    }
+
     public function of(ActivityId $activity): ?ActivityWeather
     {
         $row = $this->db->fetchAssociative(

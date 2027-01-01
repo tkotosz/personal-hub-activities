@@ -76,6 +76,12 @@ final readonly class DbalTownVisits implements TownVisits
         );
     }
 
+    public function forget(ActivityId $activity): void
+    {
+        $this->db->executeStatement('DELETE FROM town_visits WHERE activity_id = ?::uuid', [$activity->asString()]);
+        $this->db->executeStatement('DELETE FROM town_checks WHERE activity_id = ?::uuid', [$activity->asString()]);
+    }
+
     public function of(ActivityId $activity): ?array
     {
         $id = $activity->asString();

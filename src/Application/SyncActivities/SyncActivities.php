@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Application\SyncActivities;
 
-use App\Application\RenewSiteRoutes\RenewSiteRoutes;
 use App\Application\SyncActivities\Data\SyncReport;
 use App\Application\TitleTargets;
+use App\Application\TurnedOutVirtual;
 use App\Domain\Activities;
 use App\Domain\Activity;
 use App\Domain\ActivityFiles;
@@ -33,7 +33,7 @@ use DateTimeZone;
  * (SyncReport::catchUp()), so a history comes in within minutes, in batches. Names are read
  * again for the last `RENAME_WINDOW_DAYS` days only: older ones are not renamed in Garmin any more.
  * The climbing is compared for all of them: a wrong one is often corrected long after. So is whether it was
- * virtual: then its route leaves the owner's site in the same transaction.
+ * virtual: then its summits, towns and weather go, and its route on the owner's site, in the same transaction.
  *
  * An activity the hub has from elsewhere (a Strava export), at the same start, is linked to its
  * Garmin id instead of coming in twice.
@@ -53,7 +53,7 @@ final readonly class SyncActivities
         private Events $events,
         private Transaction $transaction,
         private SyncStatus $status,
-        private RenewSiteRoutes $renewSiteRoutes,
+        private TurnedOutVirtual $turnedOutVirtual,
         private int $downloadLimit,
     ) {
     }
@@ -108,7 +108,7 @@ final readonly class SyncActivities
         if ($seen !== $known) {
             $this->transaction->run(function () use ($seen, $now): void {
                 $this->activities->update($seen);
-                $this->renewSiteRoutes->run($now);
+                $this->turnedOutVirtual->run($seen, $now);
             });
         }
 
@@ -121,7 +121,7 @@ final readonly class SyncActivities
         $this->transaction->run(function () use ($near, $linked, $now): void {
             $this->activities->update($linked);
             if (!$linked->sport->equals($near->sport)) {
-                $this->renewSiteRoutes->run($now);
+                $this->turnedOutVirtual->run($linked, $now);
             }
         });
     }

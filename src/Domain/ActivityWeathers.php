@@ -23,5 +23,8 @@ interface ActivityWeathers
     /** The source failed: not tried again before the given time. Weather already known stays. */
     public function retryAfter(ActivityId $activity, DateTimeImmutable $next): void;
 
+    /** Its weather goes, as if it was never looked up. */
+    public function forget(ActivityId $activity): void;
+
     public function of(ActivityId $activity): ?ActivityWeather;
 }

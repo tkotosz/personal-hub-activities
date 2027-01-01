@@ -36,6 +36,9 @@ interface TownVisits
      */
     public function record(ActivityId $activity, ?Area $area, array $visits, DateTimeImmutable $now): void;
 
+    /** Nothing of it counts, and it was not checked: also a visit to a town the map no longer has goes. */
+    public function forget(ActivityId $activity): void;
+
     /** @return ?list<TownVisit> in the order they were entered; null when it was not checked yet */
     public function of(ActivityId $activity): ?array;
 
