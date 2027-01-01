@@ -8,7 +8,9 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Exception;
 use RuntimeException;
+use Safe\Exceptions\JsonException;
 
+use function Safe\json_decode;
 use function Safe\preg_match;
 
 /** Reads typed values out of a database row, refusing what the table should never hold. */
@@ -65,6 +67,45 @@ final class Row
     public static function nullableFloat(array $row, string $column): ?float
     {
         return ($row[$column] ?? null) === null ? null : self::float($row, $column);
+    }
+
+    /** @param array<string, mixed> $row */
+    public static function bool(array $row, string $column): bool
+    {
+        $value = $row[$column] ?? null;
+        if (!is_bool($value)) {
+            throw new RuntimeException(sprintf('Column %s is not true or false.', $column));
+        }
+
+        return $value;
+    }
+
+    /**
+     * A JSON list of texts.
+     *
+     * @param array<string, mixed> $row
+     * @return ?list<string>
+     */
+    public static function nullableTexts(array $row, string $column): ?array
+    {
+        $json = self::nullableString($row, $column);
+        if ($json === null) {
+            return null;
+        }
+        try {
+            $texts = json_decode($json, true);
+        } catch (JsonException $e) {
+            throw new RuntimeException(sprintf('Column %s is not JSON.', $column), 0, $e);
+        }
+        $read = [];
+        foreach (is_array($texts) ? $texts : [] as $text) {
+            if (!is_string($text)) {
+                throw new RuntimeException(sprintf('Column %s holds something that is not text.', $column));
+            }
+            $read[] = $text;
+        }
+
+        return $read;
     }
 
     /** @param array<string, mixed> $row */

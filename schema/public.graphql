@@ -1,0 +1,11 @@
+extend schema @link(url: "https://specs.apollo.dev/federation/v2.9", import: ["@key", "@shareable", "@listSize"])
+
+"The ways of everywhere the owner went, without saying what, when or in which order. Null while the owner does not show their map."
+type PublicRoutes {
+  "Lines in Google's encoded polyline format with 4 decimals (about 11 meters), latitude first, simplified to 50 meters."
+  lines: [String!]!
+}
+
+type Query {
+  publicRoutes: PublicRoutes
+}

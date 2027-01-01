@@ -61,7 +61,7 @@ final readonly class OperationsController
      * and how long the oldest of them has waited (a push is sent or dropped within a day, unless
      * the target keeps failing or is not connected), and per target the activities over a day old
      * it takes that have no link there (Garmin uploads within minutes: a rise means a link or an
-     * upload is missing).
+     * upload is missing), and the size of the routes on the owner's site, which every visitor loads.
      */
     #[Route('/metrics', methods: ['GET'])]
     public function metrics(): Response
@@ -91,6 +91,8 @@ final readonly class OperationsController
             $this->gauge('last_sync_failed', '1 when the last Garmin sync stopped with an error.')
                 ->set($last['error'] === null ? 0 : 1);
         }
+        $this->gauge('site_routes_bytes', "The size of the routes on the owner's site, uncompressed (0: not shown).")
+            ->set($this->count('SELECT coalesce(octet_length(lines::text), 0) FROM site_routes'));
         $this->gauge('outbox_pending', 'Events not yet sent to the message broker.')
             ->set($this->count(
                 "SELECT count(*) FROM messenger_messages WHERE queue_name = 'outbox' AND delivered_at IS NULL",

@@ -17,8 +17,10 @@ use App\Infrastructure\DbalActivityViews;
 use App\Infrastructure\DbalExternalIds;
 use App\Infrastructure\DbalTotals;
 use App\Infrastructure\InMemoryActivities;
+use App\Infrastructure\InMemoryActivityEnds;
 use App\Infrastructure\InMemoryActivityViews;
 use App\Infrastructure\InMemoryExternalIds;
+use App\Infrastructure\InMemorySiteActivities;
 use App\Infrastructure\InMemoryTotals;
 use App\Tests\TestActivity;
 use App\Tests\TestDatabase;
@@ -37,7 +39,9 @@ final class ReadModelsTest extends TestCase
             $store = new InMemoryActivities();
             $ids = new InMemoryExternalIds();
 
-            return [$store, new InMemoryActivityViews($store, $ids), new InMemoryTotals($store), $ids];
+            $site = new InMemorySiteActivities($store, new InMemoryActivityEnds($store));
+
+            return [$store, new InMemoryActivityViews($store, $ids, $site), new InMemoryTotals($store), $ids];
         }];
         yield 'PostgreSQL' => [static function (): array {
             $db = TestDatabase::emptied();

@@ -7,6 +7,7 @@ Feature: All activities at once
   - The routes are most of the data, so they are given only when they are asked for,
     for all activities or for one.
   - An activity whose file was not read yet has no route yet. Without positions the route is empty.
+  - When it was over is given with its pauses; not before its file was read.
 
   Scenario: Every activity, newest first
     Given the hub has these activities:
@@ -27,6 +28,14 @@ Feature: All activities at once
     When the owner asks for all activities at once, with their routes
     Then "Activity 101" is given from "10.000,20.000" to "10.001,20.001"
     And "Activity 101" is given with the route "10.000,20.000; 10.001,20.000; 10.001,20.001"
+
+  Scenario: When an activity was over
+    Given the hub has activity 101 recorded through "10.000,20.000; 10.001,20.000", paused, and ended at "2026-12-12 18:00"
+    And the starts and ends are looked for
+    And the hub has activity 102 recorded through "10.000,20.000; 10.001,20.000"
+    When the owner asks for all activities at once
+    Then "Activity 101" is given as over at "2026-12-12 18:00"
+    And "Activity 102" is given without the time it was over
 
   Scenario: The route of one activity
     Given the hub has activity 101 recorded through "10.000,20.000; 10.001,20.000; 10.001,20.001"

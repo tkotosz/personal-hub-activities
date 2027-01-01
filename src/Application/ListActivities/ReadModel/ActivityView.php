@@ -25,6 +25,8 @@ final readonly class ActivityView
         public ?string $stravaId = null,
         /** Ride with GPS's trip id, when the hub knows it. */
         public ?string $rideWithGpsId = null,
+        /** Whether the owner keeps it off the map of their site. */
+        public bool $isOffSite = false,
     ) {
     }
 }

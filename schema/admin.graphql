@@ -13,7 +13,7 @@ type Activity @key(fields: "id") {
   "Garmin's activity type key: cycling, running, walking, hiking, …"
   sport: String!
   startedAt: DateTime!
-  "Elapsed time, seconds."
+  "Seconds. For most activities the time the recording ran, without its pauses."
   durationSeconds: Int!
   "Meters."
   distanceMeters: Float!
@@ -42,6 +42,8 @@ type Activity @key(fields: "id") {
   route: [String!]
   "The activity on Garmin Connect, Strava and Ride with GPS, where the hub knows its id there."
   links: ActivityLinks!
+  "Whether the owner keeps it off the map of their site."
+  isOffSite: Boolean!
 }
 
 "Addresses of an activity elsewhere; null where the hub does not know it there (yet: a Strava or Ride with GPS id is learnt from the owner's Strava export and when a name is sent)."
@@ -82,7 +84,9 @@ type ActivityOverview {
   "Garmin's activity type key: cycling, running, walking, hiking, …"
   sport: String!
   startedAt: DateTime!
-  "Elapsed time, seconds."
+  "When it was over, with the pauses in the recording, which durationSeconds leaves out. Null until the original file was read, soon after it came in: when it ended is not known then."
+  endedAt: DateTime
+  "Seconds. For most activities the time the recording ran, without its pauses."
   durationSeconds: Int!
   "Meters."
   distanceMeters: Float!
@@ -92,6 +96,8 @@ type ActivityOverview {
   ends: ActivityEnds
   "Its route, to draw it: lines in Google's encoded polyline format (5 decimals, latitude first), simplified to 10 meters and cut at the pauses in the recording. Virtual rides have one too, in their game's world. Null until the original file was read, soon after it came in; empty without positions or without a file."
   route: [String!]
+  "Whether the owner keeps it off the map of their site."
+  isOffSite: Boolean!
 }
 
 "In degrees."
@@ -314,6 +320,15 @@ type GarminStatus {
   lastSyncError: String
 }
 
+"The owner's map on their site: what this service gives of it, the routes."
+type SiteRoutes {
+  isShown: Boolean!
+  "How many routes are on it. 0 while it is not shown."
+  routeCount: Int!
+  "When they last changed: made anew every night, and at once when the owner changes what is on it. Null while it is not shown."
+  renewedAt: DateTime
+}
+
 type Query {
   "Newest first. from is inclusive, to exclusive."
   activities(first: Int = 20, after: String, from: DateTime, to: DateTime, sport: String): ActivityConnection!
@@ -330,6 +345,7 @@ type Query {
   summitsStatus: SummitsStatus!
   townsStatus: TownsStatus!
   titleTargets: [TitleTarget!]!
+  siteRoutes: SiteRoutes!
 }
 
 type Mutation {
@@ -337,6 +353,10 @@ type Mutation {
   renameActivity(input: RenameActivityInput!): ActivityPayload!
   "Sends an activity's name and description to Strava and Ride with GPS again, also when they were sent already: for a name changed there since. pendingTitlePushes shows what is still to go out."
   resendActivityName(id: ID!): ActivityPayload!
+  "Shows the routes on the owner's site, or takes them off at once."
+  showSiteRoutes(isShown: Boolean!): SiteRoutesPayload!
+  "Keeps an activity off the map of the owner's site, or puts it back. The map is made anew at once."
+  keepActivityOffSite(id: ID!, isOff: Boolean! = true): ActivityPayload!
   "Starts a sync with Garmin now (it also runs every hour); the result shows in garminStatus."
   syncActivities: JobPayload!
   "Starts importing a Strava export ZIP the owner uploaded to the hub's files (its path there): names for the activities the hub has, the ones it lacks from their FIT, GPX or TCX files."
@@ -354,6 +374,11 @@ input RenameActivityInput {
 
 type ActivityPayload {
   activity: Activity
+  userErrors: [UserError!]!
+}
+
+type SiteRoutesPayload {
+  siteRoutes: SiteRoutes!
   userErrors: [UserError!]!
 }
 

@@ -8,11 +8,15 @@ use App\Application\ActivityOverview\ReadModel\Overview;
 use App\Application\ActivityOverview\ReadModel\OverviewRow;
 use App\Domain\Activity;
 use App\Domain\ActivityId;
+use App\Domain\Track;
 
 final readonly class InMemoryOverview implements Overview
 {
-    public function __construct(private InMemoryActivities $activities, private InMemoryActivityEnds $ends)
-    {
+    public function __construct(
+        private InMemoryActivities $activities,
+        private InMemoryActivityEnds $ends,
+        private InMemorySiteActivities $siteActivities,
+    ) {
     }
 
     public function all(bool $withRoutes): array
@@ -30,6 +34,8 @@ final readonly class InMemoryOverview implements Overview
             $a->elevationGainMeters,
             $this->ends->of($a->id),
             $withRoutes ? $this->route($a) : null,
+            $this->siteActivities->isKeptOff($a->id),
+            $a->filePath === null ? $a->endedAt(new Track([])) : $this->ends->endedAt($a->id),
         ), $activities);
     }
 

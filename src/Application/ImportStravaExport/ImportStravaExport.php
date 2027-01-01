@@ -98,15 +98,15 @@ final readonly class ImportStravaExport
     }
 
     /**
-     * A FIT file's own summary gives the sport and the numbers. GPX and TCX have none: the sport
-     * comes from the line's Strava type (StravaSports), the numbers from the line, as Strava shows
-     * them.
+     * A FIT file's own summary gives the sport (but of a virtual ride) and the numbers. GPX and TCX
+     * have none: the sport comes from the line's Strava type (StravaSports), the numbers from the
+     * line, as Strava shows them.
      */
     private function add(StravaExportRow $row, ExportFile $file): string
     {
         $recording = $file->recording;
         $startedAt = $recording->startedAt ?? $row->startedAt;
-        $sport = $recording->sport ?? StravaSports::of($row->type);
+        $sport = StravaSports::of($row->type, $recording->sport);
         $start = $startedAt->setTimezone(new DateTimeZone('UTC'));
         $path = sprintf(
             'activities/%s/%s-%s-strava-%s.%s',

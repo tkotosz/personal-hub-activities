@@ -49,6 +49,7 @@ framework:
             App\Application\Jobs\RefreshPeaksRequested: jobs
             App\Application\Jobs\FindTownsRequested: jobs
             App\Application\Jobs\RefreshTownsRequested: jobs
+            App\Application\Jobs\RenewSiteRoutesRequested: jobs
 
 when@memory:
     framework:

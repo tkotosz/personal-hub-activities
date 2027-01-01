@@ -138,6 +138,36 @@ final class ServiceTest extends TestCase
         $kernel->shutdown();
     }
 
+    public function testShowsTheRoutesOnTheSiteToAnyone(): void
+    {
+        $db = TestDatabase::emptied();
+        $db->executeStatement(<<<'SQL'
+            INSERT INTO activities (id, source, garmin_id, sport, started_at, duration_seconds,
+                distance_meters, elevation_gain_meters, name, description, garmin_name, garmin_description,
+                file_path, created_at, updated_at)
+            VALUES ('01a26975-4fbd-754c-92e2-b9c344f9c8bd', 'garmin', '7', 'hiking', '2026-12-01 08:00:00+00',
+                3600, 20000, 150, 'Lantern Way', '', 'Lantern Way', NULL, 'activities/2026/7.fit', now(), now())
+            SQL);
+        // from 10, 20 to 10.01, 20
+        $db->executeStatement(<<<'SQL'
+            INSERT INTO activity_ends (activity_id, route, ended_at)
+            VALUES ('01a26975-4fbd-754c-92e2-b9c344f9c8bd', '["_c`|@_gayBo}@?"]', '2026-12-01 09:00:00+00')
+            SQL);
+        $kernel = new Kernel('test', false);
+        $public = '{ publicRoutes { lines } }';
+        self::assertSame(['publicRoutes' => null], $this->ask($kernel, 'public', $public));
+        self::assertStringContainsString("activities_site_routes_bytes 0\n", $this->metrics($kernel));
+
+        $this->ask($kernel, 'admin', 'mutation { showSiteRoutes(isShown: true) { siteRoutes { isShown } } }');
+        self::assertSame(['publicRoutes' => ['lines' => ['_ibE_seKgE?']]], $this->ask($kernel, 'public', $public));
+        self::assertStringContainsString("activities_site_routes_bytes 15\n", $this->metrics($kernel));
+
+        $this->ask($kernel, 'admin', 'mutation { keepActivityOffSite(id: "01a26975-4fbd-754c-92e2-b9c344f9c8bd")'
+            . ' { activity { isOffSite } } }');
+        self::assertSame(['publicRoutes' => ['lines' => []]], $this->ask($kernel, 'public', $public));
+        $kernel->shutdown();
+    }
+
     public function testTheSyncCommandSaysWhyItCannotRunWithoutTheKey(): void
     {
         TestDatabase::emptied();
@@ -148,6 +178,22 @@ final class ServiceTest extends TestCase
         // no connections service here: the key cannot be read, and the sync says so instead of failing
         self::assertStringContainsString('The Garmin key could not be read now', $sync->getDisplay());
         $kernel->shutdown();
+    }
+
+    /** @return mixed the answer's data */
+    private function ask(Kernel $kernel, string $variant, string $query): mixed
+    {
+        $response = $kernel->handle(Request::create(
+            '/graphql/' . $variant,
+            'POST',
+            server: ['CONTENT_TYPE' => 'application/json'],
+            content: json_encode(['query' => $query]),
+        ));
+        $body = json_decode((string) $response->getContent(), true);
+        self::assertIsArray($body);
+        self::assertArrayNotHasKey('errors', $body, json_encode($body['errors'] ?? null));
+
+        return $body['data'] ?? null;
     }
 
     private function metrics(Kernel $kernel): string

@@ -17,9 +17,11 @@ use App\Infrastructure\DbalOverview;
 use App\Infrastructure\InMemoryActivities;
 use App\Infrastructure\InMemoryActivityEnds;
 use App\Infrastructure\InMemoryOverview;
+use App\Infrastructure\InMemorySiteActivities;
 use App\Tests\TestActivity;
 use App\Tests\TestDatabase;
 use Closure;
+use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -33,7 +35,9 @@ final class ActivityOverviewTest extends TestCase
             $activities = new InMemoryActivities();
             $ends = new InMemoryActivityEnds($activities);
 
-            return [$activities, $ends, new InMemoryOverview($activities, $ends)];
+            $site = new InMemorySiteActivities($activities, $ends);
+
+            return [$activities, $ends, new InMemoryOverview($activities, $ends, $site)];
         }];
         yield 'PostgreSQL' => [static function (): array {
             $db = TestDatabase::emptied();
@@ -59,7 +63,7 @@ final class ActivityOverviewTest extends TestCase
         $went = new TrackEnds(Position::fromTrusted(10.25, 20.5), Position::fromTrusted(-10.75, -20.125));
         // a backslash, a brace and a backtick are characters of the encoding too
         $lines = ['_p~iF~ps|U_ulLnnqC_mqNvxq`@', '\\{}`~'];
-        $ends->record($activity->id, $went, new Route($lines));
+        $ends->record($activity->id, $went, new Route($lines), new DateTimeImmutable('2026-12-02T18:00:00.5Z'));
 
         $row = new OverviewRow(
             $activity->id->asString(),
@@ -71,6 +75,8 @@ final class ActivityOverviewTest extends TestCase
             null,
             $went,
             $lines,
+            false,
+            new DateTimeImmutable('2026-12-02T18:00:00.5Z'),
         );
         self::assertEquals([$row], $overview->all(withRoutes: true));
     }
@@ -98,11 +104,11 @@ final class ActivityOverviewTest extends TestCase
         $activities->add(TestActivity::fromGarmin('1', '2026-12-04T08:00:00Z', 'Not read yet'));
         $indoors = TestActivity::fromGarmin('2', '2026-12-03T08:00:00Z', 'Indoors');
         $activities->add($indoors);
-        $ends->record($indoors->id, null, new Route([]));
+        $ends->record($indoors->id, null, new Route([]), $indoors->startedAt->modify('+5 hours'));
         $activities->add(TestActivity::fromGarmin('3', '2026-12-02T08:00:00Z', 'Without a file', manual: true));
         $read = TestActivity::fromGarmin('4', '2026-12-01T08:00:00Z', 'Read');
         $activities->add($read);
-        $ends->record($read->id, null, new Route(['_ibE_seK?gE']));
+        $ends->record($read->id, null, new Route(['_ibE_seK?gE']), $read->startedAt->modify('+6 hours'));
 
         self::assertSame(
             ['Not read yet' => null, 'Indoors' => [], 'Without a file' => [], 'Read' => ['_ibE_seK?gE']],
@@ -112,6 +118,11 @@ final class ActivityOverviewTest extends TestCase
             ['Not read yet' => null, 'Indoors' => null, 'Without a file' => null, 'Read' => null],
             self::routes($overview->all(withRoutes: false)),
         );
+        // one without a file is never read: only its duration, an hour, says when it was over
+        self::assertSame([null, '2026-12-03 13:00', '2026-12-02 09:00', '2026-12-01 14:00'], array_map(
+            static fn (OverviewRow $row): ?string => $row->endedAt?->format('Y-m-d H:i'),
+            $overview->all(withRoutes: false),
+        ));
     }
 
     /** @param Closure(): array{Activities, ActivityEnds, Overview} $make */
@@ -125,7 +136,7 @@ final class ActivityOverviewTest extends TestCase
         foreach ([$unread, $manual, $read] as $activity) {
             $activities->add($activity);
         }
-        $ends->record($read->id, null, new Route(['_ibE_seK?gE', '\\{}`~']));
+        $ends->record($read->id, null, new Route(['_ibE_seK?gE', '\\{}`~']), $read->startedAt);
 
         self::assertSame(['_ibE_seK?gE', '\\{}`~'], $overview->routeOf($read->id));
         self::assertSame([], $overview->routeOf($manual->id));

@@ -10,6 +10,8 @@ Feature: Import a Strava export
     line's, as Strava shows them (elapsed time, distance, climbing), and the sport comes from the
     line's Strava type: a ride is a road ride, a workout indoor cardio, a walk, hike or run and
     alpine skiing what Garmin calls them; any other type is "other".
+  - A virtual ride is one whatever its file says (a FIT file calls it cycling): the owner was not
+    where its track is, so it is on no map of the places they were.
 
   Background:
     Given it is "2026-12-12 12:00" now
@@ -70,14 +72,20 @@ Feature: Import a Strava export
     Then the activity named "Outing" is a "<sport>" activity
 
     Examples:
-      | type       | sport         |
-      | Ride       | cycling       |
-      | Walk       | walking       |
-      | Hike       | hiking        |
-      | Run        | running       |
-      | Alpine Ski | resort_skiing |
-      | Workout    | indoor_cardio |
-      | Kayaking   | other         |
+      | type         | sport         |
+      | Ride         | cycling       |
+      | Walk         | walking       |
+      | Hike         | hiking        |
+      | Run          | running       |
+      | Alpine Ski   | resort_skiing |
+      | Workout      | indoor_cardio |
+      | Virtual Ride | virtual_ride  |
+      | Kayaking     | other         |
+
+  Scenario: A virtual ride whose FIT file says cycling is a virtual ride
+    Given the Strava export "uploads/export.zip" has the "Virtual Ride" "Game hills" started "2024-01-10 18:00" with the FIT file "activities/7.fit.gz"
+    When the owner imports the Strava export "uploads/export.zip"
+    Then the activity named "Game hills" is a "virtual_ride" activity
 
   Scenario: Importing an export with a GPX activity again adds nothing
     Given the Strava export "uploads/export.zip" has these lines:
