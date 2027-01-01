@@ -26,7 +26,7 @@ use RuntimeException;
  * Nothing is checked until every country was read once: an activity checked too early would seem to
  * have been in no town, and a later one the first in each.
  *
- * Not checked: virtual rides (their track is on the virtual road, not where the owner was), and
+ * Not checked: virtual activities (their track is on the virtual road, not where the owner was), and
  * skiing on slopes with lifts.
  *
  * An activity file that cannot be read has no towns. Files that do not answer at all end the run:
@@ -35,7 +35,7 @@ use RuntimeException;
 final readonly class FindTowns
 {
     public const int BATCH = 25;
-    public const array SPORTS_LEFT_OUT = ['virtual_ride', 'resort_skiing', 'resort_snowboarding'];
+    public const array SPORTS_LEFT_OUT = ['resort_skiing', 'resort_snowboarding'];
 
     /** @param list<string> $countries ISO codes */
     public function __construct(

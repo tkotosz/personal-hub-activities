@@ -9,6 +9,7 @@ use App\Domain\Area;
 use App\Domain\Peak;
 use App\Domain\PeakKind;
 use App\Domain\Position;
+use App\Domain\Sport;
 use App\Domain\Summits;
 use App\Domain\SummitVisit;
 use App\Domain\SummitVisits;
@@ -29,12 +30,18 @@ final readonly class DbalSummitVisits implements SummitVisits
         $ids = $this->db->fetchFirstColumn(
             'SELECT a.id FROM activities a LEFT JOIN summit_checks c ON c.activity_id = a.id'
             . ' WHERE a.file_path IS NOT NULL AND a.sport NOT IN (:sports)'
+            . ' AND NOT starts_with(a.sport, :virtual)'
             . ' AND (c.activity_id IS NULL OR EXISTS (SELECT 1 FROM peaks p WHERE p.gone_at IS NULL'
             . ' AND p.changed_at > c.checked_at AND p.latitude BETWEEN c.south - :margin AND c.north + :margin'
             . ' AND p.longitude BETWEEN c.west - :margin AND c.east + :margin))'
             . ' ORDER BY a.started_at DESC LIMIT :limit',
             // never an empty list, which would leave out every sport
-            ['sports' => [...$sportsLeftOut, ''], 'margin' => Summits::MARGIN_DEGREES, 'limit' => $limit],
+            [
+                'sports' => [...$sportsLeftOut, ''],
+                'virtual' => Sport::VIRTUAL,
+                'margin' => Summits::MARGIN_DEGREES,
+                'limit' => $limit,
+            ],
             ['sports' => ArrayParameterType::STRING, 'limit' => ParameterType::INTEGER],
         );
 
@@ -63,6 +70,12 @@ final readonly class DbalSummitVisits implements SummitVisits
             . ' north = excluded.north, west = excluded.west, east = excluded.east',
             [$id, $now->format('Y-m-d\TH:i:s.uP'), $area?->south, $area?->north, $area?->west, $area?->east],
         );
+    }
+
+    public function forget(ActivityId $activity): void
+    {
+        $this->db->executeStatement('DELETE FROM summit_visits WHERE activity_id = ?::uuid', [$activity->asString()]);
+        $this->db->executeStatement('DELETE FROM summit_checks WHERE activity_id = ?::uuid', [$activity->asString()]);
     }
 
     public function of(ActivityId $activity): ?array

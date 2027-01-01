@@ -150,7 +150,7 @@ final class SummitsTest extends TestCase
         }
         $due = static fn (int $limit = 10): array => array_map(
             static fn (ActivityId $id): string => $id->asString(),
-            $visits->due(['virtual_ride'], $limit),
+            $visits->due([], $limit),
         );
         self::assertSame([$new->id->asString(), $old->id->asString()], $due());
         self::assertSame([$new->id->asString()], $due(1));
@@ -172,6 +172,32 @@ final class SummitsTest extends TestCase
         // moved
         $peaks->refresh('HU', [TestPeak::of('A', 47.501, 19.0)], self::day(6));
         self::assertSame([$new->id->asString()], $due());
+    }
+
+    /** @param Closure(): array{Activities, Peaks, SummitVisits, SummitViews} $make */
+    #[DataProvider('stores')]
+    public function testForgetsAnActivity(Closure $make): void
+    {
+        [$activities, $peaks, $visits, $views] = $make();
+        [$a, $b] = [TestPeak::of('A', 47.5, 19.0), TestPeak::of('B', 47.6, 19.0)];
+        $peaks->refresh('HU', [$a, $b], self::day(1));
+        $ride = TestActivity::fromGarmin('1', '2026-12-01T08:00:00Z', 'Ride');
+        $hike = TestActivity::fromGarmin('2', '2026-12-02T08:00:00Z', 'Hike');
+        foreach ([$ride, $hike] as $activity) {
+            $activities->add($activity);
+            $visits->record($activity->id, new Area(47.4, 47.6, 18.9, 19.1), [
+                self::visit($a, '2026-12-02T09:00:00Z', 5.0),
+                self::visit($b, '2026-12-02T10:00:00Z', 5.0),
+            ], self::day(2));
+        }
+        $peaks->refresh('HU', [$a], self::day(3));
+
+        $visits->forget($ride->id);
+
+        self::assertNull($visits->of($ride->id));
+        self::assertSame([], self::reached($views, $ride), 'not the peak the map has no more either');
+        self::assertCount(2, $visits->of($hike->id) ?? []);
+        self::assertEquals([$ride->id], $visits->due([], 10), 'as if it was never checked');
     }
 
     /** @param Closure(): array{Activities, Peaks, SummitVisits, SummitViews} $make */

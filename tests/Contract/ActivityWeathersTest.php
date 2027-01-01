@@ -60,15 +60,15 @@ final class ActivityWeathersTest extends TestCase
         $weathers->record($without->id, null);
         $weathers->retryAfter($waiting->id, $now->modify('+1 minute'));
 
-        self::assertSame(self::ids($newest->id, $oldest->id), self::ids(...$weathers->due(['virtual_ride'], $now, 9)));
-        self::assertSame(self::ids($newest->id), self::ids(...$weathers->due(['virtual_ride'], $now, 1)));
+        self::assertSame(self::ids($newest->id, $oldest->id), self::ids(...$weathers->due($now, 9)));
+        self::assertSame(self::ids($newest->id), self::ids(...$weathers->due($now, 1)));
         self::assertSame(
-            self::ids($newest->id, $virtual->id, $waiting->id, $oldest->id),
-            self::ids(...$weathers->due([], $now->modify('+1 minute'), 9)),
+            self::ids($newest->id, $waiting->id, $oldest->id),
+            self::ids(...$weathers->due($now->modify('+1 minute'), 9)),
         );
 
         $weathers->record($waiting->id, self::weather());
-        self::assertCount(2, $weathers->due(['virtual_ride'], $now->modify('+1 day'), 9));
+        self::assertCount(2, $weathers->due($now->modify('+1 day'), 9));
     }
 
     /** @param Closure(): array{Activities, ActivityWeathers, SentLines} $make */
@@ -86,11 +86,16 @@ final class ActivityWeathersTest extends TestCase
         $later = new DateTimeImmutable('2026-12-01T10:00:00Z');
         $weathers->retryAfter($activity->id, $later);
         self::assertEquals(self::weather(), $weathers->of($activity->id), 'kept while it is asked again');
-        self::assertCount(1, $weathers->due([], $later, 9));
+        self::assertCount(1, $weathers->due($later, 9));
 
         $weathers->record($activity->id, null);
-        self::assertCount(0, $weathers->due([], $later, 9));
+        self::assertCount(0, $weathers->due($later, 9));
         self::assertNull($weathers->of($activity->id));
+
+        $weathers->record($activity->id, self::weather());
+        $weathers->forget($activity->id);
+        self::assertNull($weathers->of($activity->id));
+        self::assertCount(1, $weathers->due($later, 9), 'as if it was never looked up');
     }
 
     /** @param Closure(): array{Activities, ActivityWeathers, SentLines} $make */

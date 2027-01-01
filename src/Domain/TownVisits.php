@@ -10,8 +10,9 @@ use DateTimeImmutable;
 interface TownVisits
 {
     /**
-     * The activities still to be checked, newest first: with a file, not of the given sports, and
-     * never checked, or checked before a town in their area was added, or its border or center changed.
+     * The activities still to be checked, newest first: with a file, not virtual nor of the
+     * given sports, and never checked, or checked before a town in their area was added, or its border or
+     * center changed.
      *
      * @param list<string> $sportsLeftOut
      * @return list<ActivityId>
@@ -19,8 +20,8 @@ interface TownVisits
     public function due(array $sportsLeftOut, int $limit): array;
 
     /**
-     * Whether every activity that started by then, with a file and not of the given sports, was
-     * checked at least once: only then is it known which towns were new to an activity.
+     * Whether every activity that started by then, with a file, not virtual nor of the given
+     * sports, was checked at least once: only then is it known which towns were new to an activity.
      *
      * @param list<string> $sportsLeftOut
      */
@@ -34,6 +35,9 @@ interface TownVisits
      * @param list<TownVisit> $visits
      */
     public function record(ActivityId $activity, ?Area $area, array $visits, DateTimeImmutable $now): void;
+
+    /** Nothing of it counts, and it was not checked: also a visit to a town the map no longer has goes. */
+    public function forget(ActivityId $activity): void;
 
     /** @return ?list<TownVisit> in the order they were entered; null when it was not checked yet */
     public function of(ActivityId $activity): ?array;

@@ -24,7 +24,7 @@ use RuntimeException;
  * where the owner was at the time (WeatherPoint), made into one (ActivityWeather). Newest first, so
  * an activity that just came in goes before the history.
  *
- * Not looked up: virtual rides, whose track is on the virtual road. An activity without positions
+ * Not looked up: virtual activities, whose track is on the virtual road. An activity without positions
  * (indoors), or with a file that cannot be read, has no weather.
  *
  * When the source fails, the run ends, and that activity waits RETRY_AFTER. The next batch, a minute
@@ -35,7 +35,6 @@ final readonly class FindWeather
 {
     /** At most 12 points each: a batch a minute stays far below what the source allows (600). */
     public const int BATCH = 10;
-    public const array SPORTS_LEFT_OUT = ['virtual_ride'];
     /** A little under an hour, so the hourly run finds it due. */
     private const string RETRY_AFTER = 'PT50M';
 
@@ -51,7 +50,7 @@ final readonly class FindWeather
     public function run(DateTimeImmutable $now, int $limit = self::BATCH): WeatherReport
     {
         $found = $without = 0;
-        $due = $this->weathers->due(self::SPORTS_LEFT_OUT, $now, $limit);
+        $due = $this->weathers->due($now, $limit);
         foreach ($due as $id) {
             try {
                 $weather = $this->weatherOf($id);

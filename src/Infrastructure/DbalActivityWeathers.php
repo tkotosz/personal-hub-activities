@@ -8,8 +8,8 @@ use App\Domain\ActivityId;
 use App\Domain\ActivityWeather;
 use App\Domain\ActivityWeathers;
 use App\Domain\Sky;
+use App\Domain\Sport;
 use DateTimeImmutable;
-use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 
@@ -24,16 +24,15 @@ final readonly class DbalActivityWeathers implements ActivityWeathers
     {
     }
 
-    public function due(array $sportsLeftOut, DateTimeImmutable $now, int $limit): array
+    public function due(DateTimeImmutable $now, int $limit): array
     {
         $ids = $this->db->fetchFirstColumn(
             'SELECT a.id FROM activities a LEFT JOIN activity_weather w ON w.activity_id = a.id'
-            . ' WHERE a.file_path IS NOT NULL AND a.sport NOT IN (:sports)'
+            . ' WHERE a.file_path IS NOT NULL AND NOT starts_with(a.sport, :virtual)'
             . ' AND (w.activity_id IS NULL OR w.retry_at <= :now)'
             . ' ORDER BY a.started_at DESC LIMIT :limit',
-            // never an empty list, which would leave out every sport
-            ['sports' => [...$sportsLeftOut, ''], 'now' => $now->format(DATE_ATOM), 'limit' => $limit],
-            ['sports' => ArrayParameterType::STRING, 'limit' => ParameterType::INTEGER],
+            ['virtual' => Sport::VIRTUAL, 'now' => $now->format(DATE_ATOM), 'limit' => $limit],
+            ['limit' => ParameterType::INTEGER],
         );
 
         return array_map(static fn (mixed $id): ActivityId => ActivityId::fromStored(is_string($id) ? $id : ''), $ids);
@@ -71,6 +70,14 @@ final readonly class DbalActivityWeathers implements ActivityWeathers
             . ' ON CONFLICT (activity_id) DO UPDATE SET looked_up_at = excluded.looked_up_at,'
             . ' retry_at = excluded.retry_at',
             [$activity->asString(), $next->format(DATE_ATOM)],
+        );
+    }
+
+    public function forget(ActivityId $activity): void
+    {
+        $this->db->executeStatement(
+            'DELETE FROM activity_weather WHERE activity_id = ?::uuid',
+            [$activity->asString()],
         );
     }
 

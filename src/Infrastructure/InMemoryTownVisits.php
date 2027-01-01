@@ -56,6 +56,11 @@ final class InMemoryTownVisits implements TownVisits
         $this->checks[$id] = ['at' => $now, 'area' => $area];
     }
 
+    public function forget(ActivityId $activity): void
+    {
+        unset($this->visits[$activity->asString()], $this->checks[$activity->asString()]);
+    }
+
     public function of(ActivityId $activity): ?array
     {
         $visits = $this->visits[$activity->asString()] ?? null;
@@ -107,7 +112,7 @@ final class InMemoryTownVisits implements TownVisits
     {
         return array_filter(
             $this->activities->all(),
-            static fn (Activity $a): bool => $a->filePath !== null
+            static fn (Activity $a): bool => $a->filePath !== null && !$a->sport->isVirtual()
                 && !in_array($a->sport->asString(), $sportsLeftOut, true),
         );
     }

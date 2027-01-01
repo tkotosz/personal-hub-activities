@@ -233,7 +233,7 @@ final readonly class Jobs
     #[AsMessageHandler]
     public function importGarmin(GarminImportRequested $job): void
     {
-        $report = $this->garminImport->run($job->path);
+        $report = $this->garminImport->run($job->path, $this->clock->now());
         $this->logger->info('Garmin export imported.', ['path' => $job->path] + (array) $report);
     }
 }

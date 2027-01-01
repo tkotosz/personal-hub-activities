@@ -10,8 +10,8 @@ use DateTimeImmutable;
 interface SummitVisits
 {
     /**
-     * The activities still to be checked, newest first: with a file, not of the given sports, and
-     * never checked, or checked before a peak in their area was added or moved.
+     * The activities still to be checked, newest first: with a file, not virtual nor of the
+     * given sports, and never checked, or checked before a peak in their area was added or moved.
      *
      * @param list<string> $sportsLeftOut
      * @return list<ActivityId>
@@ -26,6 +26,9 @@ interface SummitVisits
      * @param list<SummitVisit> $visits
      */
     public function record(ActivityId $activity, ?Area $area, array $visits, DateTimeImmutable $now): void;
+
+    /** Nothing of it counts, and it was not checked: also a visit to a peak the map no longer has goes. */
+    public function forget(ActivityId $activity): void;
 
     /** @return ?list<SummitVisit> in the order they were reached; null when it was not checked yet */
     public function of(ActivityId $activity): ?array;

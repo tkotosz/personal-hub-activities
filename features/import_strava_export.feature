@@ -10,8 +10,9 @@ Feature: Import a Strava export
     line's, as Strava shows them (elapsed time, distance, climbing), and the sport comes from the
     line's Strava type: a ride is a road ride, a workout indoor cardio, a walk, hike or run and
     alpine skiing what Garmin calls them; any other type is "other".
-  - A virtual ride is one whatever its file says (a FIT file calls it cycling): the owner was not
-    where its track is, so it is on no map of the places they were.
+  - Whatever Strava calls virtual, or the file itself does, is one, a ride, a run or anything else
+    (a FIT file often says only cycling or running): the owner was not where its track is, so it is on
+    no map of the places they were.
 
   Background:
     Given it is "2026-12-12 12:00" now
@@ -80,10 +81,22 @@ Feature: Import a Strava export
       | Alpine Ski   | resort_skiing |
       | Workout      | indoor_cardio |
       | Virtual Ride | virtual_ride  |
+      | Virtual Run  | virtual_run   |
+      | Virtual Row  | virtual_row   |
       | Kayaking     | other         |
 
-  Scenario: A virtual ride whose FIT file says cycling is a virtual ride
-    Given the Strava export "uploads/export.zip" has the "Virtual Ride" "Game hills" started "2024-01-10 18:00" with the FIT file "activities/7.fit.gz"
+  Scenario Outline: What Strava calls virtual is, though its FIT file says plain cycling
+    Given the Strava export "uploads/export.zip" has the "<type>" "Game hills" started "2024-01-10 18:00" with the FIT file "activities/7.fit.gz"
+    When the owner imports the Strava export "uploads/export.zip"
+    Then the activity named "Game hills" is a "<sport>" activity
+
+    Examples:
+      | type         | sport        |
+      | Virtual Ride | virtual_ride |
+      | Virtual Run  | virtual_run  |
+
+  Scenario: What the FIT file calls virtual is, though Strava says plain ride
+    Given the Strava export "uploads/export.zip" has "Game hills" started "2024-01-10 18:00" with the FIT file "activities/7.fit.gz", which says it was virtual
     When the owner imports the Strava export "uploads/export.zip"
     Then the activity named "Game hills" is a "virtual_ride" activity
 

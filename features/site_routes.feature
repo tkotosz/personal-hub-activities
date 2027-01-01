@@ -7,10 +7,10 @@ Feature: The routes on the owner's site
   - Nothing is shown until the owner turns it on. Turned off, what was stored is deleted at once.
   - The routes are simplified to 50 meters and cut where the hub's own are cut.
   - In the order of their own text, which says nothing.
-  - Not on it: virtual rides and runs, whatever ended less than 24 hours ago (with its pauses, which its duration
+  - Not on it: whatever was virtual (a ride, a run or another), whatever ended less than 24 hours ago (with its pauses, which its duration
     leaves out), what never leaves one place, and the activities the owner keeps off.
   - Made anew every night, and at once when the owner turns it on, keeps an activity off or puts it
-    back, or when an activity is removed. Kept only when it is different.
+    back, when an activity is removed, or Garmin says that one was virtual. Kept only when it is different.
   - Keeping an activity off changes nothing else, and sends nothing to Strava or Ride with GPS.
 
   Background:
@@ -59,6 +59,7 @@ Feature: The routes on the owner's site
     And the hub has activity 102 recorded through "none; none"
     And the hub has activity 103 recorded through "10.0000,20.0000; 10.0002,20.0000; 10.0000,20.0000"
     And the hub has the "virtual_run" activity 104 recorded through "10.000,20.000; 10.008,20.000"
+    And the hub has the "virtual_row" activity 105 recorded through "10.000,20.000; 10.008,20.000"
     And the starts and ends are looked for
     When the owner shows their routes on the site
     Then the site shows an empty map
@@ -151,6 +152,32 @@ Feature: The routes on the owner's site
     Then the owner sees that 2 routes are shown, renewed at "2026-12-14 12:00"
     When the duplicates are merged
     Then the site shows the lines "10.000,20.000; 10.008,20.000"
+
+  Scenario: Garmin says that an activity was virtual
+    Given the hub has activity 101 recorded through "10.000,20.000; 10.008,20.000"
+    And the starts and ends are looked for
+    And the owner shows their routes on the site
+    And Garmin has activity 101 "Game hills" started "2026-12-12 08:00"
+    And Garmin lists activity 101 as a "virtual_ride" activity
+    When the hub syncs with Garmin
+    Then the site shows an empty map
+
+  Scenario Outline: Garmin has an activity from a Strava export, and says that it was virtual
+    Given the hub has the activity "Owl Rock" from a Strava export, started "2026-12-12 08:00"
+    And the activity from the Strava export went through "10.000,20.001; 10.008,20.001"
+    And the starts and ends are looked for
+    And the owner shows their routes on the site
+    And Garmin has activity 101 "Game hills" started "2026-12-12 08:00"
+    And Garmin lists activity 101 as a "virtual_run" activity
+    And the Garmin export "uploads/garmin.zip" lists the "virtual_run" activity 101 "Game hills" started "2026-12-12 08:00"
+    When <Garmin is read>
+    Then the site shows an empty map
+    And the activity named "Owl Rock" is a "virtual_run" activity
+
+    Examples:
+      | Garmin is read                                           |
+      | the hub syncs with Garmin                                |
+      | the owner imports the Garmin export "uploads/garmin.zip" |
 
   Scenario: What was kept off stays off when it is merged
     Given the hub has activity 101 recorded through "10.000,20.000; 10.008,20.000"

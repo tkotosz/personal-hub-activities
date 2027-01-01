@@ -57,6 +57,12 @@ final class GarminContext implements Context
         $this->garmin->correctClimbing($garminId, $meters);
     }
 
+    #[Given('Garmin lists activity :garminId as a :sport activity')]
+    public function listedAs(string $garminId, string $sport): void
+    {
+        $this->garmin->callIt($garminId, $sport);
+    }
+
     #[Given('the owner wrote the description :description for activity :garminId in Garmin Connect')]
     public function describedInGarmin(string $description, string $garminId): void
     {

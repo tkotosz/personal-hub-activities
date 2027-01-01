@@ -6,6 +6,7 @@ namespace App\Infrastructure;
 
 use App\Domain\ActivityId;
 use App\Domain\Area;
+use App\Domain\Sport;
 use App\Domain\TownVisit;
 use App\Domain\TownVisits;
 use DateTimeImmutable;
@@ -27,12 +28,13 @@ final readonly class DbalTownVisits implements TownVisits
         $ids = $this->db->fetchFirstColumn(
             'SELECT a.id FROM activities a LEFT JOIN town_checks c ON c.activity_id = a.id'
             . ' WHERE a.file_path IS NOT NULL AND a.sport NOT IN (:sports)'
+            . ' AND NOT starts_with(a.sport, :virtual)'
             . ' AND (c.activity_id IS NULL OR EXISTS (SELECT 1 FROM towns t WHERE t.gone_at IS NULL'
             . ' AND t.changed_at > c.checked_at AND t.south <= c.north AND t.north >= c.south'
             . ' AND t.west <= c.east AND t.east >= c.west))'
             . ' ORDER BY a.started_at DESC LIMIT :limit',
             // never an empty list, which would leave out every sport
-            ['sports' => [...$sportsLeftOut, ''], 'limit' => $limit],
+            ['sports' => [...$sportsLeftOut, ''], 'virtual' => Sport::VIRTUAL, 'limit' => $limit],
             ['sports' => ArrayParameterType::STRING, 'limit' => ParameterType::INTEGER],
         );
 
@@ -44,8 +46,9 @@ final readonly class DbalTownVisits implements TownVisits
         return $this->db->fetchOne(
             'SELECT 1 FROM activities a LEFT JOIN town_checks c ON c.activity_id = a.id'
             . ' WHERE c.activity_id IS NULL AND a.file_path IS NOT NULL AND a.sport NOT IN (:sports)'
+            . ' AND NOT starts_with(a.sport, :virtual)'
             . ' AND a.started_at <= :at LIMIT 1',
-            ['sports' => [...$sportsLeftOut, ''], 'at' => $at->format(self::TIME)],
+            ['sports' => [...$sportsLeftOut, ''], 'virtual' => Sport::VIRTUAL, 'at' => $at->format(self::TIME)],
             ['sports' => ArrayParameterType::STRING],
         ) === false;
     }
@@ -71,6 +74,12 @@ final readonly class DbalTownVisits implements TownVisits
             . ' north = excluded.north, west = excluded.west, east = excluded.east',
             [$id, $now->format(self::TIME), $area?->south, $area?->north, $area?->west, $area?->east],
         );
+    }
+
+    public function forget(ActivityId $activity): void
+    {
+        $this->db->executeStatement('DELETE FROM town_visits WHERE activity_id = ?::uuid', [$activity->asString()]);
+        $this->db->executeStatement('DELETE FROM town_checks WHERE activity_id = ?::uuid', [$activity->asString()]);
     }
 
     public function of(ActivityId $activity): ?array

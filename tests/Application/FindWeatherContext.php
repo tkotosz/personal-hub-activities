@@ -6,6 +6,7 @@ namespace App\Tests\Application;
 
 use App\Application\FindWeather\Data\WeatherReport;
 use App\Application\FindWeather\FindWeather;
+use App\Domain\Activity;
 use App\Domain\ActivityFiles;
 use App\Domain\ActivityWeather;
 use App\Domain\ActivityWeathers;
@@ -48,21 +49,20 @@ final class FindWeatherContext implements Context
     #[Given('the hub has the :sport activity :garminId recorded from :start for :minutes minutes')]
     public function recorded(string $sport, string $garminId, string $start, int $minutes): void
     {
-        $points = [];
-        for ($i = 0; $i <= $minutes; $i++) {
-            $points[] = [
-                'time' => Times::of($start)->modify("+$i minutes")->format('c'),
-                'lat' => 10.0 + $i / 1000,
-                'lon' => 20.0,
-            ];
-        }
-        $this->keep($sport, $garminId, $start, $points);
+        $this->keep(self::garmin($garminId, $start, $sport), self::way($start, $minutes));
+    }
+
+    #[Given('the hub has the activity :name from a Strava export, recorded from :start for :minutes minutes')]
+    public function exported(string $name, string $start, int $minutes): void
+    {
+        $activity = TestActivity::fromStravaExport('7001', Times::of($start)->format('c'), $name);
+        $this->keep($activity, self::way($start, $minutes));
     }
 
     #[Given('the hub has the :sport activity :garminId recorded indoors from :start')]
     public function recordedIndoors(string $sport, string $garminId, string $start): void
     {
-        $this->keep($sport, $garminId, $start, [['time' => Times::of($start)->format('c'), 'hr' => 120]]);
+        $this->keep(self::garmin($garminId, $start, $sport), [['time' => Times::of($start)->format('c'), 'hr' => 120]]);
     }
 
     #[Given('the weather is down')]
@@ -136,7 +136,7 @@ final class FindWeatherContext implements Context
     #[Then('no weather is left to look up')]
     public function noneLeft(): void
     {
-        Assert::same($this->weathers->due([], $this->clock->now(), 10), []);
+        Assert::same($this->weathers->due($this->clock->now(), 10), []);
     }
 
     #[Then('the look-up stopped early')]
@@ -163,14 +163,28 @@ final class FindWeatherContext implements Context
         Assert::false($report->more);
     }
 
-    /** @param list<array{time: string, lat?: float, lon?: float, hr?: int}> $points */
-    private function keep(string $sport, string $garminId, string $start, array $points): void
+    /** @return list<array{time: string, lat: float, lon: float}> */
+    private static function way(string $start, int $minutes): array
     {
-        $startedAt = Times::of($start)->format('c');
-        $activity = TestActivity::fromGarmin($garminId, $startedAt, 'Activity ' . $garminId, sport: $sport);
+        return array_map(static fn (int $i): array => [
+            'time' => Times::of($start)->modify("+$i minutes")->format('c'),
+            'lat' => 10.0 + $i / 1000,
+            'lon' => 20.0,
+        ], range(0, $minutes));
+    }
+
+    private static function garmin(string $id, string $start, string $sport): Activity
+    {
+        return TestActivity::fromGarmin($id, Times::of($start)->format('c'), 'Activity ' . $id, sport: $sport);
+    }
+
+    /** @param list<array{time: string, lat?: float, lon?: float, hr?: int}> $points */
+    private function keep(Activity $activity, array $points): void
+    {
         $this->activities->add($activity);
         Assert::notNull($activity->filePath);
-        $this->files->write($activity->filePath, TestFit::of(2, $startedAt, 3600, 20000.0, 0, $points));
+        $file = TestFit::of(2, $activity->startedAt->format('c'), 3600, 20000.0, 0, $points);
+        $this->files->write($activity->filePath, $file);
     }
 
     private function weatherOf(string $garminId): ?ActivityWeather

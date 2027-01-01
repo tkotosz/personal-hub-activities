@@ -28,7 +28,10 @@ final class InMemorySummitVisits implements SummitVisits
     public function due(array $sportsLeftOut, int $limit): array
     {
         $due = array_filter($this->activities->all(), function (Activity $a) use ($sportsLeftOut): bool {
-            if ($a->filePath === null || in_array($a->sport->asString(), $sportsLeftOut, true)) {
+            if (
+                $a->filePath === null || $a->sport->isVirtual()
+                || in_array($a->sport->asString(), $sportsLeftOut, true)
+            ) {
                 return false;
             }
             $check = $this->checks[$a->id->asString()] ?? null;
@@ -50,6 +53,11 @@ final class InMemorySummitVisits implements SummitVisits
         );
         $this->visits[$id] = [...array_values($toGone), ...$visits];
         $this->checks[$id] = ['at' => $now, 'area' => $area];
+    }
+
+    public function forget(ActivityId $activity): void
+    {
+        unset($this->visits[$activity->asString()], $this->checks[$activity->asString()]);
     }
 
     public function of(ActivityId $activity): ?array

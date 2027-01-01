@@ -119,6 +119,17 @@ final readonly class Activity
     }
 
     /**
+     * Garmin's sport was read again. Only that an activity was virtual becomes the hub's: a file or Strava
+     * may have said plain cycling or running, and its places would count as some where the owner was.
+     */
+    public function sportOnGarmin(Sport $garminSport): self
+    {
+        return $garminSport->isVirtual() && !$garminSport->equals($this->sport)
+            ? $this->with(sport: $garminSport)
+            : $this;
+    }
+
+    /**
      * Whether the description goes to the title targets with the name: when it has text, or when
      * it is empty because the owner cleared it in Garmin Connect. An empty one otherwise means none
      * was ever written in the hub or in Garmin, and must not wipe a note written on the target.
@@ -154,10 +165,11 @@ final readonly class Activity
      * Garmin has this activity (found by its start time) though the hub got it elsewhere (a
      * Strava export): from now on it is the same activity there. The hub's name stays; Garmin's
      * name is remembered as the last one seen there, so only a later rename in Garmin Connect
-     * replaces the hub's.
+     * replaces the hub's. So does its sport, when it is a virtual one (sportOnGarmin()).
      */
     public function linkedToGarmin(
         GarminActivityId $garminId,
+        Sport $garminSport,
         ActivityName $garminName,
         ?Description $garminDescription,
     ): self {
@@ -165,7 +177,7 @@ final readonly class Activity
             $this->id,
             $this->source,
             $garminId,
-            $this->sport,
+            $this->sportOnGarmin($garminSport)->sport,
             $this->startedAt,
             $this->durationSeconds,
             $this->distanceMeters,
@@ -184,12 +196,13 @@ final readonly class Activity
         ?string $garminName = null,
         ?string $garminDescription = null,
         ?float $elevationGainMeters = null,
+        ?Sport $sport = null,
     ): self {
         return new self(
             $this->id,
             $this->source,
             $this->garminId,
-            $this->sport,
+            $sport ?? $this->sport,
             $this->startedAt,
             $this->durationSeconds,
             $this->distanceMeters,

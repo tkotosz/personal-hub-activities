@@ -98,7 +98,7 @@ final readonly class ImportStravaExport
     }
 
     /**
-     * A FIT file's own summary gives the sport (but of a virtual ride) and the numbers. GPX and TCX
+     * A FIT file's own summary gives the sport (but of what Strava calls virtual) and the numbers. GPX and TCX
      * have none: the sport comes from the line's Strava type (StravaSports), the numbers from the
      * line, as Strava shows them.
      */
